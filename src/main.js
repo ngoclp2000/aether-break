@@ -49,44 +49,28 @@ let armoryTab = 'w', inspectedId = 'sword', qsSlot = null;
 
 // ==================== 3. SCREEN NAVIGATION ====================
 function goScreen(scr) {
-  // Update Dev Pill UI
-  document.querySelectorAll('.scr-pill').forEach(b => {
-    const active = b.dataset.scr === scr;
-    b.className = `scr-pill px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold cursor-pointer ${active ? 'bg-indigo-500 text-white' : 'bg-white/10 text-slate-300'}`;
-  });
-
-  // Hide combat & overlays by default
-  document.getElementById('scr-combat').classList.add('hidden');
-  document.getElementById('ov-draft').classList.add('hidden');
-  document.getElementById('ov-pause').classList.add('hidden');
-  document.getElementById('ov-result').classList.add('hidden');
+  closeQuickSheet();
+  for (const id of ['scr-combat', 'ov-draft', 'ov-pause', 'ov-result', 'toast']) {
+    document.getElementById(id).classList.add('hidden');
+  }
   stopBattle();
 
-  const isCombatGroup = ['combat', 'draft', 'pause', 'result'].includes(scr);
+  const isCombatGroup = scr === 'combat';
   document.getElementById('global-header').classList.toggle('hidden', isCombatGroup);
   document.getElementById('global-nav').classList.toggle('hidden', isCombatGroup);
   document.getElementById('app-body').classList.toggle('hidden', isCombatGroup);
 
   if (isCombatGroup) {
     document.getElementById('scr-combat').classList.remove('hidden');
-    startBattle(scr === 'draft' ? 1 : selectedStage);
-    if (scr === 'draft') { showDraft(); }
-    if (scr === 'pause') { openPause(); }
-    if (scr === 'result') {
-      stopBattle();
-      document.getElementById('res-reward').textContent = 'Xem trước kết quả';
-      document.getElementById('res-sub').textContent = 'STAGE CLEARED';
-      document.getElementById('res-sub').className = 'text-[10px] font-mono uppercase text-emerald-400';
-      document.getElementById('res-title').textContent = 'CHIẾN THẮNG!';
-      document.getElementById('ov-result').classList.remove('hidden');
-    }
+    startBattle(selectedStage);
   } else {
     ['lobby', 'stages', 'armory', 'shop', 'rank'].forEach(id => {
       document.getElementById(`scr-${id}`).classList.toggle('hidden', id !== scr);
     });
-    document.querySelectorAll('.nav-btn').forEach(n => {
-      n.classList.toggle('text-indigo-400', n.dataset.nav === scr);
-      n.classList.toggle('text-slate-500', n.dataset.nav !== scr);
+    document.getElementById('app-body').scrollTop = 0;
+    document.querySelectorAll('.nav-btn').forEach(button => {
+      if (button.dataset.nav === scr) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
     });
     if (scr === 'lobby') renderLobby();
     if (scr === 'armory') renderArmory();
@@ -99,6 +83,7 @@ function hydrateStaticSprites() {
   document.querySelectorAll('img[data-sprite]').forEach(img => {
     img.src = DATA_URLS[img.dataset.sprite];
   });
+  document.getElementById('profile-level').textContent = `Cấp hành trình ${1 + Math.floor(heroXp / 100)}`;
   document.getElementById('hdr-avatar').src = DATA_URLS[HEROES[heroIdx].spr];
   document.getElementById('ui-gold').textContent = gold;
   document.getElementById('ui-gem').textContent = gem;
@@ -108,7 +93,6 @@ function hydrateStaticSprites() {
 function renderLobby() {
   document.getElementById('kael-stance').hidden = HEROES[heroIdx].id !== 'kael';
   document.getElementById('kael-stance').textContent = stance === 'rush' ? 'Kael · Xung kích ⇄' : 'Kael · Phản công ⇄';
-  document.getElementById('hero-progression').textContent = `Cấp hành trình ${1 + Math.floor(heroXp / 100)}`;
   const h = HEROES[heroIdx];
   document.getElementById('lb-role').textContent = h.role;
   document.getElementById('lb-name').textContent = h.name;
@@ -765,6 +749,10 @@ ab.addEventListener('pointerleave', () => atkHold = false);
 ab.addEventListener('pointercancel', () => atkHold = false);
 
 window.addEventListener('keydown', e => {
+  if (e.code === 'Escape' && !document.getElementById('quick-sheet').classList.contains('hidden')) {
+    closeQuickSheet();
+    return;
+  }
   if (!st?.run) return;
   keys[e.code] = true;
   if (e.code === 'Space') e.preventDefault();

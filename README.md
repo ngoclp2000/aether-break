@@ -15,7 +15,7 @@ Mở địa chỉ Vite in trong terminal. Để kiểm tra bản build, chạy `
 
 ## Chơi thử
 
-Chọn nhân vật và trang bị ở sảnh, chọn ải trong bản đồ rồi bấm nút bắt đầu. Vượt đợt quái để chọn nâng cấp, sau đó đánh boss. Thanh phía trên cho phép mở trực tiếp chín màn hình của bản phác thảo.
+Chọn nhân vật và trang bị ở sảnh, chọn ải trong bản đồ rồi bấm nút bắt đầu. Vượt đợt quái để chọn nâng cấp, sau đó đánh boss.
 
 | Thao tác | Bàn phím |
 | --- | --- |
