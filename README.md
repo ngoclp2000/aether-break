@@ -17,6 +17,8 @@ Chạy `npm run build` để dựng bản phát hành, rồi `npm run preview` �
 
 Chọn nhân vật ở sảnh hoặc vào Bản đồ để chọn ải. Mỗi tuyến có sáu ải, lời dẫn trước và sau trận, cùng một quyết định làm thay đổi đoạn kết của nhân vật. Nhật ký lưu ba đoạn kết và hiển thị kết cục chung khi hoàn thành cả ba tuyến. Các tuyến dùng chung địa điểm và kho đồ, còn tiến độ mở ải được lưu riêng.
 
+Mỗi ải là một khu 1440 × 1560 với camera bám nhân vật, năm cụm địch tự do chọn thứ tự, minimap và một điểm boss. Dẹp xong một cụm hồi 24% máu tối đa. Quái phát hiện nhân vật ở gần và có thể bỏ đuổi. Các khu có vật cản và động vật nhỏ di chuyển riêng.
+
 Địch có đòn cận chiến, khiên, bắn xa, lao, vùng bào tử và hồi máu đồng đội. Các boss dùng đòn lao, đạn tỏa và đập diện rộng. Chỉ huy Buồng Tời luân phiên qua cả ba kiểu. Nhìn vùng báo đòn để chọn hướng né, lướt hoặc canh đỡ.
 
 ## Điều khiển

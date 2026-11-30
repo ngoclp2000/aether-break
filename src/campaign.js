@@ -1,20 +1,20 @@
 export const CHAPTERS = [
-  { name: 'Trạm Phong Ấn', area: 'Khu giam giữ', colors: ['#1a3440', '#6adcd5'], waves: [
+  { name: 'Trạm Phong Ấn', area: 'Khu giam giữ', waves: [
     ['slime', 'slime', 'guard'], ['guard', 'caster', 'guard'], ['boss'],
   ], loot: ['daggers', 'frost'] },
-  { name: 'Hầm Hồ Sơ', area: 'Kho lưu trữ', colors: ['#35304a', '#a99aed'], waves: [
+  { name: 'Hầm Hồ Sơ', area: 'Kho lưu trữ', waves: [
     ['hound', 'guard', 'caster'], ['hound', 'sniper', 'guard', 'hound'], ['warden', 'slime'],
   ], loot: ['spear', 'mine', 'crossbow'] },
-  { name: 'Đường Bảo Trì', area: 'Đường ống phía đông', colors: ['#344031', '#a9d490'], waves: [
+  { name: 'Đường Bảo Trì', area: 'Đường ống phía đông', waves: [
     ['spore', 'hound', 'guard'], ['spore', 'sniper', 'mender', 'hound'], ['colossus', 'spore'],
   ], loot: ['fire', 'hammer', 'chain'] },
-  { name: 'Tháp Chuông', area: 'Phố trên cao', colors: ['#473348', '#f2a4cd'], waves: [
+  { name: 'Tháp Chuông', area: 'Phố trên cao', waves: [
     ['sniper', 'guard', 'mender'], ['hound', 'caster', 'sniper', 'guard'], ['warden', 'mender'],
   ], loot: ['heal', 'staff', 'ward'] },
-  { name: 'Cầu Ven Sông', area: 'Cổng sơ tán', colors: ['#3e342e', '#f0b36c'], waves: [
+  { name: 'Cầu Ven Sông', area: 'Cổng sơ tán', waves: [
     ['guard', 'guard', 'sniper'], ['mender', 'spore', 'hound', 'sniper'], ['colossus', 'warden'],
   ], loot: ['scythe', 'blink'] },
-  { name: 'Buồng Tời', area: 'Cửa chắn lòng sông', colors: ['#193944', '#8df3bb'], waves: [
+  { name: 'Buồng Tời', area: 'Cửa chắn lòng sông', waves: [
     ['guard', 'spore', 'hound'], ['sniper', 'mender', 'caster', 'guard'], ['marshal', 'hound'],
   ], loot: ['relic', 'nova'] },
 ];

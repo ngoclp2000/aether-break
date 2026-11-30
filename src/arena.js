@@ -1,77 +1,246 @@
-export function createArena(base, light, chapter) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 400;
-  canvas.height = 760;
-  const ctx = canvas.getContext('2d');
-  const rect = (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
+export const WORLD = { width: 1440, height: 1560, edge: 28 };
+export const VIEW = { width: 400, height: 760 };
+export const START = { x: 720, y: 1350 };
+export const BOSS_SITE = { x: 720, y: 253 };
+export const CAMPS = [
+  { x: 720, y: 1080 }, { x: 320, y: 865 }, { x: 1120, y: 900 },
+  { x: 322, y: 480 }, { x: 1118, y: 515 },
+];
+
+const THEMES = [
+  { floor: '#192e39', path: '#34444b', accent: '#65d8d2', prop: 'crystal', animal: 'moth' },
+  { floor: '#272538', path: '#443b52', accent: '#e2ac77', prop: 'shelf', animal: 'moth' },
+  { floor: '#233429', path: '#46533b', accent: '#c4de82', prop: 'fungus', animal: 'frog' },
+  { floor: '#3b3040', path: '#5b4852', accent: '#ffc485', prop: 'tree', animal: 'butterfly' },
+  { floor: '#23434a', path: '#765d49', accent: '#fbd089', prop: 'willow', animal: 'rabbit' },
+  { floor: '#263b42', path: '#45555b', accent: '#7be6c0', prop: 'winch', animal: 'moth' },
+];
+
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+function randomFor(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
   };
+}
+function pixels(ctx) {
+  return (x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), w, h);
+  };
+}
 
-  rect(0, 0, 400, 760, '#0b1420');
-  for (let y = 96; y < 624; y += 24) {
-    for (let x = 16; x < 384; x += 32) {
-      const shade = (x * 5 + y * 7) % 11;
-      rect(x, y, 31, 23, shade < 3 ? '#1c3041' : shade < 7 ? base : '#192635');
-      if (shade === 1 || shade === 4) rect(x + 4, y + 8, 8, 2, '#314452');
+function drawProp(rect, prop, accent) {
+  const { x, y, kind } = prop;
+  rect(x - 23, y - 5, 53, 14, '#11192399');
+  if (kind === 'tree' || kind === 'willow') {
+    rect(x - 6, y - 47, 12, 48, '#8b553b');
+    rect(x - 10, y - 24, 6, 18, '#4f3a36');
+    const canopy = kind === 'tree' ? '#bd677a' : '#487d63';
+    rect(x - 25, y - 77, 50, 40, '#243d43');
+    rect(x - 34, y - 67, 68, 24, canopy);
+    rect(x - 22, y - 81, 45, 26, canopy);
+    rect(x - 17, y - 79, 29, 8, accent);
+    rect(x - 27, y - 62, 12, 5, accent);
+    rect(x + 17, y - 52, 12, 9, '#233e41');
+  } else if (kind === 'shelf' || kind === 'winch') {
+    rect(x - 24, y - 45, 48, 46, '#171e29');
+    rect(x - 22, y - 46, 44, 6, '#906b55');
+    rect(x - 21, y - 40, 4, 39, '#b08968');
+    rect(x + 17, y - 40, 4, 39, '#70574e');
+    if (kind === 'shelf') {
+      for (const row of [-35, -18]) {
+        rect(x - 17, y + row, 35, 15, '#463541');
+        for (let i = 0; i < 6; i++) rect(x - 16 + i * 5, y + row + i % 3, 4, 13 - i % 3, ['#ab706b', '#dba278', '#737fb0'][i % 3]);
+        rect(x - 18, y + row + 14, 37, 4, '#aa795a');
+      }
+    } else {
+      rect(x - 13, y - 32, 26, 23, '#625b53');
+      rect(x - 9, y - 27, 18, 13, accent);
+      rect(x - 3, y - 26, 6, 12, '#24373e');
+      rect(x - 4, y - 11, 8, 11, '#966544');
     }
+  } else if (kind === 'fungus') {
+    rect(x - 8, y - 35, 15, 34, '#d7a587');
+    rect(x - 25, y - 37, 50, 13, '#715b87');
+    rect(x - 18, y - 46, 35, 18, '#ab7aac');
+    rect(x - 9, y - 49, 18, 8, '#d29bb9');
+    rect(x - 15, y - 41, 6, 5, accent);
+    rect(x + 5, y - 37, 8, 5, '#ede0ad');
+  } else {
+    rect(x - 18, y - 8, 37, 11, '#4b6268');
+    rect(x - 10, y - 39, 21, 34, '#387478');
+    rect(x - 5, y - 46, 12, 15, accent);
+    rect(x - 5, y - 34, 7, 24, accent);
+    rect(x + 10, y - 20, 10, 15, '#469c95');
+    rect(x - 19, y - 17, 11, 13, '#446076');
   }
+}
 
-  for (const x of [0, 382]) {
-    rect(x, 80, 18, 552, '#304754');
-    rect(x + 4, 86, 10, 542, '#121c2b');
-    for (let y = 116; y < 600; y += 90) {
-      rect(x, y + 8, 18, 16, '#263c4c');
-      rect(x + 4, y, 10, 17, '#59828b');
-      rect(x + 6, y + 1, 6, 11, light);
+export function createArena(chapter) {
+  const theme = THEMES[chapter];
+  const offsets = [[0,0], [0,-72], [65,35], [-52,45], [78,-44], [-52,-55]];
+  const [offsetX, offsetY] = offsets[chapter];
+  const camps = CAMPS.map((camp, index) => ({
+    x: camp.x + (index % 2 ? offsetX : -offsetX),
+    y: camp.y + (index < 3 ? offsetY : -offsetY),
+  }));
+  const map = document.createElement('canvas');
+  map.width = WORLD.width;
+  map.height = WORLD.height;
+  const ctx = map.getContext('2d');
+  const rect = pixels(ctx);
+  const random = randomFor(420 + chapter * 11);
+  rect(0, 0, WORLD.width, WORLD.height, theme.floor);
+  for (let y = 12; y < WORLD.height - 14; y += 24) {
+    for (let x = 12; x < WORLD.width - 14; x += 24) {
+      const noise = random();
+      if (noise < .53) rect(x, y, 23, 23, noise < .19 ? '#0c19222a' : '#b7cbb00b');
+      if (noise > .82) {
+        rect(x + 8, y + 9, 6, 3, '#84998940');
+        rect(x + 13, y + 6, 2, 6, theme.accent + '42');
+      }
     }
   }
-  rect(0, 81, 400, 15, '#263948');
-  rect(0, 622, 400, 8, '#263948');
-  rect(163, 71, 74, 41, '#0a131f');
-  rect(156, 71, 8, 49, '#4b6c76');
-  rect(236, 71, 8, 49, '#4b6c76');
-  for (let x = 168; x < 236; x += 10) rect(x, 76, 4, 37, '#3b5b66');
-  for (let y = 137; y < 540; y += 26) {
-    rect(197, y, 6, 11, '#356466');
+  ctx.strokeStyle = theme.path;
+  ctx.lineWidth = chapter === 4 ? 105 : 72;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const points of [
+    [START, camps[0], BOSS_SITE],
+    [camps[3], camps[1], camps[0], camps[2], camps[4]],
+    [camps[3], BOSS_SITE, camps[4]],
+  ]) {
+    ctx.beginPath();
+    points.forEach(({ x, y }, i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.stroke();
   }
-  // Distinct landmarks use floor paint or sit behind the arena boundary.
-  if (chapter === 1) {
-    for (const x of [46, 94, 260, 308]) {
-      rect(x, 97, 42, 33, '#221d30');
-      for (let bar = 4; bar < 42; bar += 8) rect(x + bar, 100, 3, 25, '#645879');
-    }
-  } else if (chapter === 2) {
-    for (const x of [53, 321]) {
-      rect(x, 108, 26, 494, '#2a4337');
-      rect(x + 9, 108, 6, 494, '#557151');
-      for (let y = 143; y < 600; y += 51) rect(x - 4, y, 34, 4, '#749260');
-    }
-  } else if (chapter === 3) {
-    rect(161, 95, 78, 17, '#694836');
-    rect(170, 97, 60, 13, '#c08c4d');
-    rect(182, 111, 36, 6, '#bd8d65');
-    rect(194, 117, 12, 8, '#e1b977');
-    for (const x of [96, 286]) {
-      rect(x, 126, 18, 433, '#473348');
-      rect(x + 7, 126, 4, 433, '#684753');
-    }
-  } else if (chapter === 4) {
-    rect(18, 96, 364, 523, '#503f38');
-    for (let y = 96; y < 619; y += 12) {
-      rect(18, y, 364, 2, '#292530');
-      if (y % 36 === 0) rect(30, y + 5, 15, 2, '#98745b');
-    }
-    for (const x of [16, 376]) rect(x, 96, 8, 524, '#a07a56');
-  } else if (chapter === 5) {
-    for (const x of [94, 299]) {
-      rect(x, 100, 5, 500, '#38695f');
-      for (let y = 113; y < 600; y += 22) rect(x - 2, y, 9, 3, '#6a9e79');
-    }
-    rect(128, 99, 144, 18, '#255149');
-    for (let x = 133; x < 266; x += 13) rect(x, 103, 8, 9, '#519e78');
+  if (chapter === 4) {
+    for (let y = 108; y < 1430; y += 13) rect(670, y, 100, 2, '#473d36');
+    for (const x of [658, 779]) rect(x, 306, 4, 920, '#c29868');
   }
-  rect(0, 631, 400, 129, '#101a29');
-  for (let y = 639; y < 760; y += 16) rect(0, y, 400, 1, '#1a2a3b');
-  return canvas;
+  const props = [];
+  const occupied = [...camps, START, BOSS_SITE];
+  for (let i = 0; i < 114; i++) {
+    const x = 68 + Math.floor(random() * 1304);
+    const y = 130 + Math.floor(random() * 1336);
+    if (Math.abs(x - 720) < 100 ||
+        occupied.some(point => Math.hypot(point.x - x, point.y - y) < 110) ||
+        props.some(point => Math.hypot(point.x - x, point.y - y) < 66)) continue;
+    props.push({ x, y, kind: theme.prop, radius: ['shelf', 'winch'].includes(theme.prop) ? 20 : 13 });
+  }
+  for (const camp of [...camps, BOSS_SITE]) {
+    const r = camp === BOSS_SITE ? 82 : 47;
+    ctx.strokeStyle = theme.accent + '65';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(camp.x - r, camp.y - r, r * 2, r * 2);
+    for (const dx of [-r, r]) {
+      for (const dy of [-r, r]) {
+        rect(camp.x + dx - 4, camp.y + dy - 5, 8, 9, theme.accent);
+      }
+    }
+  }
+  for (const x of [12, WORLD.width - 24]) rect(x, 12, 12, WORLD.height - 24, '#88949753');
+  for (const y of [12, WORLD.height - 24]) rect(12, y, WORLD.width - 24, 12, '#88949753');
+
+  const decoration = document.createElement('canvas');
+  decoration.width = 82;
+  decoration.height = 100;
+  drawProp(pixels(decoration.getContext('2d')), { x: 41, y: 83, kind: theme.prop }, theme.accent);
+  const fauna = Array.from({ length: 22 }, (_, i) => {
+    const x = i < 3 ? START.x + 78 - i * 65 : 84 + random() * 1272;
+    const y = i < 3 ? START.y - 84 + i * 20 : 315 + random() * 1125;
+    return { x, y, homeX: x, homeY: y, phase: random() * Math.PI * 2,
+      kind: i % 3 ? theme.animal : chapter < 2 || chapter === 5 ? 'moth' : 'butterfly' };
+  });
+  return { map, decoration, props, fauna, camps };
+}
+
+export function cameraFor(actor) {
+  return {
+    x: Math.round(clamp(actor.x - VIEW.width / 2, 0, WORLD.width - VIEW.width)),
+    y: Math.round(clamp(actor.y - VIEW.height / 2, 0, WORLD.height - VIEW.height)),
+  };
+}
+
+export function inView(point, camera, margin = 145) {
+  return point.x >= camera.x - margin && point.x <= camera.x + VIEW.width + margin &&
+    point.y >= camera.y - margin && point.y <= camera.y + VIEW.height + margin;
+}
+
+export function moveInWorld(actor, dx, dy, props, radius = 10) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 9));
+  const clear = (x, y) => !props.some(prop => Math.hypot(prop.x - x, prop.y - y) < prop.radius + radius);
+  for (let step = 0; step < steps; step++) {
+    const x = clamp(actor.x + dx / steps, WORLD.edge, WORLD.width - WORLD.edge);
+    const y = clamp(actor.y + dy / steps, WORLD.edge, WORLD.height - WORLD.edge);
+    if (clear(x, actor.y)) actor.x = x;
+    if (clear(actor.x, y)) actor.y = y;
+  }
+}
+
+export function updateFauna(fauna, player, tick) {
+  for (const animal of fauna) {
+    const angle = tick * .008 + animal.phase;
+    const x = animal.homeX + Math.sin(angle) * 42;
+    const y = animal.homeY + Math.cos(angle * .83) * 27;
+    const distance = Math.hypot(player.x - animal.x, player.y - animal.y);
+    const flee = distance < 63;
+    const dir = flee ? Math.atan2(animal.y - player.y, animal.x - player.x) : Math.atan2(y - animal.y, x - animal.x);
+    const speed = flee ? 1.7 : Math.min(.62, Math.hypot(x - animal.x, y - animal.y));
+    animal.x = clamp(animal.x + Math.cos(dir) * speed, 24, WORLD.width - 24);
+    animal.y = clamp(animal.y + Math.sin(dir) * speed, 24, WORLD.height - 24);
+  }
+}
+
+export function drawFauna(ctx, fauna, camera, tick) {
+  const rect = pixels(ctx);
+  for (const animal of fauna) {
+    if (!inView(animal, camera, 30)) continue;
+    const { x, y, kind, phase } = animal;
+    const beat = Math.sin(tick * .29 + phase);
+    if (kind === 'rabbit') {
+      const hop = Math.max(0, beat * 4);
+      rect(x - 7, y + 3, 15, 4, '#11192380');
+      rect(x - 5, y - 3 - hop, 11, 7, '#c7b49d');
+      rect(x + 2, y - 8 - hop, 6, 7, '#d5c2ab');
+      rect(x + 3, y - 13 - hop, 2, 6, '#e9d4b7');
+      rect(x + 6, y - 12 - hop, 2, 4, '#b68482');
+      rect(x + 6, y - 6 - hop, 2, 2, '#2c2631');
+    } else if (kind === 'frog') {
+      const hop = Math.max(0, beat * 3);
+      rect(x - 6, y + 3, 13, 3, '#11192380');
+      rect(x - 6, y - 3 - hop, 12, 7, '#8dbd64');
+      rect(x - 5, y - 6 - hop, 3, 4, '#c9ee92');
+      rect(x + 3, y - 6 - hop, 3, 4, '#c9ee92');
+      rect(x - 3, y + 1 - hop, 6, 3, '#527e53');
+    } else {
+      const wing = 2 + Math.round(Math.abs(beat) * 4);
+      const lift = Math.sin(tick * .07 + phase) * 4;
+      const bright = kind === 'moth' ? '#8ee9d4' : '#ffc084';
+      const dark = kind === 'moth' ? '#497e9f' : '#c270a0';
+      rect(x - wing, y - 5 + lift, wing, 4, bright);
+      rect(x + 2, y - 5 + lift, wing, 4, bright);
+      rect(x - wing + 1, y - 1 + lift, wing - 1, 3, dark);
+      rect(x + 2, y - 1 + lift, wing - 1, 3, dark);
+      rect(x, y - 5 + lift, 2, 7, '#efe0be');
+    }
+  }
+}
+
+export function drawMap(ctx, camera, actor, camps, bossReady) {
+  ctx.save();
+  const rect = pixels(ctx);
+  rect(306, 113, 84, 92, '#0d1722d9');
+  ctx.strokeStyle = '#9fb4be80';
+  ctx.strokeRect(306, 113, 84, 92);
+  const x = value => 308 + value / WORLD.width * 80;
+  const y = value => 115 + value / WORLD.height * 88;
+  ctx.strokeStyle = '#677c8a';
+  ctx.strokeRect(x(camera.x), y(camera.y), VIEW.width / WORLD.width * 80, VIEW.height / WORLD.height * 88);
+  for (const camp of camps) rect(x(camp.x) - 2, y(camp.y) - 2, 4, 4, camp.clear ? '#678a81' : '#f99a71');
+  rect(x(BOSS_SITE.x) - 3, y(BOSS_SITE.y) - 3, 6, 6, bossReady ? '#f5cc7e' : '#708090');
+  rect(x(actor.x) - 2, y(actor.y) - 2, 5, 5, '#94f5ff');
+  ctx.restore();
 }
