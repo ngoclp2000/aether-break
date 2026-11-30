@@ -1,9 +1,10 @@
+import { FIRST_SKILL_STAGE, CELLS_STAGE, PRESSURE_STAGE } from './early-expedition.js';
 import { PUMP_STATION, PIPE_JUNCTION, DEEP_SLUICE } from './pump-route.js';
 
 export const EXPEDITIONS = {
-  1: { goal: 'report', status: 'Mở đường khỏi trạm', briefing: 'Mở van phía tây rồi báo lại cho Tâm. Lối ra sẽ mở.' },
-  2: { goal: 'rescue', status: 'Đưa Vệ về trạm', briefing: 'Đối chiếu tên và mở chốt buồng, sau đó đưa Vệ về chỗ Huyền. Có thể đi vòng các trại lính.' },
-  3: { goal: 'report', terrain: 'sluice', status: 'Ổn định áp suất', briefing: 'Xả van đầu để nước rút, rồi giữ van chính qua đợt tiếp viện. Báo lại cho Nghi khi áp suất đã hạ.' },
+  [FIRST_SKILL_STAGE]: { goal: 'report', status: 'Mở đường khỏi trạm', briefing: 'Hạ hai quái canh van rồi mở van. Về báo Tâm để nhận và lắp chiêu Lốc Kiếm.' },
+  [CELLS_STAGE]: { goal: 'rescue', status: 'Đưa Vệ về trạm', briefing: 'Qua cổng chính có lính khiên hoặc vòng theo lối bảo trì có pháp sư bắn xa. Mở một cửa, tìm Vệ rồi dẫn về chỗ Huyền.' },
+  [PRESSURE_STAGE]: { goal: 'boss', terrain: 'sluice', status: 'Hạ Gác Van Đồng', briefing: 'Xả van phụ, giữ van chính qua đợt tiếp viện rồi báo Nghi. Dùng Lốc Kiếm phá khiên của Gác Van Đồng khi nó giơ khiên.' },
   4: { goal: 'duel', status: 'Truy lệnh thay ca', briefing: 'Thu lệnh thay ca và báo lại. Tên cầm đầu sẽ xuất hiện ở điểm màu vàng. Hạ hắn để mở lối.' },
   5: { goal: 'extraction', terrain: 'decoy', status: 'Lấy sơ đồ rồi thoát', briefing: 'Đến hộp sơ đồ và mang nó tới cổng thoát. Gõ ống đồng để dụ lính rời chốt, hoặc hạ đội canh để lấy sơ đồ.' },
   6: { goal: 'report', terrain: 'wet', status: 'Giữ cửa thoát hiểm', briefing: 'Gỡ niêm phong rồi giữ cửa qua một đợt tiếp viện. Vũng nước giúp Vòng Băng đóng băng quái thường.' },
@@ -32,6 +33,10 @@ export function missionOutcome(expedition, quest, state) {
 export function stageDevices(expedition, region, quest) {
   const [first, second] = quest.objectives;
   if (!expedition) return [];
+  if (quest.chapter === CELLS_STAGE) {
+    const x = quest.guide.x + 22, y = quest.guide.y - 304;
+    return [{ x, y, kind: 'rack', barrier: { x: x - 16, y: y - 64, width: 32, height: 128, landmark: true } }];
+  }
   if (expedition.terrain === 'decoy') {
     const direction = first.x < 1200 ? 1 : -1;
     return [{ x: first.x + direction * 175, y: first.y + 114, kind: 'decoy', label: 'Gõ ống đồng' }];

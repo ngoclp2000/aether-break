@@ -1,3 +1,4 @@
+import { FIRST_SKILL_STAGE, CELLS_STAGE, PRESSURE_STAGE, CELL_ROUTES } from './early-expedition.js';
 import { regionFor } from './regions.js';
 import { PUMP_STATION, PIPE_JUNCTION, PUMP_ROUTES } from './pump-route.js';
 import { STAGES } from './stages.js';
@@ -44,6 +45,12 @@ export function makeQuest(chapter) {
     defense: mode === 'defend' && defenseIndex === index, hold: 0, hunt: mode === 'hunt',
     squad: `quest-${index}`, formation: teams[mode === 'hunt' ? 2 : index],
   }));
+  if (chapter === FIRST_SKILL_STAGE) Object.assign(objectives[0], { formation: ['slime', 'slime'], kind: 'pipes' });
+  if (chapter === CELLS_STAGE) CELL_ROUTES.forEach((route, index) => Object.assign(objectives[index], route));
+  if (chapter === PRESSURE_STAGE) {
+    objectives[0].formation = ['slime'];
+    objectives[1].formation = ['guard'];
+  }
   if (chapter === PIPE_JUNCTION) {
     Object.entries(PUMP_ROUTES).forEach(([id, route], index) => {
       Object.assign(objectives[index], { route: id, name: route.title, action: route.task,
@@ -52,7 +59,7 @@ export function makeQuest(chapter) {
   }
   const contract = stage.contract ? {
     ...stage.contract, ...region.contract, name: stage.contract.title, action: stage.contract.objective,
-    kind: 'archive', done: false, claimed: false, squad: 'contract', formation: teams[1],
+    kind: 'archive', linked: chapter === FIRST_SKILL_STAGE, done: false, claimed: false, squad: 'contract', formation: teams[1],
   } : null;
   const steps = objectives.map(point => point.action).join('. ');
   const instruction = {
@@ -64,8 +71,8 @@ export function makeQuest(chapter) {
   }[mode];
   const mechanic = chapter === PUMP_STATION;
   return {
-    npc, sprite: portraits[(stage.act + stage.leg * 5) % portraits.length], tint: (stage.index * 39) % 360, mode: chapter === PIPE_JUNCTION ? 'simple' : mode,
-    expedition, title: stage.mission, phase: 'offer', guide: region.guide, objectives, contract,
+    npc, sprite: portraits[(stage.act + stage.leg * 5) % portraits.length], tint: (stage.index * 39) % 360, mode: [CELLS_STAGE, PIPE_JUNCTION].includes(chapter) ? 'simple' : mode,
+    chapter, expedition, title: stage.mission, phase: 'offer', guide: region.guide, objectives, contract,
     brief: expedition?.briefing ?? (chapter === 1 ? `Van buồng phía tây bị khóa. ${steps}. ${instruction}` : `${steps}. ${instruction}`),
     report: stage.leg === 0 && mode !== 'simple' ? reports[stage.act] : `Việc ở ${stage.name} đã xong. Khi khu vực an toàn, cổng dịch chuyển sẽ thông.`,
     rescue: { ...region.rescue, name: mechanic ? 'Định' : escort,

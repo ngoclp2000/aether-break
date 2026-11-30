@@ -19,6 +19,8 @@ Chọn nhân vật ở sảnh hoặc vào Bản đồ để chọn ải. Mỗi t
 
 Mỗi ải là một khu 2560 × 2720 với camera bám nhân vật, ba đến năm cụm địch tự do chọn thứ tự, minimap và một điểm boss. Mỗi ải có NPC, địa điểm và nhiệm vụ riêng. Có ải chỉ xử lý một điểm, ải mở chốt theo thứ tự, ải truy kích, ải nối tín hiệu tính giờ và ải phòng thủ. Mỗi mục tiêu và điểm giải cứu có đội canh riêng. Hạ cả đội để mở tương tác tại chỗ. Hoàn thành, quay lại báo NPC và dẹp các cụm địch để mở boss. NPC hộ tống đi theo đường nhân vật đã đi và phải tới trạm trước khi báo nhận vàng và mảnh Aether. Qua ải, chọn ra cổng dịch chuyển, tới cổng tím cạnh điểm boss và nhấn X để sang khu kế tiếp. Cổng đầu khu cho phép quay lại khu trước. Dẹp xong một cụm hồi 24% máu tối đa. Quái phát hiện nhân vật ở gần và có thể bỏ đuổi. Các khu có vật cản và động vật nhỏ di chuyển riêng.
 
+Ba ải đầu dạy cơ chế ngay trong nhiệm vụ. Mở van ở Trạm Phong Ấn và báo Tâm để học Lốc Kiếm. Dãy Xà Lim có cổng chính và lối bảo trì, với đội canh khác nhau trước khi hộ tống Vệ. Lò Kiểm Áp kết bằng Gác Van Đồng. Dùng đòn cuối chuỗi hoặc Lốc Kiếm phá khiên. Khi vào trận, game giữ một điểm thử lại trong lượt chơi, bao gồm vũ khí đang cầm và các hiệu ứng lên cấp đã chọn.
+
 Tám ải đầu có điều kiện vượt màn riêng. Trạm Phong Ấn mở đường sau khi báo NPC, Dãy Xà Lim yêu cầu đưa Vệ về trạm, Hành Lang Câm cho phép dụ lính rời chốt rồi lấy sơ đồ và thoát, còn Sân Hộ Vệ có cột choáng dùng một lần. Các trại địch trong hồi đầu có thể đi vòng để đổi đường. Nước làm quái ướt để Vòng Băng đóng băng quái thường. Song Đao gây thêm sát thương lên địch vừa vỡ khiên. Hộ tống Vân ở ải 25 mở lối đò tắt ở ải 33.
 
 Ở ải 22, đưa thợ máy Định về Trạm Bơm Cũ để nhận Lõi Dội Va cho búa Soren và mở thang hàng ở ải 23. Trong Đường Ống Đông, giữ nhánh xả hoặc dẹp Lối kho tời. Nhánh xả cho phép dùng nước ngắt đòn của Khối Đá ở ải 24. Lối kho tời thưởng Dây Cung Xuyên Tuyến cho Iona và thêm một Trụ Khiên hộ vệ boss. Có thể chơi lại ải 23 để đổi lối của nhân vật đang chơi. Bản vẽ đã nhận dùng chung, có thể lắp hoặc tháo ở Túi đồ.
@@ -40,7 +42,7 @@ Sáu boss có ba pha ở các ngưỡng 65% và 30% máu. Đòn vòng cho phép 
 | Tương tác NPC hoặc vật thể | X |
 | Tạm dừng | Esc |
 
-Trên cảm ứng, dùng joystick trái để di chuyển. Giữ và kéo nút đánh để vừa đánh liên tục vừa xoay hướng. Với chiêu định hướng, kéo nút chiêu rồi thả để tung theo mũi tên trên sân. Hỗ trợ ngắm ưu tiên mục tiêu gần hướng đang đẩy joystick. Khi thả joystick, chiêu giữ hướng cuối. Có thể tắt hỗ trợ trong bảng tạm dừng. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.
+Có thể tắt âm thanh đòn đánh trong menu tạm dừng. Trên cảm ứng, dùng joystick trái để di chuyển. Giữ và kéo nút đánh để vừa đánh liên tục vừa xoay hướng. Với chiêu định hướng, kéo nút chiêu rồi thả để tung theo mũi tên trên sân. Hỗ trợ ngắm ưu tiên mục tiêu gần hướng đang đẩy joystick. Khi thả joystick, chiêu giữ hướng cuối. Có thể tắt hỗ trợ trong bảng tạm dừng. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.
 
 ## Tiến trình và trang bị
 

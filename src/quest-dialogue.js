@@ -8,8 +8,8 @@ const localVoices = [
 ];
 const scenes = {
   1: ['Tôi còn nghe tiếng gõ từ buồng phía tây. Giúp tôi mở đường vào xem.', 'Có người gõ ba nhịp, rồi đợi. Tôi đáp lại bằng cán đèn để họ biết ngoài này còn người.'],
-  2: ['Vệ vẫn ở trong dãy buồng. Mở cửa phụ rồi đưa cậu ấy về đây.', 'Vệ nhận ra từng người qua tiếng bước chân. Khi hành lang im hẳn, cậu ấy lại bắt đầu gọi tên.'],
-  3: ['Kim áp suất cứ nhích lên. Nếu bơm chính vỡ, cả lối này sẽ ngập.', 'Thợ cũ để lại vạch sơn trên ống. Màu đỏ là mực nước của lần họ suýt mất cả trạm.'],
+  2: ['Vệ vẫn ở trong dãy buồng. Cổng chính gần hơn, còn lối bảo trì ít lính hơn. Mở một lối rồi đưa Vệ về đây.', 'Vệ nhận ra từng người qua tiếng bước chân. Khi hành lang im hẳn, cậu ấy lại bắt đầu gọi tên.'],
+  3: ['Kim áp suất cứ nhích lên. Nếu bơm chính vỡ, Gác Van Đồng sẽ chặn chúng ta ở lối ra.', 'Thợ cũ để lại vạch sơn trên ống. Màu đỏ là mực nước của lần họ suýt mất cả trạm.'],
   4: ['Đội gác vừa đổi ca. Tôi cần xem lệnh để biết ai giữ chìa khóa.', 'Họ đổi tuyến đi sau khi có người thử đếm nhịp còi. Tờ lệnh mới chỉ viết tay.'],
   5: ['Sơ đồ ở trong hộp của lính gác. Lấy được nó thì ra cửa phụ.', 'Ống đồng chạy dọc hành lang. Thợ bảo trì từng gõ vào đó để báo nhau từ phòng này sang phòng kia.'],
   6: ['Nhóm cuối đang chờ phía sau cửa cách ly. Họ cần thời gian để ra hết.', 'Nước bắt đầu tràn từ ca trước. Ai vượt qua cửa cũng để lại dấu ủng ướt trên nền.'],

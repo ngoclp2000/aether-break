@@ -7,6 +7,7 @@ export const COMBO = [
 
 export const FOES = {
   slime: { spr: 'm_slime', hp: 68, size: 30, speed: 1.78, reach: 49, damage: 14, windup: 22, recovery: 32, xp: 12 },
+  pressure: { name: 'Gác Van Đồng', spr: 'm_boss', tint: 'sepia(.5)', hp: 246, size: 49, speed: 1.42, reach: 170, damage: 20, windup: 50, recovery: 64, xp: 40 },
   guard: { spr: 'm_skel', hp: 105, size: 34, speed: 1.47, reach: 74, damage: 20, windup: 31, recovery: 49, xp: 20 },
   caster: { attackStyle: 'shot', spr: 'm_skel', hp: 62, size: 30, speed: 1.2, reach: 275, damage: 16, windup: 34, recovery: 50, xp: 18 },
   boss: { name: 'Hộ Vệ Trạm Phong Ấn', attackStyle: 'charge', spr: 'm_boss', hp: 465, size: 64, speed: 1.55, reach: 220, damage: 28, windup: 44, recovery: 65, xp: 45 },
@@ -26,6 +27,7 @@ export const FOES = {
 };
 
 const BOSS_PATTERNS = {
+  pressure: [['charge', 'slam'], ['slam', 'charge'], ['charge', 'slam']],
   boss: [['charge', 'slam'], ['charge', 'ring', 'slam'], ['charge', 'ring', 'volley']],
   warden: [['volley', 'sweep'], ['volley', 'lanes', 'sweep'], ['hook', 'lanes', 'volley']],
   colossus: [['slam', 'pool'], ['burrow', 'ring', 'pool'], ['cross', 'burrow', 'ring']],
@@ -63,7 +65,8 @@ export function enemyAttackSpec(enemy) {
   const punishment = tuning.punishment ?? 0;
   return {
     ...tuning, style, phase, punishment,
-    reach: style === 'charge' && enemy.kind === 'hound' ? 142 : tuning.reach,
+    reach: style === 'charge' && enemy.kind === 'hound' ? 142 :
+      enemy.kind === 'pressure' ? Math.min(tuning.reach, style === 'charge' ? 167 : 103) : tuning.reach,
     duration: Math.max(26, enemy.windup - Math.max(0, phase - 1) * 4),
     recovery: Math.max(punishment + 12, 35, enemy.recovery - Math.max(0, phase - 1) * 5),
     rage: phase === 3,

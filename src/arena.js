@@ -414,7 +414,7 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
       if (!point.done && (quest.mode !== 'sequence' && quest.mode !== 'relay' || point === quest.objectives.find(entry => !entry.done))) rect(x(point.x) - 2, y(point.y) - 2, 4, 4, guardsAt(point) ? '#ff8d73' : '#f8dc8b');
     }
   }
-  if (quest.contract && !quest.contract.claimed && quest.phase !== 'offer') {
+  if (quest.contract && !quest.contract.linked && !quest.contract.claimed && quest.phase !== 'offer') {
     const target = quest.contract.done ? quest.guide : quest.contract;
     rect(x(target.x) - 3, y(target.y) - 3, 6, 6, '#aaead4');
   }

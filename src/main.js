@@ -13,6 +13,8 @@ import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec, bossPhase, attack
 import { ACTS, ROUTES, campaignEnding } from './campaign.js';
 import { STAGES, STAGES_PER_ACT, choiceStage, stageScene } from './stages.js';
 import { regionFor } from './regions.js';
+import { FIRST_SKILL_STAGE, CELLS_STAGE, PRESSURE_STAGE } from './early-expedition.js';
+import { defeatFeedback, playCombatSound, primeCombatAudio } from './combat-feedback.js';
 import { makeQuest } from './quests.js';
 import { guideLines, fieldHint } from './quest-dialogue.js';
 import { EXPEDITIONS, COURIER_RESCUE, COURIER_RETURN, missionOutcome, stageDevices, waterZones } from './expedition.js';
@@ -34,6 +36,7 @@ const rescues = new Set((Array.isArray(profile.rescues) ? profile.rescues : [])
 const forgePlans = new Set(Object.keys(FORGE_PLANS).filter(id => profile.forge?.[id] === true || profile.forge?.[id] === false));
 const activeForge = new Set([...forgePlans].filter(id => profile.forge[id]));
 let touchAssist = profile.touchAssist !== false;
+let soundOn = profile.soundOn !== false;
 const signatures = new Set((Array.isArray(profile.signatures) ? profile.signatures : [])
   .filter(id => HEROES.some(hero => hero.id === id)));
 let gold = Number.isFinite(profile.gold) ? profile.gold : 0;
@@ -103,7 +106,7 @@ for (const item of [...WEAPONS, ...SKILLS]) {
 function saveProfile() {
   try {
     localStorage.setItem(profileKey, JSON.stringify({
-      gold, materials, heroXp, stance, kits, touchAssist,
+      gold, materials, heroXp, stance, kits, touchAssist, soundOn,
       forge: Object.fromEntries([...forgePlans].map(id => [id, activeForge.has(id)])), hero: HEROES[heroIdx].id, records, rescues: [...rescues], signatures: [...signatures], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
     }));
   } catch {}
@@ -296,7 +299,9 @@ function openChapter() {
   const consequence = selectedStage === DEEP_SLUICE && pumpRoute ? ' ' + pumpRoute.outcome : '';
   const briefing = EXPEDITIONS[selectedStage]?.briefing ??
     'Gặp người giao nhiệm vụ gần chỗ xuất phát. Dùng X hoặc nút tương tác. Hoàn thành nhiệm vụ và dẹp các cụm địch để mở boss.';
-  document.getElementById('intro-instructions').textContent = briefing + consequence;
+  const weapon = itemFor(loadout.w1);
+  const starter = selectedStage === FIRST_SKILL_STAGE ? ` ${weapon.name}. ${EQUIPMENT_NOTES[weapon.id]}` : '';
+  document.getElementById('intro-instructions').textContent = briefing + consequence + starter;
   openOverlay('chapter-intro');
 }
 function closeChapter() { closeOverlay('chapter-intro'); }
@@ -488,7 +493,7 @@ function startBattle(startStage = 1) {
     quest.rescue.done = quest.expedition?.goal !== 'rescue';
   }
   const landmarks = [...quest.objectives, quest.guide, quest.rescue];
-  if (quest.contract) landmarks.push(quest.contract);
+  if (quest.contract && !quest.contract.linked) landmarks.push(quest.contract);
   const region = regionFor(startStage - 1);
   const pumpRoute = records[h.id].pumpRoute;
   const field = pumpField(startStage, region, pumpRoute, forgePlans.has('maul'));
@@ -499,7 +504,7 @@ function startBattle(startStage = 1) {
     ? { x: quest.guide.x, y: quest.guide.y - 118, label: 'Nhờ Vân chỉ lối bờ đông', used: false }
     : null;
   const arena = createArena(startStage - 1, [...landmarks, ...devices, ...(courier ? [courier] : [])]);
-  for (const rack of field.devices.filter(device => device.kind === 'rack')) arena.props.push(rack.barrier);
+  for (const rack of devices.filter(device => device.kind === 'rack')) arena.props.push(rack.barrier);
   for (const gate of devices.filter(device => device.kind === 'gate')) {
     gate.barrier = { x: gate.x - 76, y: gate.y - 12, width: 152, height: 24, landmark: true };
     arena.props.push(gate.barrier);
@@ -558,7 +563,7 @@ function spawnSiteGuards(point, formation = point.formation) {
 function populateQuestGuards() {
   const { quest } = st;
   for (const point of [...quest.objectives, quest.rescue, quest.contract]) {
-    if (!point || point.done || point.claimed) continue;
+    if (!point || point.done || point.claimed || point.linked || (st.chapter === CELLS_STAGE && point === quest.rescue)) continue;
     const before = st.enemies.length;
     spawnSiteGuards(point);
     if (point === quest.objectives[0] && quest.expedition?.goal === 'extraction') {
@@ -584,7 +589,6 @@ function populateCamps() {
     [intro[0], intro.at(-1), main.at(-1)],
     [intro.at(-1), ...main.slice(1, 3), main[0]],
   ];
-  if (st.chapter === 1) groups[4][groups[4].length - 1] = 'hound';
   const decision = records[st.p.hero.id].choice;
   if (decision === 1 && ((st.p.hero.id === 'kael' && STAGES[st.chapter - 1].act === 5) || (st.p.hero.id === 'vex' && STAGES[st.chapter - 1].act === 4))) {
     groups[st.camps.length - 1].push('guard');
@@ -606,9 +610,14 @@ function checkCamps() {
   if (goal && goal !== 'duel' && goal !== 'boss') return;
   if (!goal && st.camps.some(camp => !camp.clear)) return;
   st.bossReady = true;
-  const roster = STAGES[st.chapter - 1].waves.at(-1);
+  const roster = st.chapter === PRESSURE_STAGE ? ['pressure'] : STAGES[st.chapter - 1].waves.at(-1);
   const site = st.arena.region.boss;
   spawnGroup(goal === 'duel' ? roster.slice(0, 1) : roster, site);
+  if (st.chapter === PRESSURE_STAGE) {
+    const boss = st.enemies.at(-1);
+    boss.cd = 16;
+    st.pressureBossStart = { ...boss };
+  }
   if (st.chapter === DEEP_SLUICE && st.pumpRoute === 'workshop') {
     const boss = st.enemies.find(enemy => enemy.boss && enemy.camp === null);
     const position = [{ x: site.x + 124, y: site.y }, { x: site.x - 124, y: site.y }, site]
@@ -617,6 +626,45 @@ function checkCamps() {
     boss.wardSource = st.enemies.at(-1);
     boss.wardUntil = Infinity;
   }
+}
+
+function capturePressureCheckpoint() {
+  if (!st.pressureBossStart || st.checkpoint || st.quest.rescue.following) return;
+  const { p, arena, pressureBossStart } = st;
+  if (Math.hypot(p.x - pressureBossStart.x, p.y - pressureBossStart.y) > 410) return;
+  const safe = [[0, 204], [170, 128], [-170, 128], [0, -204]]
+    .map(([x, y]) => ({ x: pressureBossStart.x + x, y: pressureBossStart.y + y }))
+    .find(point => canStand(point.x, point.y, arena.props, 18));
+  if (!safe) return;
+  st.checkpoint = {
+    safe, maxHp: p.maxHp, slot: p.slot, ult: p.ult, level: st.level, xp: st.xp, goal: st.goal,
+    blessings: new Set(st.blessings),
+  };
+  toast('Đã lưu điểm thử lại trước Gác Van.');
+}
+
+function retryPressureBoss() {
+  const { checkpoint, p } = st;
+  closeOverlay('ov-result');
+  Object.assign(p, checkpoint.safe, {
+    maxHp: checkpoint.maxHp, hp: checkpoint.maxHp, slot: checkpoint.slot, ult: checkpoint.ult,
+    action: null, chain: 0, chainTime: 0, buffer: 0, bufferAngle: null,
+    dashCd: 0, dashT: 0, s1Cd: 0, s2Cd: 0, inv: 45, guard: 0, riposte: 0, wardTime: 0, wardHp: 0,
+    moveX: 0, moveY: 0, momentumUntil: 0, harvestAt: 0, finisherWardAt: 0,
+  });
+  face(p, Math.atan2(st.pressureBossStart.y - p.y, st.pressureBossStart.x - p.x));
+  p.touchFacing = Math.atan2(p.fy, p.fx);
+  st.enemies = st.enemies.filter(enemy => enemy.kind !== 'pressure');
+  st.enemies.push({ ...st.pressureBossStart });
+  Object.assign(st, {
+    run: true, paused: false, level: checkpoint.level, xp: checkpoint.xp, goal: checkpoint.goal,
+    blessings: new Set(checkpoint.blessings), kills: 0, pressureDefeated: false, shake: 0, combo: 0, comboT: 0, frozen: 0,
+    proj: [], slashes: [], texts: [], fields: [], impacts: [], bursts: [], sigPulses: [], lastHit: null,
+  });
+  lastFrame = null;
+  accumulated = 0;
+  canvas.focus({ preventScroll: true });
+  raf = requestAnimationFrame(loop);
 }
 
 function availablePortals() {
@@ -719,7 +767,7 @@ function nearbyInteraction() {
       ? remaining.slice(0, 1) : remaining;
     for (const point of offered) candidates.push({ kind: 'objective', point, label: point.action });
   }
-  if (quest.contract && !quest.contract.done && !quest.contract.claimed && quest.phase !== 'offer') {
+  if (quest.contract && !quest.contract.linked && !quest.contract.done && !quest.contract.claimed && quest.phase !== 'offer') {
     candidates.push({ kind: 'contract', point: quest.contract, label: quest.contract.action });
   }
   if (!quest.rescue.done && !quest.rescue.following &&
@@ -776,7 +824,8 @@ function talkToGuide(quest, line, offer = false) {
   const rewards = [];
   if (st.chapter === PUMP_STATION) rewards.push('Đưa Định về đây. Anh ấy giữ bản vẽ Lõi Dội Va cho búa của Soren.');
   if (st.chapter === PIPE_JUNCTION) rewards.push('Nếu thông được Lối kho tời, tôi sẽ giao bản vẽ Dây Cung Xuyên Tuyến cho Iona.');
-  if (contract && !contract.claimed) rewards.push(`${contract.objective}, rồi đem về đây. Tôi sẽ đưa bạn ${itemFor(contract.item).name}.`);
+  if (contract && !contract.claimed) rewards.push(contract.linked ? 'Mở van rồi về báo tôi. Tôi sẽ chỉ bạn chiêu Lốc Kiếm.'
+    : `${contract.objective}, rồi đem về đây. Tôi sẽ đưa bạn ${itemFor(contract.item).name}.`);
   if (rewards.length) topics.splice(1, 0, ['Phần thưởng', rewards.join(' ')]);
   showQuestDialog(quest.npc, line || opening, {
     sprite: quest.sprite, context: quest.title, topics,
@@ -864,6 +913,7 @@ function interactQuest() {
     q.phase = 'reported';
     lines.push(q.report);
     const heroId = st.p.hero.id;
+    if (st.chapter === PRESSURE_STAGE) lines.push('Gác Van Đồng đã ra khỏi buồng máy. Đợi nó giơ khiên rồi áp sát dùng Lốc Kiếm.');
     if (st.chapter === PIPE_JUNCTION) lines.push(PUMP_ROUTES[q.chosenRoute].outcome);
     if (st.chapter === PUMP_STATION && q.rescue.done) lines.push('Định sẽ sửa thang hàng ở Đường Ống Đông.');
     if (st.chapter === STAGES_PER_ACT && !signatures.has(heroId)) {
@@ -880,7 +930,8 @@ function interactQuest() {
     const empty = slots.find(slot => !loadout[slot]);
     if (empty) equipInSlot(empty, item.id);
     else saveProfile();
-    lines.push(`Việc “${q.contract.title}” đã xong. Nhận ${itemFor(q.contract.item).name}. Có thể lắp trong Túi đồ.`);
+    lines.push(q.contract.linked ? `Nhận ${item.name}. ${empty ? 'Đã lắp vào ô chiêu. Bấm E hoặc nút kỹ năng đầu để thử.' : 'Có thể lắp trong Túi đồ.'}`
+      : `Việc “${q.contract.title}” đã xong. Nhận ${item.name}. Có thể lắp trong Túi đồ.`);
   }
   if (q.rescue.done && !q.rescue.reported) {
     q.rescue.reported = true;
@@ -896,6 +947,11 @@ function interactQuest() {
 function finishObjective(point) {
   const q = st.quest;
   point.done = true;
+  if (st.chapter === FIRST_SKILL_STAGE && q.contract) q.contract.done = true;
+  if (st.chapter === CELLS_STAGE && point.route) {
+    spawnSiteGuards(q.rescue, point.route === 'main' ? ['guard'] : ['slime']);
+    toast('Đã mở lối. Tìm Vệ phía sau dãy buồng.');
+  }
   if (q.mode === 'relay' && q.objectives[0] === point) q.relayTicks = 35 * 60;
   if (q.objectives.every(objective => objective.done)) q.relayTicks = 0;
   const index = q.objectives.indexOf(point);
@@ -979,6 +1035,7 @@ function openPause() {
     ? 'Nâng cấp trong ải · ' + [...st.blessings].map(id => BLESSINGS[id][0]).join(', ')
     : 'Chưa có nâng cấp trong ải.';
   document.getElementById('touch-aim').checked = touchAssist;
+  document.getElementById('combat-sound').checked = soundOn;
   openOverlay('ov-pause');
 }
 function resumeGame() {
@@ -1327,19 +1384,27 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true, shat
     enemy.crackedUntil = st.tick + 160;
     enemy.cd = Math.max(34, enemy.cd);
     ring(enemy, 31, '#ffcc88');
+    if (enemy.kind === 'pressure') enemy.exposed = 100;
   }
   const warded = wardActive(enemy);
   if (warded && pierce) enemy.wardUntil = 0;
   const burrowed = enemy.attack?.style === 'burrow' && enemy.attack.time < enemy.attack.duration - 9;
   const mitigation = pierce ? 1 : Math.min(shield ? .24 : 1, warded ? .43 : 1, burrowed ? .35 : 1);
   const damage = Math.round(raw * mitigation * (enemy.exposed > 0 ? 1.24 : 1));
+  const impact = broken || (warded && pierce) ? 'break' : (shield || warded) && !pierce ? 'block' : 'hit';
+  const color = impact === 'break' ? '#ffd891' : impact === 'block' ? '#abd3e5' : '#fff1cc';
+  if (soundOn) playCombatSound(impact);
+  if (impact === 'block') ring(enemy, 20, color);
+  if (!motion.matches && st.bursts.length < 90) {
+    st.bursts.push(...burstParticles(enemy, impact === 'break' ? 10 : impact === 'block' ? 5 : 3, color, 5, st.tick));
+  }
   const direction = Math.atan2(enemy.y - origin.y, enemy.x - origin.x);
   enemy.hp -= damage;
   if (enemy.hp <= 0 && st.blessings.has('harvest') && !(st.p.harvestAt > st.tick)) {
     st.p.hp = Math.min(st.p.maxHp, st.p.hp + 9);
     st.p.harvestAt = st.tick + 120;
   }
-  enemy.flash = 5;
+  enemy.flash = impact === 'block' ? 0 : 5;
   enemy.awake = true;
   if (!enemy.boss && !burrowed && !enemy.travel && enemy.attack?.style !== 'charge') moveInWorld(enemy, Math.cos(direction) * force, Math.sin(direction) * force, st.arena.props);
   st.combo++;
@@ -1353,9 +1418,9 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true, shat
   }
   if (charge && signatures.has(st.p.hero.id)) st.p.ult = Math.min(100, st.p.ult + 9);
   st.texts.push({ x: enemy.x, y: enemy.y - 22, txt: broken ? 'VỠ KHIÊN' : warded && pierce ? 'PHÁ HỘ THUẪN' : mitigation < 1 ? `Đỡ ${damage}` : damage,
-    c: shield && !pierce ? '#98bdd4' : '#fff1cc', life: 32 });
+    c: color, life: 32 });
 }
-function hurtPlayer(damage) {
+function hurtPlayer(damage, style) {
   const p = st.p;
   if (p.inv || p.hp <= 0) return;
   if (p.guard > 0) {
@@ -1382,29 +1447,31 @@ function hurtPlayer(damage) {
     p.action = null;
     p.buffer = 0;
   }
+  st.lastHit = { style, evadeCooling: st.stance !== 'guard' && p.dashCd > 0 };
   p.hp = Math.max(0, p.hp - damage);
   p.inv = 25;
   st.shake = 6;
   return true;
 }
 function guardRaised(enemy) {
-  return enemy.kind === 'guard' && !enemy.attack && !enemy.guardBreak && enemy.cd <= 16;
+  if (enemy.attack || enemy.travel || enemy.guardBreak) return false;
+  return enemy.kind === 'guard' && enemy.cd <= 16 || enemy.kind === 'pressure' && !(enemy.exposed > 0);
 }
 function sameSquad(first, second) {
   return first !== second && first.camp === second.camp && second.hp > 0;
 }
-function landZone(zone, enemy, p) {
+function landZone(zone, enemy, p, style) {
   if (zone.shape === 'line') {
     st.slashes.push({ ...zone.start, end: zone.end, color: '#ffa98d', life: 12, max: 12 });
   } else ring(zone.center, zone.radius, '#ffa98d');
   if (!zoneContains(zone, p)) return;
-  return hurtPlayer(enemy.damage);
+  return hurtPlayer(enemy.damage, style);
 }
 function stepImpacts(p) {
   st.impacts = st.impacts.filter(impact => {
     if (impact.enemy.hp <= 0 || !impact.enemy.awake) return false;
     if (--impact.wait > 0) return true;
-    landZone(impact.zone, impact.enemy, p);
+    landZone(impact.zone, impact.enemy, p, impact.style);
     return false;
   });
 }
@@ -1416,8 +1483,8 @@ function resolveEnemyAttack(e, p, attack) {
   const zones = attackZones(e, attack);
   if (zones.length) {
     for (const zone of zones) {
-      if (zone.delay) st.impacts.push({ zone, enemy: e, wait: zone.delay });
-      else if (landZone(zone, e, p) && style === 'hook') {
+      if (zone.delay) st.impacts.push({ zone, enemy: e, wait: zone.delay, style });
+      else if (landZone(zone, e, p, style) && style === 'hook') {
         const pull = Math.min(88, Math.max(0, Math.hypot(e.x - p.x, e.y - p.y) - 45));
         const direction = Math.atan2(e.y - p.y, e.x - p.x);
         movePlayer(Math.cos(direction) * pull, Math.sin(direction) * pull);
@@ -1430,12 +1497,12 @@ function resolveEnemyAttack(e, p, attack) {
     const angles = style === 'shot' ? [0] : rage ? [-.54, -.27, 0, .27, .54] : [-.27, 0, .27];
     for (const spread of angles) {
       const speed = e.kind === 'sniper' ? 10 : 6.8;
-      spawnShot(e, angle + spread, speed, e.damage, '#c299ff', Math.ceil((reach + 40) / speed), { hostile: true });
+      spawnShot(e, angle + spread, speed, e.damage, '#c299ff', Math.ceil((reach + 40) / speed), { hostile: true, style });
     }
   } else if (style === 'charge') {
     e.travel = { end, hit: false, time: e.kind === 'hound' ? 9 : 13 };
   } else if (style === 'pool') {
-    st.fields.push({ ...end, radius: rage ? 64 : 54, wait: 0, life: 153, damage: e.damage, hostile: true, color: '#d6e77a' });
+    st.fields.push({ ...end, radius: rage ? 64 : 54, wait: 0, life: 153, damage: e.damage, hostile: true, style, color: '#d6e77a' });
   } else if (style === 'ward') {
     const target = attack.target;
     if (target.hp > 0 && Math.hypot(target.x - e.x, target.y - e.y) <= reach) {
@@ -1452,15 +1519,15 @@ function resolveEnemyAttack(e, p, attack) {
     }
   } else if (style === 'slam') {
     ring(e, reach, '#ff936a');
-    if (Math.hypot(p.x - e.x, p.y - e.y) <= reach + 9) hurtPlayer(e.damage);
+    if (Math.hypot(p.x - e.x, p.y - e.y) <= reach + 9) hurtPlayer(e.damage, style);
   } else if (style === 'cross') {
     for (let i = 0; i < 4; i++) {
       const direction = angle + i * Math.PI / 2;
       const end = { x: e.x + Math.cos(direction) * reach, y: e.y + Math.sin(direction) * reach };
       st.slashes.push({ x: e.x, y: e.y, end, color: '#ff996e', life: 15, max: 15 });
-      if (segmentDistance(p, e, end) < 24) hurtPlayer(e.damage);
+      if (segmentDistance(p, e, end) < 24) hurtPlayer(e.damage, style);
     }
-  } else if (inArc(e, p, angle, reach, .82, 13)) hurtPlayer(e.damage);
+  } else if (inArc(e, p, angle, reach, .82, 13)) hurtPlayer(e.damage, style);
 }
 
 function supportTarget(e, allies) {
@@ -1485,7 +1552,7 @@ function stepCharge(enemy, p) {
   enemy.y += (end.y - enemy.y) / time;
   if (!movement.hit && segmentDistance(p, start, enemy) <= enemy.size * .44 + 6) {
     movement.hit = true;
-    hurtPlayer(enemy.damage);
+    hurtPlayer(enemy.damage, 'charge');
   }
   if (--movement.time === 0) {
     enemy.travel = null;
@@ -1611,7 +1678,7 @@ function stepFields(p) {
     if (--field.life <= 0) return false;
     if (field.wait-- > 0) return true;
     if (field.hostile) {
-      if (Math.hypot(field.x - p.x, field.y - p.y) < field.radius) hurtPlayer(field.damage);
+      if (Math.hypot(field.x - p.x, field.y - p.y) < field.radius) hurtPlayer(field.damage, field.style);
       return true;
     }
     if (!st.enemies.some(e => e.hp > 0 && Math.hypot(field.x - e.x, field.y - e.y) < 43)) return true;
@@ -1627,7 +1694,7 @@ function stepProjectiles(p) {
     shot.life--;
     if (shot.hostile) {
       if (segmentDistance(p, before, shot) > 16) return shot.life > 0;
-      hurtPlayer(shot.damage);
+      hurtPlayer(shot.damage, shot.style);
       return false;
     }
     if (shot.through) {
@@ -1658,11 +1725,12 @@ function finishBattle(win) {
   st.won = win;
   const chapter = STAGES[st.chapter - 1], route = ROUTES[st.p.hero.id], record = records[st.p.hero.id];
   const first = win && st.chapter > record.cleared;
-  const reward = st.kills * 7 + (first ? 110 + Math.round(chapter.difficulty * 100) : win ? 48 : 0);
+  const creditedKills = st.kills - Number(!win && Boolean(st.checkpoint) && st.pressureDefeated === true);
+  const reward = creditedKills * 7 + (first ? 110 + Math.round(chapter.difficulty * 100) : win ? 48 : 0);
   const shards = win ? (first ? 4 : 2) : 0;
   gold += reward;
   materials += shards;
-  heroXp += st.kills * 5 + (win ? 36 : 0);
+  heroXp += creditedKills * 5 + (win ? 36 : 0);
   if (first) record.cleared = Math.max(record.cleared, st.chapter);
   let pumpResult = '';
   if (win && st.chapter === PUMP_STATION) pumpResult = unlockForge('maul');
@@ -1679,12 +1747,14 @@ function finishBattle(win) {
   document.getElementById('res-reward').textContent = `+${reward} vàng · +${shards} mảnh`;
   const gearReminder = st.quest.contract && !st.quest.contract.claimed && chapter.leg < 7
     ? ' Bạn vẫn có thể ở lại làm nhiệm vụ trang bị trước khi đi qua cổng.' : '';
-  document.getElementById('res-story').textContent = win ? stageScene(route, chapter, true) + gearReminder + pumpResult : '';
+  const retry = !win && st.checkpoint;
+  document.getElementById('res-story').textContent = win ? stageScene(route, chapter, true) + gearReminder + pumpResult
+    : defeatFeedback(st.lastHit) + (retry ? ' Điểm lưu giữ nâng cấp đã chọn lúc vào trận.' : '');
   const choice = win && choiceStage(route) === st.chapter;
   document.getElementById('res-lobby').hidden = choice;
   document.getElementById('res-journal').hidden = !win || choice || st.chapter !== STAGES.length;
   document.getElementById('res-next').hidden = choice;
-  document.getElementById('res-next').textContent = win ? (st.chapter === STAGES.length ? 'Ở lại khám phá' : 'Ra cổng dịch chuyển') : 'Thử lại';
+  document.getElementById('res-next').textContent = win ? (st.chapter === STAGES.length ? 'Ở lại khám phá' : 'Ra cổng dịch chuyển') : retry ? 'Thử lại từ Gác Van' : 'Thử lại';
   document.getElementById('story-choices').innerHTML = choice
     ? route.choices.map((label, i) => `<button class="rounded-lg bg-indigo-600 px-3 py-2 text-sm" onclick="chooseStory(${i})">${label}</button>`).join('')
     : '';
@@ -1717,6 +1787,7 @@ function advanceChapter() {
     raf = requestAnimationFrame(loop);
     return;
   }
+  if (st.checkpoint) return retryPressureBoss();
   selectedStage = st.chapter;
   goScreen('lobby');
   openChapter();
@@ -1759,6 +1830,7 @@ function stepBattle() {
   p.moveY = p.y - before.y;
   updateFauna(st.fauna, p, ++st.tick);
   updateEscort();
+  capturePressureCheckpoint();
   if (dashing && st.stance === 'rush') {
     if (p.dashT % 3 === 0) ring(p, 21, '#62d9eb');
     for (const enemy of st.enemies) {
@@ -1785,7 +1857,11 @@ function stepBattle() {
   });
   for (const enemy of st.enemies) {
     if (enemy.hp > 0) stepEnemy(enemy, p);
-    else { st.kills++; st.xp += enemy.xp; }
+    else {
+      st.kills++;
+      st.xp += enemy.xp;
+      if (enemy.kind === 'pressure') st.pressureDefeated = true;
+    }
   }
   st.enemies = st.enemies.filter(e => e.hp > 0);
   updateObjectives();
@@ -1848,7 +1924,7 @@ function drawCombat() {
   for (const point of q.objectives) {
     if (inView(point, camera)) drawLandmark(ctx, point, q.phase === 'active' && !point.done, guardsAt(point));
   }
-  if (q.contract && !q.contract.claimed && !q.contract.done && q.phase !== 'offer' && inView(q.contract, camera)) {
+  if (q.contract && !q.contract.linked && !q.contract.claimed && !q.contract.done && q.phase !== 'offer' && inView(q.contract, camera)) {
     drawLandmark(ctx, q.contract, true, guardsAt(q.contract));
   }
   for (const point of q.objectives) {
@@ -2054,7 +2130,7 @@ function updateCombatHUD() {
   const q = st.quest;
   const objectiveText = {
     offer: 'Gặp ' + q.npc,
-    active: st.chapter === PIPE_JUNCTION ? 'Chọn đường ống ngập hoặc kho tời' : q.title + ' · ' + q.objectives.filter(point => point.done).length + '/' + q.objectives.length,
+    active: st.chapter === CELLS_STAGE ? 'Chọn cổng chính hoặc lối bảo trì' : st.chapter === PIPE_JUNCTION ? 'Chọn đường ống ngập hoặc kho tời' : q.title + ' · ' + q.objectives.filter(point => point.done).length + '/' + q.objectives.length,
     return: q.expedition?.goal === 'extraction' ? 'Mang sơ đồ đến cửa phụ' :
       q.expedition?.goal === 'rescue' && !q.rescue.done ? 'Đưa ' + q.rescue.name + ' về trạm' : 'Báo lại cho ' + q.npc,
     reported: st.won ? (st.chapter < STAGES.length ? 'Tìm cổng tím trên minimap' : 'Có thể khám phá tiếp hoặc về sảnh') : st.bossReady ? (q.expedition?.status ?? 'Đến điểm boss') : q.expedition?.status ?? 'Dẹp các cụm địch',
@@ -2070,7 +2146,7 @@ function updateCombatHUD() {
   contractLabel.hidden = !contract || contract.claimed || q.phase === 'offer';
   if (!contractLabel.hidden) contractLabel.textContent = contract.done
     ? `Báo nhiệm vụ để nhận ${itemFor(contract.item).name}`
-    : `Nhiệm vụ trang bị · ${contract.title}`;
+    : contract.linked ? 'Mở van để học Lốc Kiếm' : `Nhiệm vụ trang bị · ${contract.title}`;
   const interact = document.getElementById('quest-interact');
   const nearby = playable() ? nearbyInteraction() : null;
   interact.hidden = !nearby;
@@ -2258,6 +2334,15 @@ bindAimControl(document.getElementById('c-ult-btn'), { activate: triggerUlt });
 document.getElementById('combat-actions').addEventListener('pointerdown', event => {
   if (playable() && !aimPress) st.touchInput = event.pointerType === 'touch';
 });
+document.getElementById('combat-sound').addEventListener('change', event => {
+  soundOn = event.target.checked;
+  if (soundOn) primeCombatAudio();
+  saveProfile();
+});
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, event => {
+  if (event.isTrusted && soundOn && st?.run) primeCombatAudio();
+});
+
 document.getElementById('touch-aim').addEventListener('change', event => {
   touchAssist = event.target.checked;
   saveProfile();
