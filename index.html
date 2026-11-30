@@ -24,7 +24,7 @@
         </div>
         <div class="px-2.5 py-1 rounded-full bg-[#131826] border border-white/[0.08] text-cyan-400 flex items-center gap-1">
           <span class="w-2.5 h-2.5 rotate-45 bg-cyan-400 inline-block"></span>
-          <span id="ui-gem" class="tabular">45</span>
+          <span id="ui-gem" class="tabular">0</span><span>Mảnh</span>
         </div>
       </div>
     </header>
@@ -40,6 +40,7 @@
         <div class="flex-1 flex flex-col items-center justify-center relative z-10">
           <span id="lb-role" class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/10 text-sky-300">VANGUARD</span>
           <h1 id="lb-name" class="font-pixel text-4xl font-bold tracking-wider mt-0.5">KAEL</h1>
+          <p id="hero-perk" class="px-1 text-center text-xs text-cyan-200"></p>
           <button id="kael-stance" onclick="cycleStance()" class="mt-1 rounded-lg border border-cyan-400/50 bg-slate-950/80 px-2 py-1.5 text-xs text-cyan-200">Kael · Xung kích ⇄</button>
 
           <div class="w-full flex items-center justify-between px-2 my-2">
@@ -89,7 +90,7 @@
               <span class="text-[9px] font-mono text-slate-400">Ải</span>
               <span id="lb-stage-num" class="font-pixel text-lg font-bold text-indigo-400 leading-none">1-3</span>
             </button>
-            <button onclick="goScreen('combat')" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500 active:scale-[0.98] shadow-lg shadow-rose-500/25 flex items-center justify-center gap-3 cursor-pointer">
+            <button onclick="openChapter()" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500 active:scale-[0.98] shadow-lg shadow-rose-500/25 flex items-center justify-center gap-3 cursor-pointer">
               <span class="font-pixel text-2xl tracking-wider font-bold">VÀO ẢI</span>
               <span class="text-base">▶</span>
             </button>
@@ -97,72 +98,17 @@
         </div>
       </section>
 
-      <!-- [02] STAGES / DUNGEON MAP -->
-      <section id="scr-stages" class="hidden flex-1 px-4 pb-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <h2 class="font-pixel text-xl font-bold">BẢN ĐỒ HẦM NGỤC</h2>
-          <span class="text-[11px] font-mono text-amber-400">★ 6/9</span>
-        </div>
-
-        <div class="flex-1 space-y-3 overflow-y-auto no-scroll py-1">
-          <!-- Stage Node 3 (Boss) -->
-          <div onclick="selectStage(3)" class="p-3.5 rounded-2xl bg-gradient-to-r from-rose-950/60 to-[#131826] border border-rose-500/40 flex items-center justify-between cursor-pointer active:scale-[0.98]">
-            <div class="flex items-center gap-3">
-              <img data-sprite="m_boss" class="pixel w-12 h-12 bg-black/30 rounded-xl p-1" />
-              <div>
-                <div class="text-[10px] font-mono font-bold text-rose-400">STAGE 3 • BOSS</div>
-                <div class="text-sm font-bold text-white">Điện Ma Vương</div>
-                <div class="text-[10px] font-mono text-amber-400 mt-0.5">★ ★ ☆ • +200 🪙</div>
-              </div>
-            </div>
-            <span class="px-3 py-1.5 rounded-xl bg-rose-500 text-xs font-bold">Đánh</span>
-          </div>
-
-          <!-- Stage Node 2 -->
-          <div onclick="selectStage(2)" class="p-3.5 rounded-2xl bg-[#131826] border border-indigo-400/30 flex items-center justify-between cursor-pointer active:scale-[0.98]">
-            <div class="flex items-center gap-3">
-              <img data-sprite="m_skel" class="pixel w-12 h-12 bg-black/30 rounded-xl p-1" />
-              <div>
-                <div class="text-[10px] font-mono font-bold text-indigo-400">STAGE 2 • ELITE</div>
-                <div class="text-sm font-bold text-white">Hầm Mộ Xương</div>
-                <div class="text-[10px] font-mono text-amber-400 mt-0.5">★ ★ ★ • +120 🪙</div>
-              </div>
-            </div>
-            <span class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold">Chọn</span>
-          </div>
-
-          <!-- Stage Node 1 -->
-          <div onclick="selectStage(1)" class="p-3.5 rounded-2xl bg-[#131826] border border-emerald-400/30 flex items-center justify-between cursor-pointer active:scale-[0.98]">
-            <div class="flex items-center gap-3">
-              <img data-sprite="m_slime" class="pixel w-12 h-12 bg-black/30 rounded-xl p-1" />
-              <div>
-                <div class="text-[10px] font-mono font-bold text-emerald-400">STAGE 1 • NORMAL</div>
-                <div class="text-sm font-bold text-white">Rừng Độc Tố</div>
-                <div class="text-[10px] font-mono text-amber-400 mt-0.5">★ ★ ★ • +80 🪙</div>
-              </div>
-            </div>
-            <span class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold">Chọn</span>
-          </div>
-
-          <!-- Locked Stage 4 -->
-          <div class="p-3.5 rounded-2xl bg-[#10131F] border border-white/[0.05] opacity-55 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-black/40 flex items-center justify-center font-mono text-lg">🔒</div>
-              <div>
-                <div class="text-[10px] font-mono text-slate-400">STAGE 4 • ENDLESS</div>
-                <div class="text-sm font-bold text-slate-300">Tháp Vô Tận</div>
-              </div>
-            </div>
-            <span class="text-[10px] font-mono text-slate-500">Yêu cầu Ải 3</span>
-          </div>
-        </div>
+      <section id="scr-stages" class="hidden px-4 pb-4 space-y-3">
+        <h2 class="font-pixel text-xl font-bold">BIÊN NIÊN SỬ AETHER</h2>
+        <p id="route-name" class="text-sm text-cyan-200"></p>
+        <div id="chapter-list" class="space-y-3"></div>
       </section>
 
       <!-- [03] ARMORY / INVENTORY -->
       <section id="scr-armory" class="hidden flex-1 px-4 pb-3 flex flex-col justify-between gap-3">
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <h2 class="font-pixel text-xl font-bold">KHO TRANG BỊ</h2>
+            <h2 class="font-pixel text-xl font-bold">TRANG BỊ</h2>
             <div class="flex bg-[#131826] p-1 rounded-xl border border-white/[0.06] text-xs font-bold">
               <button onclick="setArmoryTab('w')" id="tab-arm-w" class="px-3 py-1 rounded-lg bg-indigo-500 text-white cursor-pointer">Vũ Khí</button>
               <button onclick="setArmoryTab('s')" id="tab-arm-s" class="px-3 py-1 rounded-lg text-slate-400 cursor-pointer">Kỹ Năng</button>
@@ -187,63 +133,21 @@
           <div class="grid grid-cols-3 gap-2">
             <button onclick="equipInspected(1)" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold cursor-pointer">Lắp Ô 1</button>
             <button onclick="equipInspected(2)" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold cursor-pointer">Lắp Ô 2</button>
-            <button onclick="upgradeInspected()" class="py-2 rounded-xl bg-amber-500 text-slate-950 font-mono text-xs font-extrabold cursor-pointer">↑ 200 🪙</button>
+            <button id="upgrade-cost" onclick="upgradeInspected()" class="py-2 rounded-xl bg-amber-500 text-slate-950 font-mono text-xs font-extrabold cursor-pointer">↑ 200 🪙</button>
           </div>
         </div>
       </section>
 
-      <!-- [04] SHOP & GACHA CHESTS -->
-      <section id="scr-shop" class="hidden flex-1 px-4 pb-4 flex flex-col gap-4">
-        <h2 class="font-pixel text-xl font-bold">CỬA HÀNG & RƯƠNG BÁU</h2>
-
-        <!-- Gacha Chests -->
-        <div class="grid grid-cols-2 gap-3">
-          <div onclick="openChest('gold')" class="p-4 rounded-2xl bg-gradient-to-b from-amber-500/15 to-[#131826] border border-amber-400/40 flex flex-col items-center text-center gap-2 cursor-pointer active:scale-95 transition">
-            <div class="w-14 h-14 rounded-2xl bg-amber-500/20 flex items-center justify-center font-pixel text-2xl text-amber-300 border border-amber-400/30">BOX</div>
-            <div class="text-xs font-bold text-white">Rương Vũ Khí</div>
-            <div class="px-3 py-1 rounded-full bg-amber-500 text-slate-950 font-mono text-[11px] font-extrabold">300 🪙</div>
-          </div>
-          <div onclick="openChest('gem')" class="p-4 rounded-2xl bg-gradient-to-b from-cyan-500/15 to-[#131826] border border-cyan-400/40 flex flex-col items-center text-center gap-2 cursor-pointer active:scale-95 transition">
-            <div class="w-14 h-14 rounded-2xl bg-cyan-500/20 flex items-center justify-center font-pixel text-2xl text-cyan-300 border border-cyan-400/30">ARC</div>
-            <div class="text-xs font-bold text-white">Rương Thần Thoại</div>
-            <div class="px-3 py-1 rounded-full bg-cyan-400 text-slate-950 font-mono text-[11px] font-extrabold">15 💎</div>
-          </div>
-        </div>
-
-        <!-- Daily Deals -->
-        <div class="space-y-2">
-          <div class="text-[11px] font-mono uppercase text-slate-400 font-bold">Ưu đãi hôm nay</div>
-          <div id="shop-deals" class="space-y-2"></div>
-        </div>
+      <section id="scr-shop" class="hidden px-4 pb-4 space-y-3">
+        <h2 class="font-pixel text-xl font-bold">TIẾP TẾ</h2>
+        <p class="text-sm text-slate-300">Dùng mảnh Aether để nâng đồ và kỹ năng trong kho.</p>
+        <button onclick="buyMaterials()" class="w-full rounded-xl border border-cyan-800 bg-[#131826] px-4 py-3 text-left text-sm">Đổi 150 vàng lấy 2 mảnh Aether</button>
       </section>
 
-      <!-- [05] LEADERBOARD & PROFILE -->
-      <section id="scr-rank" class="hidden flex-1 px-4 pb-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <h2 class="font-pixel text-xl font-bold">BẢNG XẾP HẠNG</h2>
-          <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono text-[10px] font-bold">SEASON 04</span>
-        </div>
-
-        <div class="space-y-2 flex-1 overflow-y-auto no-scroll">
-          <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/40 flex items-center justify-between">
-            <div class="flex items-center gap-3"><span class="font-pixel text-xl text-amber-400 w-5">#1</span><img data-sprite="h_vex" class="pixel w-9 h-9"/><span class="text-xs font-bold">ZeroTwo_VN</span></div>
-            <span class="font-mono text-xs font-bold text-amber-300 tabular">01:42 • SSS</span>
-          </div>
-          <div class="p-3 rounded-2xl bg-[#131826] border border-white/10 flex items-center justify-between">
-            <div class="flex items-center gap-3"><span class="font-pixel text-xl text-slate-300 w-5">#2</span><img data-sprite="h_kael" class="pixel w-9 h-9"/><span class="text-xs font-bold">MinhBlade</span></div>
-            <span class="font-mono text-xs font-bold text-slate-300 tabular">01:58 • S</span>
-          </div>
-          <div class="p-3 rounded-2xl bg-[#131826] border border-white/10 flex items-center justify-between">
-            <div class="flex items-center gap-3"><span class="font-pixel text-xl text-orange-400 w-5">#3</span><img data-sprite="h_lyra" class="pixel w-9 h-9"/><span class="text-xs font-bold">ArcaneFox</span></div>
-            <span class="font-mono text-xs font-bold text-slate-300 tabular">02:11 • S</span>
-          </div>
-          <div class="p-3 rounded-2xl bg-indigo-500/15 border border-indigo-400/50 flex items-center justify-between mt-4">
-            <div class="flex items-center gap-3"><span class="font-pixel text-lg text-indigo-300 w-5">#18</span><img data-sprite="h_kael" class="pixel w-9 h-9"/><span class="text-xs font-bold">Kira (Bạn)</span></div>
-            <span class="font-mono text-xs font-bold text-indigo-300 tabular">02:45 • A</span>
-          </div>
-        </div>
+      <section id="scr-rank" class="hidden px-4 pb-4 space-y-3">
+        <h2 class="font-pixel text-xl font-bold">NHẬT KÝ</h2>
+        <div id="route-log" class="space-y-3"></div>
       </section>
-
     </div>
 
     <!-- GLOBAL BOTTOM NAV (Hiện ở các màn ngoài trận) -->
@@ -262,11 +166,11 @@
       </button>
       <button onclick="goScreen('shop')" data-nav="shop" class="nav-btn py-1.5 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
-        <span class="text-[10px] font-bold">Cửa hàng</span>
+        <span class="text-[10px] font-bold">Tiếp tế</span>
       </button>
       <button onclick="goScreen('rank')" data-nav="rank" class="nav-btn py-1.5 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-        <span class="text-[10px] font-bold">Xếp hạng</span>
+        <span class="text-[10px] font-bold">Nhật ký</span>
       </button>
     </nav>
 
@@ -295,7 +199,7 @@
       <!-- BOSS BAR -->
       <div id="c-boss-hud" class="hidden absolute top-16 left-4 right-4 glass px-3 py-1.5 rounded-xl border-rose-500/30 pointer-events-none">
         <div class="flex justify-between font-mono text-[10px] font-bold text-rose-400 mb-1">
-          <span>HỘ VỆ TRẠM PHONG ẤN</span><span id="c-boss-txt" class="tabular">550</span>
+          <span id="boss-name">HỘ VỆ TRẠM PHONG ẤN</span><span id="c-boss-txt" class="tabular">550</span>
         </div>
         <div class="h-2 bg-slate-950 rounded-full overflow-hidden"><div id="c-boss-bar" class="h-full bg-gradient-to-r from-rose-600 to-amber-500" style="width:100%"></div></div>
       </div>
@@ -375,11 +279,25 @@
             <span id="res-sub" class="text-[10px] font-mono uppercase text-emerald-400">STAGE CLEARED</span>
             <h2 id="res-title" class="font-pixel text-3xl font-bold text-white">CHIẾN THẮNG!</h2>
             <p id="res-reward" class="mt-2 text-xs text-cyan-200"></p>
+            <p id="res-story" class="mt-3 text-sm leading-relaxed text-slate-200"></p>
+            <div id="story-choices" class="mt-3 grid gap-2 text-left"></div>
           </div>
           <div class="flex gap-2.5">
-            <button onclick="goScreen('combat')" class="flex-1 py-3 rounded-xl bg-indigo-500 font-bold text-sm cursor-pointer">↻ Chơi lại</button>
-            <button onclick="goScreen('lobby')" class="flex-1 py-3 rounded-xl bg-white/10 font-bold text-sm cursor-pointer">Sảnh</button>
+            <button id="res-next" onclick="advanceChapter()" class="flex-1 py-3 rounded-xl bg-indigo-500 font-bold text-sm cursor-pointer">Tiếp tục</button>
+            <button id="res-lobby" onclick="goScreen('lobby')" class="flex-1 py-3 rounded-xl bg-white/10 font-bold text-sm cursor-pointer">Sảnh</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="chapter-intro" class="hidden absolute inset-0 z-40 flex flex-col overflow-auto bg-slate-950/90 p-5">
+      <div class="my-auto rounded-2xl border border-cyan-800 bg-[#121b29] p-5 space-y-4">
+        <p id="intro-route" class="text-xs text-cyan-300"></p>
+        <h2 id="intro-title" class="font-pixel text-2xl"></h2>
+        <p id="intro-story" class="text-sm leading-relaxed text-slate-200"></p>
+        <div class="flex gap-2">
+          <button onclick="closeChapter()" class="flex-1 rounded-xl bg-white/10 py-3 text-sm">Quay lại</button>
+          <button onclick="beginChapter()" class="flex-1 rounded-xl bg-indigo-600 py-3 text-sm font-bold">Bắt đầu</button>
         </div>
       </div>
     </div>

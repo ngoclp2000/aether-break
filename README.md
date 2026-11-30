@@ -1,6 +1,6 @@
 # AETHER BREAK
 
-Repo khởi đầu cho game hành động pixel 2D chạy trên trình duyệt. Game mẫu lấy giao diện, sprite và cơ chế combat từ bản phác thảo `ai_studio_code.html`.
+Game hành động RPG pixel 2D chạy trên trình duyệt. Chiến dịch **Bí mật bị chôn** kể lại đêm phong ấn sắp vỡ qua Kael, Vex và Lyra.
 
 ## Chạy game
 
@@ -11,40 +11,38 @@ npm ci
 npm run dev
 ```
 
-Mở địa chỉ Vite in trong terminal. Để kiểm tra bản build, chạy `npm run build` rồi `npm run preview`.
+Chạy `npm run build` để dựng bản phát hành, rồi `npm run preview` để kiểm tra đầu ra.
 
-## Chơi thử
+## Chiến dịch
 
-Chọn nhân vật và trang bị ở sảnh, chọn ải trong bản đồ rồi bấm nút bắt đầu. Vượt đợt quái để chọn nâng cấp, sau đó đánh boss.
+Chọn nhân vật ở sảnh hoặc vào Bản đồ để chọn ải. Mỗi tuyến có sáu ải, lời dẫn trước và sau trận, cùng một quyết định làm thay đổi đoạn kết của nhân vật. Nhật ký lưu ba đoạn kết và hiển thị kết cục chung khi hoàn thành cả ba tuyến. Các tuyến dùng chung địa điểm và kho đồ, còn tiến độ mở ải được lưu riêng.
+
+Địch có đòn cận chiến, khiên, bắn xa, lao, vùng bào tử và hồi máu đồng đội. Các boss dùng đòn lao, đạn tỏa và đập diện rộng. Chỉ huy Buồng Tời luân phiên qua cả ba kiểu. Nhìn vùng báo đòn để chọn hướng né, lướt hoặc canh đỡ.
+
+## Điều khiển
 
 | Thao tác | Bàn phím |
 | --- | --- |
 | Di chuyển | W, A, S, D |
 | Tấn công | Giữ J |
-| Lướt | Space |
+| Lướt hoặc đỡ | Space |
 | Đổi vũ khí | Q |
-| Kỹ năng 1 và 2 | E và R |
+| Hai kỹ năng | E, R |
 | Tuyệt kỹ | F |
+| Tạm dừng | Esc |
 
-Trên màn hình cảm ứng, dùng joystick và các nút trong trận.
+Trên cảm ứng, dùng joystick và các nút trong trận. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.
+
+## Tiến trình và trang bị
+
+Đánh quái nhận XP trận để chọn buff. Vượt ải để nhận vàng, mảnh Aether và mở khóa vũ khí hoặc kỹ năng ở mốc tương ứng. Trong kho, dùng vàng và mảnh để tăng cấp món đang xem. Mỗi vũ khí có tầm, nhịp và hiệu ứng riêng, như đạn xuyên, chém quét rộng hoặc hồi máu khi kết liễu. Bộ kỹ năng có bẫy, sét chuyền, đóng băng làm chậm, khiên hấp thụ, dịch chuyển và chiêu diện rộng. XP hành trình cộng máu tối đa. Tiến độ, lựa chọn, kho đồ và bộ đang dùng lưu trên trình duyệt.
 
 ## Mã nguồn
 
-- `index.html` chứa bố cục chín màn hình.
-- `src/main.js` xử lý điều hướng, trang bị, combat Canvas 2D và điều khiển.
-- `src/game-data.js` chứa chỉ số nhân vật, vũ khí và kỹ năng.
-- `src/sprites.js` dựng sprite từ các ma trận pixel.
-- `src/styles.css` và `tailwind.config.cjs` chứa kiểu dáng và cấu hình giao diện.
+- `src/campaign.js` chứa chương, đội hình, phần thưởng, hội thoại và kết thúc.
+- `src/game-data.js` chứa nhân vật, vũ khí và kỹ năng.
+- `src/combat.js` chứa thời gian ra đòn, cấu hình địch và hình học hitbox.
+- `src/sprites.js` và `src/arena.js` dựng sprite và nền đấu trường.
+- `src/main.js` kết nối giao diện, tiến trình và vòng lặp Canvas 2D ở 60 nhịp mô phỏng mỗi giây.
 
-Cửa hàng, rương và bảng xếp hạng dùng dữ liệu mô phỏng từ bản phác thảo.
-
-## Combat tại Trạm Phong Ấn
-
-- Kael đổi giữa **Xung kích** và **Phản công** ở sảnh. Space hoặc nút phòng thủ thực hiện hành động của thế đánh đã chọn.
-- Giữ J hoặc nút đánh để nối chuỗi ba đòn cận chiến. Đòn thứ ba ra chậm hơn, đẩy lùi mạnh và xuyên khiên. Di chuyển để hướng đòn. Khi đứng yên, nhân vật ưu tiên mục tiêu gần trong tầm.
-- Xung kích gây sát thương một lần lên mỗi mục tiêu trên đường lướt. Phản công có cửa sổ đỡ chuẩn 8 nhịp ở 60 Hz. Đỡ chuẩn cường hóa đòn cận chiến kế tiếp trong khoảng hai giây, còn đỡ muộn giảm sát thương.
-- Ba đợt địch gồm slime, lính khiên, pháp sư bắn xa và Hộ vệ Trạm Phong Ấn. Vùng quạt báo đòn gần, đường mảnh báo đạn phép và dải rộng báo đường lao của boss.
-- XP trong trận mở lựa chọn buff. Khi trận kết thúc, vàng và XP hành trình được cộng theo kết quả. Vàng nâng vũ khí hoặc kỹ năng trong kho. Cấp hành trình tăng máu tối đa, tối đa thêm 50 máu.
-- Vàng, XP, cấp đồ và bộ trang bị được lưu trên trình duyệt. Cửa hàng và bảng xếp hạng vẫn là bản mô phỏng.
-
-`src/combat.js` chứa thông số, đội hình địch và hình học hitbox. `src/arena.js` vẽ nền trạm. Canvas 2D chạy combat ở 60 nhịp mô phỏng mỗi giây, còn Vite và Tailwind phục vụ phần dựng và giao diện. Phaser phù hợp nếu các ải sau cần hệ thống scene, tilemap và pipeline asset dùng chung.
+Canvas 2D đảm nhiệm combat. Vite và Tailwind phục vụ phần dựng và bố cục.

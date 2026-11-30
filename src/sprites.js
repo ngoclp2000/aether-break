@@ -95,6 +95,65 @@ const MATRICES = {
   ]
 };
 
+Object.assign(MATRICES, {
+  m_hound: [
+    '............','..k......k..','..kkr..rk...','.krrrkkrrk..',
+    '.kryyryrrk..','..krrrrrrk..','.kkkrrrkknk.','knkrrrrnk.nk',
+    'k.krrrnk...k','..knknk.....','..kk.kk.....','............',
+  ],
+  m_spore: [
+    '............','....kkkk....','..kkhhhhkk..','.khyyhhyyhk.',
+    'khhhhhhhhhhk','kkkkjhhjkkkk','...kjhhjk...','...kjhhjk...',
+    '..kjjjjjjk..','.kjjkjkjjjk.','.kkk.kk.kkk.','............',
+  ],
+  m_mender: [
+    '....kkkk....','...kchhck...','...khwwhk...','...kchhck...',
+    '....kkkk..y.','..kkjjjjkkh.','.kjjhhhhjjh.','.kjkhhhhkjh.',
+    '...kjjjjk.h.','..kjjjjjjk..','..kkkkkkkk..','............',
+  ],
+  m_sniper: [
+    '............','....kkkk....','...koooook..','...kooykk...',
+    '....kkk...kk','..kkonnk.koo','..koonnkkoo.','.konnnkkoo..',
+    '.konnnkkk...','...knknk....','...kk.kk....','............',
+  ],
+  m_colossus: [
+    '..kk....kk..','.kggk..kggk.','.kggkkkkggk.',
+    'kgggskksgggk','kgsgssggsggk','kgkgegggkgsk',
+    'kskgeeegkgsk','kkkgggggkkkk','..kgskgsk...',
+    '..kgskgsk...','.kkkkkkkkk..','............',
+  ],
+  w_crossbow: [
+    '...........k','.........kck','.......kkck.',
+    '.....kkcnk..','...kkcnk....','..knnk.k....',
+    '...kk..k....','.....kkk....','....kknk....',
+    '..kknkk.....','.knkk.......','.kk.........',
+  ],
+  w_hammer: [
+    '.....kkkk...','....kcccck..','...kcyyyck..',
+    '...kcyyck...','....kkkk....','.....kok....',
+    '....kok.....','...kok......','..kok.......',
+    '.kok........','.kk.........','............',
+  ],
+  w_staff: [
+    '......kkkk..','.....keeeek.','....keawwek.',
+    '.....kdeek..','.....kkak...','....kak.....',
+    '...kak......','...kak......','..kak.......',
+    '..kak.......','.kkk........','............',
+  ],
+  w_scythe: [
+    '.......kkkk.','.....kkvvvk.','....kvvvvk..',
+    '...kvvk.....','..kvkkk.....','..kk.knk....',
+    '....knk.....','...knk......','..knk.......',
+    '.knk........','.kk.........','............',
+  ],
+  w_relic: [
+    '.........kk.','........khk.','.......khk..',
+    '......khk...','.....khk....','....khk.....',
+    '..kkhkk.....','...kk.......','..knkk......',
+    '.knk........','.kk.........','............',
+  ],
+});
+
 const SPRITES = {};
 const DATA_URLS = {};
 Object.entries(MATRICES).forEach(([key, mat]) => {
