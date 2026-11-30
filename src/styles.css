@@ -190,3 +190,9 @@ body {
 @media (max-height: 560px) {
   #quest-interact { bottom: calc(8.5rem + var(--safe-bottom)); }
 }
+
+#armory-inspector button:disabled,
+#combat-actions button:disabled {
+  opacity: .35;
+  cursor: default;
+}

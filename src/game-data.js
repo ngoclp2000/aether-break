@@ -7,6 +7,7 @@ const HEROES = [
   { id: 'soren', spr: 'h_soren', name: 'SOREN', role: 'GATEKEEPER', hp: 176, spd: 3.9, atk: 1.03, glow: '#a9bbff' }
 ];
 const WEAPONS = [
+  { id: 'training', spr: 'w_training', name: 'Kiếm Tập Sự', lv: 1, dmg: 34, range: 78, cd: 20, type: 'melee', color: '#d9c499', rarity: 'border-amber-400/60' },
   { id: 'sword', spr: 'w_sword', name: 'Đại Kiếm Hỏa Ngục', lv: 1, dmg: 38, range: 82, cd: 22, type: 'melee', color: '#f77622', rarity: 'border-amber-400/60' },
   { id: 'daggers', spr: 'w_daggers', name: 'Song Đao Bóng Đêm', lv: 1, dmg: 22, range: 60, cd: 11, type: 'melee', color: '#a855f7', rarity: 'border-purple-400/60' },
   { id: 'gun', spr: 'w_gun', name: 'Súng Lôi Điện', lv: 1, dmg: 26, range: 350, cd: 15, type: 'ranged', color: '#2ce8f5', rarity: 'border-cyan-400/60' },

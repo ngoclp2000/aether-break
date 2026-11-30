@@ -16,35 +16,34 @@ import { SIGNATURES, burstParticles } from './hero-skills.js';
 const storyHeroes = ['kael', 'vex', 'lyra'];
 
 
-const profileKey = 'aether-break.profile.v1';
+// A new save slot resets the release for every browser without deleting its old local data.
+const profileKey = 'aether-break.profile.v3';
 let profile = {};
 try { profile = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch {}
-const legacyCampaign = profile.campaignVersion !== 2;
 const rescues = new Set((Array.isArray(profile.rescues) ? profile.rescues : [])
-  .filter(stage => Number.isInteger(stage) && stage >= 1 && stage <= (legacyCampaign ? ACTS.length : STAGES.length))
-  .map(stage => legacyCampaign ? (stage - 1) * STAGES_PER_ACT + 1 : stage));
-let gold = Number.isFinite(profile.gold) ? profile.gold : 320;
+  .filter(stage => Number.isInteger(stage) && stage >= 1 && stage <= STAGES.length));
+const signatures = new Set((Array.isArray(profile.signatures) ? profile.signatures : [])
+  .filter(id => HEROES.some(hero => hero.id === id)));
+let gold = Number.isFinite(profile.gold) ? profile.gold : 0;
 let materials = Number.isFinite(profile.materials) ? profile.materials : 0;
 let heroIdx = Math.max(0, HEROES.findIndex(hero => hero.id === profile.hero));
 const records = Object.fromEntries(HEROES.map(({ id }) => {
   const saved = profile.records?.[id];
   return [id, {
-    cleared: Number.isInteger(saved?.cleared) ? Math.min(STAGES.length, Math.max(0, saved.cleared) * (legacyCampaign ? STAGES_PER_ACT : 1)) : 0,
+    cleared: Number.isInteger(saved?.cleared) ? Math.min(STAGES.length, Math.max(0, saved.cleared)) : 0,
     choice: [0, 1].includes(saved?.choice) ? saved.choice : null,
   }];
 }));
-const unlocked = new Set(['sword', 'gun', 'spin', 'bolt', ...(Array.isArray(profile.unlocked) ? profile.unlocked : [])]);
-if (!profile.records) {
-  for (const id of Object.values(profile.loadout || {})) unlocked.add(id);
-  for (const [id, level] of Object.entries(profile.levels || {})) if (level > 1) unlocked.add(id);
-}
+const unlocked = new Set(['training', ...(Array.isArray(profile.unlocked) ? profile.unlocked : []).filter(itemFor)]);
 let selectedStage = Math.min(STAGES.length, records[HEROES[heroIdx].id].cleared + 1);
-const loadout = { w1: 'sword', w2: 'gun', s1: 'spin', s2: 'bolt' };
+const loadout = { w1: 'training', w2: null, s1: null, s2: null };
 for (const slot of Object.keys(loadout)) {
   const items = slot.startsWith('w') ? WEAPONS : SKILLS;
-  if (items.some(item => item.id === profile.loadout?.[slot])) loadout[slot] = profile.loadout[slot];
+  const saved = profile.loadout?.[slot];
+  if (unlocked.has(saved) && items.some(item => item.id === saved)) loadout[slot] = saved;
 }
 const EQUIPMENT_NOTES = {
+  training: 'Vũ khí khởi đầu. Dùng ba nhát liên tiếp để phá thế thủ.',
   sword: 'Phản đòn chuẩn bằng đại kiếm gây gấp đôi sát thương.',
   daggers: 'Xung kích xuyên trúng quái giảm hồi chiêu lướt.',
   gun: 'Bắn thẳng theo hướng ngắm. Đạn dừng khi trúng mục tiêu.',
@@ -76,7 +75,7 @@ for (const item of [...WEAPONS, ...SKILLS]) {
 function saveProfile() {
   try {
     localStorage.setItem(profileKey, JSON.stringify({
-      campaignVersion: 2, gold, materials, heroXp, stance, loadout, hero: HEROES[heroIdx].id, records, rescues: [...rescues], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
+      gold, materials, heroXp, stance, loadout, hero: HEROES[heroIdx].id, records, rescues: [...rescues], signatures: [...signatures], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
     }));
   } catch {}
 }
@@ -86,7 +85,7 @@ function cycleStance() {
   renderLobby();
 }
 
-let armoryTab = 'w', inspectedId = 'sword', qsSlot = null;
+let armoryTab = 'w', inspectedId = 'training', qsSlot = null;
 
 // ==================== 3. SCREEN NAVIGATION ====================
 function goScreen(scr) {
@@ -147,7 +146,9 @@ function renderLobby() {
     nera: 'Đánh tụ quái bằng hai nhịp sóng.',
     iona: 'Giữ khoảng cách và bắn liên tiếp.',
     soren: 'Chặn sát thương rồi áp sát bằng đòn phá khiên.',
-  }[h.id] + ' Tuyệt kỹ: ' + SIGNATURES[h.id].title + '.';
+  }[h.id] + (signatures.has(h.id)
+    ? ` Tuyệt kỹ: ${SIGNATURES[h.id].title}.`
+    : ` Mở ${SIGNATURES[h.id].title} khi báo nhiệm vụ ải 8.`);
   document.getElementById('lb-name').textContent = h.name;
   document.getElementById('hero-roster').innerHTML = HEROES.map((hero, index) =>
     `<button onclick="selectHero(${index})" aria-label="${hero.name}" aria-pressed="${index === heroIdx}"
@@ -161,14 +162,11 @@ function renderLobby() {
   document.getElementById('lb-spd').textContent = h.spd;
   document.getElementById('lb-stage-num').textContent = String(selectedStage);
 
-  const w1 = WEAPONS.find(x => x.id === loadout.w1);
-  const w2 = WEAPONS.find(x => x.id === loadout.w2);
-  const s1 = SKILLS.find(x => x.id === loadout.s1);
-  const s2 = SKILLS.find(x => x.id === loadout.s2);
-  document.getElementById('lb-w1-img').src = DATA_URLS[w1.spr]; document.getElementById('lb-w1-val').textContent = w1.dmg;
-  document.getElementById('lb-w2-img').src = DATA_URLS[w2.spr]; document.getElementById('lb-w2-val').textContent = w2.dmg;
-  document.getElementById('lb-s1-img').src = DATA_URLS[s1.spr]; document.getElementById('lb-s1-val').textContent = s1.cd+'s';
-  document.getElementById('lb-s2-img').src = DATA_URLS[s2.spr]; document.getElementById('lb-s2-val').textContent = s2.cd+'s';
+  for (const [slot, id] of Object.entries(loadout)) {
+    const item = itemFor(id);
+    setItemImage('lb-' + slot + '-img', item);
+    document.getElementById('lb-' + slot + '-val').textContent = item ? (slot.startsWith('w') ? item.dmg : item.cd + 's') : 'Trống';
+  }
 }
 
 function cycleHero(d) {
@@ -184,6 +182,26 @@ function selectHero(index) {
 }
 function itemFor(id) {
   return WEAPONS.find(item => item.id === id) ?? SKILLS.find(item => item.id === id);
+}
+function setItemImage(id, item) {
+  const img = document.getElementById(id);
+  img.hidden = !item;
+  if (item) {
+    const next = DATA_URLS[item.spr];
+    if (img.getAttribute('src') !== next) img.src = next;
+  } else img.removeAttribute('src');
+}
+function equipInSlot(slot, id) {
+  const type = slot[0];
+  const pair = type + (slot[1] === '1' ? '2' : '1');
+  if (loadout[pair] === id) {
+    // Moving the sole primary weapon to slot 2 would leave slot 1 unusable.
+    if (pair === 'w1' && !loadout[slot]) return false;
+    loadout[pair] = loadout[slot];
+  }
+  loadout[slot] = id;
+  saveProfile();
+  return true;
 }
 function renderCampaign() {
   const hero = HEROES[heroIdx], record = records[hero.id];
@@ -250,7 +268,7 @@ function openQuickEquip(slot) {
   qsSlot = slot;
   const isW = slot.startsWith('w');
   const list = (isW ? WEAPONS : SKILLS).filter(item => unlocked.has(item.id));
-  document.getElementById('qs-grid').innerHTML = list.map(x => `
+  document.getElementById('qs-grid').innerHTML = !list.length ? '<p class="col-span-2 text-sm text-slate-300">Chưa có kỹ năng. Nhận Lốc Kiếm từ nhiệm vụ ở ải 1.</p>' : list.map(x => `
     <button onclick="pickQuick('${x.id}')" class="p-3 rounded-2xl bg-[#0B0E17] border-2 ${loadout[slot]===x.id ? 'border-indigo-400' : 'border-white/10'} flex items-center gap-3 text-left cursor-pointer">
       <img src="${DATA_URLS[x.spr]}" class="pixel w-9 h-9 rounded-lg" />
       <div><div class="text-xs font-bold">${x.name}</div><div class="text-[10px] font-mono text-slate-400">${isW ? 'DMG '+x.dmg : 'CD '+x.cd+'s'}</div></div>
@@ -258,7 +276,12 @@ function openQuickEquip(slot) {
   document.getElementById('quick-sheet').classList.remove('hidden');
 }
 function closeQuickSheet() { document.getElementById('quick-sheet').classList.add('hidden'); }
-function pickQuick(id) { if (!unlocked.has(id)) return; loadout[qsSlot] = id; saveProfile(); closeQuickSheet(); renderLobby(); }
+function pickQuick(id) {
+  if (!qsSlot || !unlocked.has(id) || !(qsSlot.startsWith('w') ? WEAPONS : SKILLS).some(item => item.id === id)) return;
+  if (!equipInSlot(qsSlot, id)) return toast('Cần vũ khí thứ hai để đổi ô.');
+  closeQuickSheet();
+  renderLobby();
+}
 
 function setArmoryTab(t) {
   armoryTab = t;
@@ -278,18 +301,20 @@ function renderArmory() {
   const cur = list.find(x => x.id === inspectedId) || list[0];
   document.getElementById('insp-img').src = DATA_URLS[cur.spr];
   document.getElementById('insp-name').textContent = cur.name;
-  document.getElementById('insp-lv').textContent = `LV.${cur.lv}`;
+  document.getElementById('insp-lv').textContent = unlocked.has(cur.id) ? `LV.${cur.lv}` : 'Chưa có';
   const stats = armoryTab === 'w' ? `Sát thương ${cur.dmg} · Tầm ${cur.range}` : `Hồi chiêu ${cur.cd}s`;
   const chapter = STAGES.findIndex(entry => entry.contract?.item === cur.id);
   document.getElementById('insp-stat').textContent = `${stats}. ${EQUIPMENT_NOTES[cur.id]}${unlocked.has(cur.id) ? '' : ` Nhận qua nhiệm vụ “${STAGES[chapter].contract.title}” ở ải ${chapter + 1}.`}`;
+  for (const id of ['equip-first', 'equip-second', 'upgrade-cost']) {
+    document.getElementById(id).disabled = !unlocked.has(cur.id);
+  }
   document.getElementById('upgrade-cost').textContent = `Nâng · ${upgradeGold(cur)} vàng + ${cur.lv} mảnh`;
 }
 function inspectItem(id) { inspectedId = id; renderArmory(); }
 function equipInspected(slot) {
   if (!unlocked.has(inspectedId)) return toast('Trang bị chưa mở khóa.');
   const key = (armoryTab === 'w' ? 'w' : 's') + slot;
-  loadout[key] = inspectedId;
-  saveProfile();
+  if (!equipInSlot(key, inspectedId)) return toast('Cần vũ khí thứ hai để đổi ô.');
   toast(`Đã lắp vào Ô ${slot}!`);
 }
 function upgradeGold(item) { return 65 + 35 * item.lv; }
@@ -464,8 +489,10 @@ function nearbyInteraction() {
   const candidates = [
     { kind: 'guide', point: quest.guide, label: 'Nói chuyện với ' + quest.npc },
   ];
-  if (quest.phase === 'active') for (const point of quest.objectives) {
-    if (!point.done) candidates.push({ kind: 'objective', point, label: point.action });
+  if (quest.phase === 'active' && quest.mode !== 'hunt') {
+    const remaining = quest.objectives.filter(point => !point.done);
+    const offered = ['sequence', 'relay'].includes(quest.mode) ? remaining.slice(0, 1) : remaining;
+    for (const point of offered) candidates.push({ kind: 'objective', point, label: point.action });
   }
   if (quest.contract && !quest.contract.done && !quest.contract.claimed && quest.phase !== 'offer') {
     candidates.push({ kind: 'contract', point: quest.contract, label: quest.contract.action });
@@ -532,11 +559,24 @@ function interactQuest() {
     if (q.contract && !q.contract.claimed) lines.push(`Tôi còn việc “${q.contract.title}”. ${q.contract.objective}, rồi quay lại nhận ${itemFor(q.contract.item).name}.`);
   }
   else if (q.phase === 'active') lines.push(q.brief);
-  else if (q.phase === 'return') { q.phase = 'reported'; lines.push(q.report); }
+  else if (q.phase === 'return') {
+    q.phase = 'reported';
+    lines.push(q.report);
+    const heroId = st.p.hero.id;
+    if (st.chapter === STAGES_PER_ACT && !signatures.has(heroId)) {
+      signatures.add(heroId);
+      saveProfile();
+      lines.push(`Đã mở tuyệt kỹ ${SIGNATURES[heroId].title}. Dùng F khi thanh lực đầy.`);
+    }
+  }
   if (q.contract?.done && !q.contract.claimed) {
     q.contract.claimed = true;
-    unlocked.add(q.contract.item);
-    saveProfile();
+    const item = itemFor(q.contract.item);
+    unlocked.add(item.id);
+    const slots = item.type ? ['w1', 'w2'] : ['s1', 's2'];
+    const empty = slots.find(slot => !loadout[slot]);
+    if (empty) equipInSlot(empty, item.id);
+    else saveProfile();
     lines.push(`Việc “${q.contract.title}” đã xong. Nhận ${itemFor(q.contract.item).name}. Có thể lắp trong Túi đồ.`);
   }
   if (q.rescue.done && !q.rescue.reported) {
@@ -551,12 +591,22 @@ function interactQuest() {
 }
 
 function finishObjective(point) {
+  const q = st.quest;
   point.done = true;
+  if (q.mode === 'relay' && q.objectives[0] === point) q.relayTicks = 35 * 60;
+  if (q.objectives.every(objective => objective.done)) q.relayTicks = 0;
   if (st.quest.objectives.every(objective => objective.done)) st.quest.phase = 'return';
   ring(point, 34, '#f8dc8b');
   st.texts.push({ x: point.x, y: point.y - 30, txt: 'Đã hoàn thành', c: '#f8dc8b', life: 65 });
 }
-function updateDefenses() {
+function updateObjectives() {
+  const q = st.quest;
+  if (q.phase !== 'active') return;
+  if (q.mode === 'hunt' && !guardsAt(q.objectives[0])) finishObjective(q.objectives[0]);
+  if (q.relayTicks > 0 && --q.relayTicks === 0) {
+    q.objectives[0].done = false;
+    toast('Hết thời gian nối tín hiệu. Bật lại điểm đầu.');
+  }
   for (const point of st.quest.objectives) {
     if (!point.holding || point.done || guardsAt(point) ||
         Math.hypot(point.x - st.p.x, point.y - st.p.y) > 106) continue;
@@ -604,7 +654,7 @@ function updateEscort() {
 function curW() { return WEAPONS.find(w => w.id === loadout['w' + st.p.slot]); }
 function playable() { return st?.run && !st.paused; }
 function swapWeapon() {
-  if (!playable() || st.p.action) return;
+  if (!playable() || st.p.action || !loadout.w2) return;
   st.p.slot = 3 - st.p.slot;
   st.p.chain = 0;
 }
@@ -696,6 +746,7 @@ function triggerSkill(slot) {
   const p = st.p, key = slot === 1 ? 's1Cd' : 's2Cd';
   if (p[key] > 0 || p.guard > 0 || p.action || p.dashT > 0) return;
   const sk = SKILLS.find(item => item.id === loadout['s' + slot]);
+  if (!sk) return;
   const target = nearestTarget(p);
   const angle = aim(p, 260);
   const targeted = sk.id === 'bolt' && target && Math.hypot(target.x - p.x, target.y - p.y) <= 240;
@@ -731,7 +782,7 @@ function triggerDash() {
   p.dashHits = new Set();
 }
 function triggerUlt() {
-  if (!playable() || st.p.ult < 100 || st.p.guard > 0 || st.p.action || st.p.dashT > 0) return;
+  if (!playable() || !signatures.has(st.p.hero.id) || st.p.ult < 100 || st.p.guard > 0 || st.p.action || st.p.dashT > 0) return;
   const p = st.p;
   p.ult = 0;
   const signature = SIGNATURES[p.hero.id];
@@ -871,7 +922,7 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true) {
     enemy.attack = null;
     enemy.cd = Math.max(50, enemy.cd);
   }
-  if (charge) st.p.ult = Math.min(100, st.p.ult + 9);
+  if (charge && signatures.has(st.p.hero.id)) st.p.ult = Math.min(100, st.p.ult + 9);
   st.texts.push({ x: enemy.x, y: enemy.y - 22, txt: broken ? 'VỠ KHIÊN' : shield ? `Đỡ ${damage}` : damage,
     c: shield && !pierce ? '#98bdd4' : '#fff1cc', life: 32 });
 }
@@ -1181,7 +1232,7 @@ function stepBattle() {
     else { st.kills++; st.xp += enemy.xp; }
   }
   st.enemies = st.enemies.filter(e => e.hp > 0);
-  updateDefenses();
+  updateObjectives();
   st.slashes = st.slashes.filter(s => --s.life > 0);
   st.texts = st.texts.filter(t => { t.y -= .65; return --t.life > 0; });
   if (p.hp <= 0) {
@@ -1246,8 +1297,8 @@ function drawCombat() {
     ctx.arc(point.x, point.y, 106, 0, Math.PI * 2);
     ctx.stroke();
   }
-  drawQuestActor(q.guide, q.npc, q.sprite, q.phase === 'reported' ? '' : '!', camera);
-  if (!q.rescue.done) drawQuestActor(q.rescue, q.rescue.name, 'h_iona', q.rescue.following ? '' : guardsAt(q.rescue) ? '!' : '+', camera);
+  drawQuestActor(q.guide, q.npc, q.sprite, q.phase === 'reported' ? '' : '!', camera, q.tint);
+  if (!q.rescue.done) drawQuestActor(q.rescue, q.rescue.name, q.rescue.sprite, q.rescue.following ? '' : guardsAt(q.rescue) ? '!' : '+', camera, q.rescue.tint);
   for (const enemy of st.enemies) {
     if (!enemy.attack || !inView(enemy, camera, 330)) continue;
     const { angle, end, time, style, reach, duration, rage, target } = enemy.attack;
@@ -1386,12 +1437,15 @@ function drawCombat() {
   ctx.restore();
 }
 
-function drawQuestActor(point, name, sprite, marker, camera) {
+function drawQuestActor(point, name, sprite, marker, camera, tint) {
   if (!inView(point, camera)) return;
   const { x, y } = point;
   ctx.fillStyle = '#101722aa';
   ctx.fillRect(x - 16, y + 12, 32, 7);
+  ctx.save();
+  ctx.filter = `hue-rotate(${tint}deg)`;
   ctx.drawImage(SPRITES[sprite], x - 18, y - 18, 36, 36);
+  ctx.restore();
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px sans-serif';
   ctx.fillStyle = '#101722e8';
@@ -1425,9 +1479,10 @@ function updateCombatHUD() {
     reported: st.won ? (st.chapter < STAGES.length ? 'Tìm cổng tím trên minimap' : 'Có thể khám phá tiếp hoặc về sảnh') : st.bossReady ? 'Đến điểm boss' : 'Dẹp các cụm địch',
   }[q.phase];
   const defense = q.objectives.find(point => point.holding && !point.done);
+  const relay = q.relayTicks > 0 ? `Nối điểm thứ hai · ${Math.ceil(q.relayTicks / 60)} giây` : null;
   const defenseStatus = defense ? (guardsAt(defense) ? 'Hạ địch tiếp viện' :
     `Đứng trong vòng bảo vệ · ${Math.ceil(defense.hold / 60)} giây`) : null;
-  document.getElementById('quest-hud').textContent = defenseStatus ??
+  document.getElementById('quest-hud').textContent = defenseStatus ?? relay ??
     (q.rescue.following ? 'Hộ tống về chỗ ' + q.npc : objectiveText);
   const contractLabel = document.getElementById('quest-contract');
   const contract = q.contract;
@@ -1446,7 +1501,8 @@ function updateCombatHUD() {
   const special = SIGNATURES[p.hero.id];
   ub.setAttribute('aria-label', special.title);
   ub.title = special.hint;
-  ub.classList.toggle('opacity-45', p.ult < 100);
+  ub.disabled = !signatures.has(p.hero.id);
+  ub.classList.toggle('opacity-45', ub.disabled || p.ult < 100);
   ub.classList.toggle('border-amber-400', p.ult >= 100);
 
   const cmb = document.getElementById('c-combo');
@@ -1460,10 +1516,14 @@ function updateCombatHUD() {
     document.getElementById('c-boss-bar').style.width = `${Math.max(0, boss.hp/boss.maxHp)*100}%`;
   }
 
-  document.getElementById('c-w-img').src = DATA_URLS[w.spr];
-  document.getElementById('c-atk-img').src = DATA_URLS[w.spr];
-  document.getElementById('c-s1-img').src = DATA_URLS[SKILLS.find(s => s.id === loadout.s1).spr];
-  document.getElementById('c-s2-img').src = DATA_URLS[SKILLS.find(s => s.id === loadout.s2).spr];
+  document.getElementById('btn-swap').disabled = !loadout.w2;
+  setItemImage('c-w-img', w);
+  setItemImage('c-atk-img', w);
+  for (const slot of [1, 2]) {
+    const item = itemFor(loadout['s' + slot]);
+    document.getElementById('btn-s' + slot).disabled = !item;
+    setItemImage('c-s' + slot + '-img', item);
+  }
 
   const cd = (id, f) => { const el = document.getElementById(id); if (f>0){ el.classList.remove('hidden'); el.textContent=(f/60).toFixed(1); } else el.classList.add('hidden'); };
   cd('cd-s1', p.s1Cd); cd('cd-s2', p.s2Cd); cd('cd-dash', p.dashCd);

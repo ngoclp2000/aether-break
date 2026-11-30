@@ -67,8 +67,12 @@ const acts = [
 ];
 
 const kits = [
-  [null, ['daggers', 'Song đao của ca đổi gác', 'Thu lại cặp song đao của người gác đã bỏ vị trí'], null,
-    ['frost', 'Bản vẽ vòng băng', 'Tìm phiến khắc vòng băng trong hòm niêm phong']],
+  [['spin', 'Quyển luyện xoay kiếm', 'Thu quyển luyện chiêu Lốc Kiếm khỏi rương ca trực'],
+    ['daggers', 'Song đao của ca đổi gác', 'Thu lại cặp song đao của người gác đã bỏ vị trí'],
+    ['bolt', 'Phiến thuật thiên lôi', 'Lấy lại phiến dẫn sét trong hòm cách điện'],
+    ['frost', 'Bản vẽ vòng băng', 'Tìm phiến khắc vòng băng trong hòm niêm phong'],
+    ['gun', 'Súng thất lạc trong hành lang', 'Thu lại súng lôi điện ở kho đèn'],
+    ['sword', 'Đại kiếm trong buồng khóa', 'Lấy đại kiếm khỏi giá vũ khí bị niêm phong']],
   [null, ['spear', 'Thương của thủ kho', 'Lấy lại cây thương trong kho quân cụ'], null,
     ['mine', 'Mẫu bẫy dội âm', 'Thu cơ cấu bẫy còn nguyên kíp'], null, ['crossbow', 'Nỏ của đội khóa hầm', 'Thu chiếc nỏ bị giữ làm vật chứng']],
   [['fire', 'Lõi hỏa cầu', 'Thu lõi lửa khỏi kho phụ tùng'], null, null, ['hammer', 'Búa thông van', 'Lấy búa phá cửa từ bệ dụng cụ'], null,

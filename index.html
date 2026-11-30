@@ -133,8 +133,8 @@
             </div>
           </div>
           <div class="grid grid-cols-3 gap-2">
-            <button onclick="equipInspected(1)" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold cursor-pointer">Lắp Ô 1</button>
-            <button onclick="equipInspected(2)" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold cursor-pointer">Lắp Ô 2</button>
+            <button id="equip-first" onclick="equipInspected(1)" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold cursor-pointer">Lắp Ô 1</button>
+            <button id="equip-second" onclick="equipInspected(2)" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold cursor-pointer">Lắp Ô 2</button>
             <button id="upgrade-cost" onclick="upgradeInspected()" class="py-2 rounded-xl bg-amber-500 text-slate-950 font-mono text-xs font-extrabold cursor-pointer">↑ 200 🪙</button>
           </div>
         </div>
@@ -225,16 +225,16 @@
 
       <!-- ARC ACTION CLUSTER RIGHT (PIXEL SPRITES!) -->
       <div id="combat-actions" class="absolute bottom-5 right-4 w-48 h-48 pointer-events-none">
-        <button onclick="swapWeapon()" aria-label="Đổi vũ khí" class="pointer-events-auto absolute top-0 right-1 w-11 h-11 rounded-full glass border-cyan-400/50 active:scale-90 flex flex-col items-center justify-center cursor-pointer">
+        <button id="btn-swap" onclick="swapWeapon()" aria-label="Đổi vũ khí" class="pointer-events-auto absolute top-0 right-1 w-11 h-11 rounded-full glass border-cyan-400/50 active:scale-90 flex flex-col items-center justify-center cursor-pointer">
           <img id="c-w-img" class="pixel w-6 h-6" />
           <span class="text-[8px] font-mono text-cyan-300 leading-none">⇄</span>
         </button>
         <button id="c-ult-btn" onclick="triggerUlt()" aria-label="Tuyệt kỹ" class="pointer-events-auto absolute top-3 left-11 w-12 h-12 rounded-full glass border-amber-400/40 active:scale-90 flex items-center justify-center font-pixel text-sm text-amber-300 opacity-45 cursor-pointer">ULT</button>
-        <button onclick="triggerSkill(2)" aria-label="Kỹ năng 2" class="pointer-events-auto absolute top-14 left-1 w-12 h-12 rounded-full glass border-rose-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
+        <button id="btn-s2" onclick="triggerSkill(2)" aria-label="Kỹ năng 2" class="pointer-events-auto absolute top-14 left-1 w-12 h-12 rounded-full glass border-rose-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
           <img id="c-s2-img" class="pixel w-8 h-8 rounded-lg" />
           <div id="cd-s2" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold">0</div>
         </button>
-        <button onclick="triggerSkill(1)" aria-label="Kỹ năng 1" class="pointer-events-auto absolute bottom-12 left-0 w-12 h-12 rounded-full glass border-indigo-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
+        <button id="btn-s1" onclick="triggerSkill(1)" aria-label="Kỹ năng 1" class="pointer-events-auto absolute bottom-12 left-0 w-12 h-12 rounded-full glass border-indigo-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
           <img id="c-s1-img" class="pixel w-8 h-8 rounded-lg" />
           <div id="cd-s1" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold">0</div>
         </button>

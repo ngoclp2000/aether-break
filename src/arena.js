@@ -1,4 +1,4 @@
-import { WORLD, regionFor } from './regions.js';
+import { WORLD, regionFor, bankX } from './regions.js';
 
 export const VIEW = { width: 400, height: 760 };
 
@@ -73,13 +73,11 @@ function drawProp(rect, prop, accent) {
   }
 }
 
-const BRIDGES = [620, 1090, 1900, 2260];
 const WATER_TOP = 96;
 const WATER_BOTTOM = 2420;
-const bankX = y => Math.round(1110 + Math.sin(y / 290) * 143);
 
-function riverWalls() {
-  const limits = [WATER_TOP, ...BRIDGES.flatMap(y => [y, y + 74]), WATER_BOTTOM];
+function riverWalls(bridges) {
+  const limits = [WATER_TOP, ...bridges.flatMap(y => [y, y + 74]), WATER_BOTTOM];
   const walls = [];
   for (let i = 0; i < limits.length; i += 2) {
     for (let y = limits[i]; y < limits[i + 1]; y += 24) {
@@ -89,7 +87,7 @@ function riverWalls() {
   return walls;
 }
 
-function drawTerrain(rect, terrain) {
+function drawTerrain(rect, terrain, bridges) {
   if (terrain === 'reservoir') {
     rect(900, 925, 550, 340, '#4a6369');
     rect(914, 939, 522, 310, '#1e5663');
@@ -134,7 +132,7 @@ function drawTerrain(rect, terrain) {
       rect(bank + 373, y, 17, 24, '#789a89');
       if (y % 72 === 24) rect(bank + 62 + y % 190, y + 6, 48, 3, '#72a6a2');
     }
-    for (const y of BRIDGES) {
+    for (const y of bridges) {
       rect(940, y, 705, 74, '#745b47');
       for (let x = 945; x < 1640; x += 14) rect(x, y + 5, 3, 64, '#493d38');
       rect(942, y, 699, 4, '#d0a873');
@@ -153,9 +151,58 @@ function drawTerrain(rect, terrain) {
   }
 }
 
+const DISTRICTS = {
+  cells: ['#2f2939', '#6a4e63', 'grid'],
+  furnace: ['#35262b', '#b96f50', 'stack'],
+  barracks: ['#29363f', '#608393', 'flanks'],
+  lanes: ['#333044', '#86658a', 'flanks'],
+  shaft: ['#243849', '#6b93b1', 'ring'],
+  courtyard: ['#353644', '#a48172', 'ring'],
+  copyroom: ['#382d3c', '#a47b62', 'grid'],
+  vault: ['#252b46', '#645ca0', 'ring'],
+  clockwork: ['#383136', '#bd915f', 'stack'],
+  pipes: ['#253b36', '#73a18b', 'flanks'],
+  garden: ['#26392c', '#98ad75', 'isles'],
+  roofs: ['#413442', '#aa777e', 'isles'],
+  locks: ['#223a44', '#57b09b', 'stack'],
+};
+
+function buildDistrict(rect, region, occupied, seed) {
+  const theme = DISTRICTS[region.terrain];
+  if (!theme) return [];
+  const [shade, edge, pattern] = theme;
+  const layouts = {
+    grid: [[-320,-230,195,33],[70,-230,230,33],[-300,115,195,33],[110,115,170,33],[-125,-90,33,160]],
+    stack: [[-250,-280,55,178],[-57,-240,55,155],[128,-282,58,191],[-225,5,330,32],[-98,168,230,42]],
+    flanks: [[-320,-222,35,310],[-188,-50,35,240],[144,-221,35,270],[285,-62,35,250],[0,30,106,44]],
+    ring: [[-280,-216,190,35],[65,-216,190,35],[-280,-180,35,275],[220,-180,35,275],[-227,150,428,36]],
+    isles: [[-326,-200,156,82],[130,-253,140,120],[-94,-60,168,102],[-305,137,170,86],[118,105,183,94]],
+  };
+  const walls = [];
+  const anchors = [[630,930],[1780,1190],[1060,1860]];
+  for (const [x, y] of anchors) {
+    const cx = x + ((seed * 61) % 241 - 120), cy = y + ((seed * 89) % 211 - 105);
+    rect(cx - 340, cy - 300, 680, 560, shade);
+    for (const [dx, dy, width, height] of layouts[pattern]) {
+      const left = cx + dx, top = cy + dy;
+      const obstructs = occupied.some(point => point.x > left - 105 && point.x < left + width + 105 &&
+        point.y > top - 105 && point.y < top + height + 105);
+      if (obstructs) continue;
+      rect(left + 6, top + 8, width, height, '#11192580');
+      rect(left, top, width, height, edge);
+      rect(left + 3, top + 3, width - 6, height - 6, shade);
+      if (width > height) for (let i = 12; i < width - 12; i += 23) rect(left + i, top + 5, 8, 4, edge);
+      else for (let i = 12; i < height - 12; i += 23) rect(left + 5, top + i, 4, 8, edge);
+      walls.push({ x: left, y: top, width, height, landmark: true });
+    }
+  }
+  return walls;
+}
+
 export function createArena(chapter, landmarks = []) {
   const region = regionFor(chapter);
   const theme = THEMES[region.act];
+  const district = DISTRICTS[region.terrain];
   const { camps, start, boss, paths, onward, backward } = region;
   const map = document.createElement('canvas');
   map.width = WORLD.width;
@@ -163,7 +210,7 @@ export function createArena(chapter, landmarks = []) {
   const ctx = map.getContext('2d');
   const rect = pixels(ctx);
   const random = randomFor(420 + chapter * 11);
-  rect(0, 0, WORLD.width, WORLD.height, theme.floor);
+  rect(0, 0, WORLD.width, WORLD.height, district?.[0] ?? theme.floor);
   for (let y = 12; y < WORLD.height - 14; y += 24) {
     for (let x = 12; x < WORLD.width - 14; x += 24) {
       const noise = random();
@@ -174,7 +221,9 @@ export function createArena(chapter, landmarks = []) {
       }
     }
   }
-  if (region.terrain !== 'banks') drawTerrain(rect, region.terrain);
+  const occupied = [...camps, start, boss, onward, backward, ...landmarks];
+  if (!district && region.terrain !== 'banks') drawTerrain(rect, region.terrain, region.bridges);
+  const walls = buildDistrict(rect, region, occupied, chapter);
   ctx.strokeStyle = theme.path;
   ctx.lineWidth = region.act === 4 ? 54 : 70;
   ctx.lineCap = 'round';
@@ -184,19 +233,29 @@ export function createArena(chapter, landmarks = []) {
     points.forEach(({ x, y }, i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
     ctx.stroke();
   }
-  if (region.terrain === 'banks') drawTerrain(rect, region.terrain);
+  if (region.terrain === 'banks') drawTerrain(rect, region.terrain, region.bridges);
+  const { guide } = region;
+  rect(guide.x - 69, guide.y - 50, 138, 113, '#121a2680');
+  rect(guide.x - 63, guide.y - 44, 126, 101, district?.[1] ?? theme.path);
+  rect(guide.x - 59, guide.y - 40, 118, 93, theme.floor);
+  for (const sign of [-1, 1]) {
+    const px = guide.x + sign * 49;
+    rect(px - 5, guide.y - 30, 10, 48, '#65504c');
+    rect(px - 7, guide.y - 33, 14, 13, district?.[1] ?? theme.accent);
+    for (let i = 0; i < 4; i++) rect(guide.x + sign * (18 + i * 9), guide.y + 43, 3, 3, theme.accent);
+  }
   const props = [];
-  const occupied = [...camps, start, boss, onward, backward, ...landmarks];
   for (let i = 0; i < 405; i++) {
     const x = 68 + Math.floor(random() * (WORLD.width - 136));
     const y = 130 + Math.floor(random() * (WORLD.height - 260));
     if (region.terrain === 'banks' && y > WATER_TOP - 40 && y < WATER_BOTTOM &&
         x > bankX(y) - 32 && x < bankX(y) + 422) continue;
     if (occupied.some(point => Math.hypot(point.x - x, point.y - y) < 110) ||
-        props.some(point => Math.hypot(point.x - x, point.y - y) < 66)) continue;
+        props.some(point => Math.hypot(point.x - x, point.y - y) < 66) || !canStand(x, y, walls, 25)) continue;
     props.push({ x, y, kind: theme.prop, radius: ['shelf', 'winch'].includes(theme.prop) ? 20 : 13 });
   }
-  if (region.terrain === 'banks') props.push(...riverWalls());
+  props.push(...walls);
+  if (region.terrain === 'banks') props.push(...riverWalls(region.bridges));
   for (const point of landmarks) {
     if (!point.kind) continue;
     props.push({ x: point.x, y: point.y - 61, radius: 28, landmark: true });
@@ -331,7 +390,7 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
   if (quest.phase !== 'reported') {
     rect(x(quest.guide.x) - 2, y(quest.guide.y) - 2, 4, 4, '#f8dc8b');
     if (quest.phase === 'active') for (const point of quest.objectives) {
-      if (!point.done) rect(x(point.x) - 2, y(point.y) - 2, 4, 4, guardsAt(point) ? '#ff8d73' : '#f8dc8b');
+      if (!point.done && (quest.mode !== 'sequence' && quest.mode !== 'relay' || point === quest.objectives.find(entry => !entry.done))) rect(x(point.x) - 2, y(point.y) - 2, 4, 4, guardsAt(point) ? '#ff8d73' : '#f8dc8b');
     }
   }
   if (quest.contract && !quest.contract.claimed && quest.phase !== 'offer') {
@@ -368,6 +427,37 @@ export function drawLandmark(ctx, point, active, guarded) {
     p(x - 17, y - 88, 34, 7, '#ffbd78');
     p(x - 11, y - 63, 22, 28, '#27323c');
     p(x - 7, y - 60, 14, 6, accent);
+  } else if (kind === 'gate' || kind === 'cells') {
+    p(x - 48, y - 83, 96, 52, '#233340');
+    for (let dx = -43; dx < 45; dx += 11) p(x + dx, y - 78, 5, 40, '#84969e');
+    p(x - 50, y - 82, 100, 8, '#58727f');
+    p(x - 10, y - 61, 20, 11, accent);
+  } else if (kind === 'lamp') {
+    p(x - 5, y - 90, 9, 61, '#646d80');
+    p(x - 19, y - 94, 36, 10, '#596575');
+    p(x - 13, y - 84, 25, 22, accent);
+    p(x - 6, y - 78, 12, 9, '#fff0ae');
+  } else if (kind === 'forge' || kind === 'press' || kind === 'clock') {
+    p(x - 45, y - 86, 90, 53, '#434452');
+    p(x - 38, y - 80, 76, 41, '#293949');
+    if (kind === 'forge') {
+      p(x - 19, y - 68, 38, 22, '#cf654d');
+      p(x - 9, y - 61, 19, 10, '#ffb673');
+    } else if (kind === 'clock') {
+      p(x - 19, y - 76, 38, 34, '#a78d71');
+      p(x - 2, y - 70, 5, 16, '#243642');
+      p(x, y - 57, 13, 4, '#243642');
+    } else {
+      p(x - 26, y - 48, 52, 5, '#e2d4ad');
+      p(x - 4, y - 79, 8, 33, accent);
+      p(x - 20, y - 57, 40, 6, '#809aaa');
+    }
+  } else if (kind === 'pipes' || kind === 'fungus') {
+    for (const dx of [-34, -6, 22]) {
+      p(x + dx, y - 80, 12, 43, '#637e6b');
+      p(x + dx - 4, y - 82, 20, 14, accent);
+      p(x + dx - 2, y - 61, 16, 5, '#8da785');
+    }
   } else if (kind === 'archive') {
     p(x - 54, y - 88, 108, 55, '#3c3545');
     p(x - 56, y - 91, 112, 9, '#9a7064');

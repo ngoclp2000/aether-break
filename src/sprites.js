@@ -96,6 +96,13 @@ const MATRICES = {
 };
 
 Object.assign(MATRICES, {
+  w_training: [
+    '..........kk','.........ksk','........ksk.',
+    '.......ksk..','......ksk...','.....ksk....',
+    '..kkksk.....','...kkk......','..knkk......',
+    '.knk........','.kk.........','............',
+  ],
+
   h_nera: [
     '....kkkk....','...keecek...','..keeeeck...','..kewewck...',
     '...kcckk....','..kktaakk...','.kttaaaadk..','.ktaeaeedk..',
