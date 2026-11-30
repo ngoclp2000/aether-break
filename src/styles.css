@@ -592,3 +592,22 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
 .trial-entry:disabled .trial-status { color: var(--muted); }
 .trial-entry:not(:disabled):hover, .trial-entry:focus-visible { position: relative; background: var(--raised); }
 .trial-result-label { color: var(--brass); font-size: .8rem; font-weight: 750; }
+
+.lobby-audio { margin-top: .65rem; border-top: 1px solid var(--line-soft); }
+.lobby-audio summary {
+  display: list-item;
+  min-height: 44px;
+  padding: .68rem .2rem;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: .87rem;
+  font-weight: 750;
+}
+.audio-settings {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 .9rem;
+  font-size: .88rem;
+}
+.audio-settings input { width: 100%; min-height: 44px; accent-color: var(--mint); cursor: pointer; }

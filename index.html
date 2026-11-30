@@ -63,6 +63,15 @@
             <button onclick="openChapter()" class="primary-button">Vào ải</button>
           </section>
         </div>
+        <details class="lobby-audio">
+          <summary>Âm thanh</summary>
+          <div class="audio-settings" role="group" aria-label="Âm lượng">
+            <label for="lobby-volume-music">Nhạc nền</label>
+            <input id="lobby-volume-music" type="range" min="0" max="100" step="5" value="55">
+            <label for="lobby-volume-effects">Hiệu ứng</label>
+            <input id="lobby-volume-effects" type="range" min="0" max="100" step="5" value="70">
+          </div>
+        </details>
       </section>
 
       <section id="scr-stages" class="hidden screen-page" aria-labelledby="stages-heading">
@@ -248,9 +257,12 @@
           <label class="touch-setting">
             <input id="touch-aim" type="checkbox"> <span>Hỗ trợ ngắm trên điện thoại</span>
           </label>
-          <label class="touch-setting">
-            <input id="combat-sound" type="checkbox"> <span>Âm thanh đòn đánh</span>
-          </label>
+          <div class="audio-settings" role="group" aria-label="Âm lượng">
+            <label for="combat-volume-music">Nhạc nền</label>
+            <input id="combat-volume-music" type="range" min="0" max="100" step="5" value="55">
+            <label for="combat-volume-effects">Hiệu ứng</label>
+            <input id="combat-volume-effects" type="range" min="0" max="100" step="5" value="70">
+          </div>
           <div class="flex flex-col gap-2 pt-1">
             <button onclick="resumeGame()" class="w-full py-3 rounded-xl bg-indigo-500 font-bold text-sm cursor-pointer">Tiếp tục</button>
             <button id="pause-return" onclick="leaveCombat()" class="w-full py-3 rounded-xl bg-white/10 font-bold text-sm text-rose-300 cursor-pointer">Thoát về Sảnh</button>

@@ -14,7 +14,8 @@ import { ACTS, ROUTES, campaignEnding } from './campaign.js';
 import { STAGES, STAGES_PER_ACT, choiceStage, stageScene } from './stages.js';
 import { regionFor } from './regions.js';
 import { FIRST_SKILL_STAGE, CELLS_STAGE, PRESSURE_STAGE } from './early-expedition.js';
-import { defeatFeedback, playCombatSound, primeCombatAudio } from './combat-feedback.js';
+import { defeatFeedback } from './combat-feedback.js';
+import { configureAudio, duckMusic, playSound, readAudioSettings, setAudioVisible, setMusic, unlockAudio } from './game-audio.js';
 import { TRIALS, readTrialMedals, trialOpen, trialOutcome, trialTime } from './trials.js';
 import { makeQuest } from './quests.js';
 import { guideLines, fieldHint } from './quest-dialogue.js';
@@ -38,7 +39,7 @@ const rescues = new Set((Array.isArray(profile.rescues) ? profile.rescues : [])
 const forgePlans = new Set(Object.keys(FORGE_PLANS).filter(id => profile.forge?.[id] === true || profile.forge?.[id] === false));
 const activeForge = new Set([...forgePlans].filter(id => profile.forge[id]));
 let touchAssist = profile.touchAssist !== false;
-let soundOn = profile.soundOn !== false;
+const audioSettings = readAudioSettings(profile);
 const signatures = new Set((Array.isArray(profile.signatures) ? profile.signatures : [])
   .filter(id => HEROES.some(hero => hero.id === id)));
 let gold = Number.isFinite(profile.gold) ? profile.gold : 0;
@@ -108,7 +109,7 @@ for (const item of [...WEAPONS, ...SKILLS]) {
 function saveProfile() {
   try {
     localStorage.setItem(profileKey, JSON.stringify({
-      gold, materials, heroXp, stance, kits, touchAssist, soundOn, trialMedals,
+      gold, materials, heroXp, stance, kits, touchAssist, audio: audioSettings, trialMedals,
       forge: Object.fromEntries([...forgePlans].map(id => [id, activeForge.has(id)])), hero: HEROES[heroIdx].id, records, rescues: [...rescues], signatures: [...signatures], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
     }));
   } catch {}
@@ -124,6 +125,7 @@ let armoryTab = 'w', inspectedId = 'training', qsSlot = null;
 // ==================== 3. SCREEN NAVIGATION ====================
 function goScreen(scr, trialId) {
   const previous = document.activeElement;
+  duckMusic(false);
   closeActiveOverlay();
   for (const id of ['scr-combat', 'ov-draft', 'ov-pause', 'ov-result', 'quest-dialog', 'toast']) {
     document.getElementById(id).classList.add('hidden');
@@ -141,6 +143,7 @@ function goScreen(scr, trialId) {
     startBattle(trialId ? TRIALS[trialId].chapter : selectedStage, trialId);
     canvas.focus({ preventScroll: true });
   } else {
+    if (setMusic({ screen: scr })) playSound('ui', 'page');
     ['lobby', 'stages', 'armory', 'shop', 'rank'].forEach(id => {
       document.getElementById(`scr-${id}`).classList.toggle('hidden', id !== scr);
     });
@@ -304,9 +307,13 @@ function openChapter() {
   const weapon = itemFor(loadout.w1);
   const starter = selectedStage === FIRST_SKILL_STAGE ? ` ${weapon.name}. ${EQUIPMENT_NOTES[weapon.id]}` : '';
   document.getElementById('intro-instructions').textContent = briefing + consequence + starter;
+  duckMusic(true);
   openOverlay('chapter-intro');
 }
-function closeChapter() { closeOverlay('chapter-intro'); }
+function closeChapter() {
+  duckMusic(false);
+  closeOverlay('chapter-intro');
+}
 function beginChapter() { goScreen('combat'); }
 function startTrial(id) {
   if (!Object.hasOwn(TRIALS, id) || !trialOpen(TRIALS[id], records)) return;
@@ -461,6 +468,7 @@ function upgradeInspected() {
   if (gold < cost || materials < item.lv) return toast('Thiếu vàng hoặc mảnh Aether.');
   gold -= cost;
   materials -= item.lv;
+  playSound('ui', 'loot');
   item.lv++;
   if (item.dmg) item.dmg += 5;
   saveProfile();
@@ -488,6 +496,7 @@ function buyMaterials() {
   if (gold < 150) return toast('Không đủ vàng.');
   gold -= 150;
   materials += 2;
+  playSound('ui', 'loot', { pitch: .88 });
   saveProfile();
   hydrateStaticSprites();
   toast('Nhận 2 mảnh Aether.');
@@ -565,6 +574,7 @@ function startBattle(startStage = 1, trialId) {
     populateCamps();
     populateQuestGuards();
   }
+  setMusic({ screen: 'combat', chapter: startStage, trial: trialId });
   drawCombat();
   updateCombatHUD();
   raf = requestAnimationFrame(loop);
@@ -729,6 +739,7 @@ function travelPortal(portal) {
     return;
   }
   selectedStage = portal.to;
+  playSound('ui', 'portal');
   startBattle(selectedStage);
   const chapter = STAGES[selectedStage - 1];
   showQuestDialog(chapter.name, chapterOpening(st.p.hero.id, selectedStage));
@@ -830,6 +841,8 @@ function nearbyInteraction() {
     .sort((a, b) => a.distance - b.distance)[0];
 }
 function showQuestDialog(speaker, line, { sprite, context = '', topics = [], primary, primaryLabel = 'Tiếp tục' } = {}) {
+  playSound('ui', 'talk');
+  duckMusic(true);
   st.paused = st.questDialog = true;
   releaseInputs();
   document.getElementById('quest-speaker').textContent = speaker;
@@ -848,6 +861,7 @@ function showQuestDialog(speaker, line, { sprite, context = '', topics = [], pri
     button.setAttribute('aria-pressed', 'false');
     button.onclick = () => {
       for (const topic of buttons) topic.setAttribute('aria-pressed', String(topic === button));
+      playSound('ui', 'talk', { pitch: 1.1 });
       body.textContent = answer;
     };
     return button;
@@ -877,6 +891,7 @@ function talkToGuide(quest, line, offer = false) {
     primaryLabel: offer ? 'Nhận nhiệm vụ' : 'Quay lại',
     primary: offer ? () => {
       quest.phase = 'active';
+      playSound('ui', 'accept');
       closeQuestDialog();
     } : null,
   });
@@ -884,6 +899,7 @@ function talkToGuide(quest, line, offer = false) {
 function closeQuestDialog() {
   if (!st?.questDialog) return;
   st.paused = st.questDialog = false;
+  duckMusic(false);
   closeOverlay('quest-dialog');
 }
 function interactQuest() {
@@ -969,6 +985,7 @@ function interactQuest() {
   }
   if (q.contract?.done && !q.contract.claimed) {
     q.contract.claimed = true;
+    playSound('ui', 'loot');
     const item = itemFor(q.contract.item);
     unlocked.add(item.id);
     const slots = item.type ? ['w1', 'w2'] : ['s1', 's2'];
@@ -1010,6 +1027,7 @@ function finishObjective(point) {
   }
   if (point.route) q.chosenRoute = point.route;
   if (point.route || q.expedition?.terrain === 'shortcut' || q.objectives.every(objective => objective.done)) q.phase = 'return';
+  playSound('ui', 'accept');
   ring(point, 34, '#f8dc8b');
   st.texts.push({ x: point.x, y: point.y - 30, txt: 'Đã hoàn thành', c: '#f8dc8b', life: 65 });
 }
@@ -1071,27 +1089,32 @@ function playable() { return st?.run && !st.paused; }
 function swapWeapon() {
   if (!playable() || st.trial || st.p.action || !loadout.w2) return;
   st.p.slot = 3 - st.p.slot;
+  playSound('ui', 'click', { pitch: .72 });
   st.p.chain = 0;
 }
 function openPause() {
   if (!playable()) return;
   st.paused = st.pauseMenu = true;
+  duckMusic(true);
   releaseInputs();
   document.getElementById('pause-return').textContent = st.trial ? 'Về Nhật ký' : 'Thoát về Sảnh';
   document.getElementById('pause-build').textContent = st.trial ? st.trial.brief : st.blessings.size
     ? 'Nâng cấp trong ải · ' + [...st.blessings].map(id => BLESSINGS[id][0]).join(', ')
     : 'Chưa có nâng cấp trong ải.';
   document.getElementById('touch-aim').checked = touchAssist;
-  document.getElementById('combat-sound').checked = soundOn;
+
   openOverlay('ov-pause');
 }
 function resumeGame() {
   if (!st?.pauseMenu) return;
   st.paused = st.pauseMenu = false;
+  duckMusic(false);
   closeOverlay('ov-pause');
 }
 function showDraft() {
   st.paused = st.draft = true;
+  duckMusic(true);
+  playSound('ui', 'level');
   st.draftOptions = draftChoices(st.blessings, st.level, Boolean(loadout.s1 || loadout.s2));
   document.getElementById('draft-title').textContent = `Lên cấp ${st.level}`;
   document.getElementById('draft-choices').innerHTML = st.draftOptions.map(id => {
@@ -1113,6 +1136,8 @@ function pickBuff(type) {
   } else st.blessings.add(type);
   st.draftOptions = [];
   st.paused = st.draft = false;
+  playSound('ui', 'accept');
+  duckMusic(false);
   closeOverlay('ov-draft');
 }
 
@@ -1244,6 +1269,7 @@ function triggerDash() {
   p.buffer = 0;
   if (st.stance === 'guard') {
     p.guard = 17;
+    playSound('impact', 'block', { scale: .55 });
     p.dashCd = 65;
     return;
   }
@@ -1251,6 +1277,7 @@ function triggerDash() {
   const angle = Math.hypot(direction.x, direction.y) > .1
     ? Math.atan2(direction.y, direction.x) : (st.touchInput ? p.touchFacing : null) ?? Math.atan2(p.fy, p.fx);
   p.dashCd = 49;
+  playSound('impact', 'dodge');
   p.momentumUntil = st.tick + 120;
   p.dashT = 9;
   p.inv = Math.max(p.inv, 10);
@@ -1291,6 +1318,7 @@ function areaHit(origin, area, radius) {
           enemy.travel = null;
           enemy.cd = Math.max(enemy.cd, 50);
           ring(enemy, 27, '#b9f4ff');
+          playSound('impact', 'freeze', { source: enemy, listener: st.p });
           const water = st.trial?.water;
           if (water && Math.hypot(enemy.x - water.x, enemy.y - water.y) <= water.radius) frozenInWater++;
         }
@@ -1340,6 +1368,8 @@ function stepAction(p) {
   if (!a) return;
   a.age++;
   if (a.age === a.windup) {
+    if (a.weapon) playSound('weapon', a.weapon, { pitch: a.finisher ? .86 : 1, scale: a.finisher ? 1.2 : 1 });
+    else playSound('skill', a.type);
     if (a.type === 'melee') st.slashes.push({ x: p.x, y: p.y, ang: a.angle, arc: a.arc,
       range: a.range, color: a.color, life: 9, max: 9 });
     if (a.type === 'ranged') {
@@ -1447,7 +1477,7 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true, shat
   const damage = Math.round(raw * mitigation * (enemy.exposed > 0 ? 1.24 : 1));
   const impact = broken || (warded && pierce) ? 'break' : (shield || warded) && !pierce ? 'block' : 'hit';
   const color = impact === 'break' ? '#ffd891' : impact === 'block' ? '#abd3e5' : '#fff1cc';
-  if (soundOn) playCombatSound(impact);
+  playSound('impact', impact, { source: enemy, listener: st.p });
   if (impact === 'block') ring(enemy, 20, color);
   if (!motion.matches && st.bursts.length < 90) {
     st.bursts.push(...burstParticles(enemy, impact === 'break' ? 10 : impact === 'block' ? 5 : 3, color, 5, st.tick));
@@ -1457,6 +1487,10 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true, shat
   if (enemy.hp <= 0 && st.blessings.has('harvest') && !(st.p.harvestAt > st.tick)) {
     st.p.hp = Math.min(st.p.maxHp, st.p.hp + 9);
     st.p.harvestAt = st.tick + 120;
+  }
+  if (enemy.hp <= 0) {
+    if (enemy.boss) playSound('boss', 'fall');
+    else playSound('monster', enemy.kind, { source: enemy, listener: st.p, pitch: .72, scale: .52 });
   }
   enemy.flash = impact === 'block' ? 0 : 5;
   enemy.awake = true;
@@ -1479,6 +1513,7 @@ function hurtPlayer(damage, style) {
   if (p.inv || p.hp <= 0) return;
   if (p.guard > 0) {
     if (p.guard >= 10) {
+      playSound('impact', 'parry');
       p.riposte = 125;
       p.momentumUntil = st.tick + 120;
       p.inv = 12;
@@ -1501,6 +1536,7 @@ function hurtPlayer(damage, style) {
     p.action = null;
     p.buffer = 0;
   }
+  playSound('impact', 'hurt');
   st.lastHit = { style, evadeCooling: st.stance !== 'guard' && p.dashCd > 0 };
   p.hp = Math.max(0, p.hp - damage);
   p.inv = 25;
@@ -1525,6 +1561,7 @@ function stepImpacts(p) {
   st.impacts = st.impacts.filter(impact => {
     if (impact.enemy.hp <= 0 || !impact.enemy.awake) return false;
     if (--impact.wait > 0) return true;
+    playSound('enemy', impact.style, { source: impact.zone.center ?? impact.enemy, listener: p, scale: .85 });
     landZone(impact.zone, impact.enemy, p, impact.style);
     return false;
   });
@@ -1534,6 +1571,7 @@ const ENEMY_WARD_DURATION = 170;
 
 function resolveEnemyAttack(e, p, attack) {
   const { style, angle, end, reach, rage } = attack;
+  playSound('enemy', style, { source: e, listener: p, pitch: e.boss ? .8 : 1, scale: e.boss ? 1.25 : .82 });
   const zones = attackZones(e, attack);
   if (zones.length) {
     for (const zone of zones) {
@@ -1645,6 +1683,7 @@ function stepEnemy(e, p) {
   const homeDistance = Math.hypot(p.x - e.homeX, p.y - e.homeY);
   if (distance < 255 && homeDistance < 470 && (!e.patrol || detectsPatrol(e, p))) {
     if (!e.awake) {
+      if (!e.boss) playSound('monster', e.kind, { source: e, listener: p });
       for (const ally of st.enemies) {
         if (sameSquad(e, ally) && Math.hypot(ally.x - e.x, ally.y - e.y) < 195) {
           if (!ally.awake) ally.cd = Math.max(ally.cd, 14);
@@ -1704,6 +1743,8 @@ function stepEnemy(e, p) {
     e.turn = (e.turn || 0) + 1;
     e.facing = angle;
     e.attack = { ...spec, time: spec.duration, angle, end, target };
+    if (e.boss) playSound('boss', 'windup', { source: e, listener: p, pitch: spec.style === 'slam' ? .76 : 1 });
+    else playSound('monster', e.kind, { source: e, listener: p, scale: .54, pitch: 1.17 });
     return;
   }
   if (e.exposed > 0 || e.cd > e.recovery / 2 || e.guardBreak > 42) return;
@@ -1736,6 +1777,7 @@ function stepFields(p) {
       return true;
     }
     if (!st.enemies.some(e => e.hp > 0 && Math.hypot(field.x - e.x, field.y - e.y) < 43)) return true;
+    playSound('enemy', 'bomb', { source: field, listener: p });
     areaHit(field, field, field.radius);
     return false;
   });
@@ -1765,6 +1807,7 @@ function stepProjectiles(p) {
     }
     const target = st.enemies.find(e => e.hp > 0 && segmentDistance(e, before, shot) <= e.size / 2 + 4);
     if (shot.blast && (target || shot.life <= 0)) {
+      playSound('enemy', 'bomb', { source: shot, listener: p, scale: .7 });
       areaHit(shot, shot, shot.radius ?? 69);
       return false;
     }
@@ -1775,7 +1818,15 @@ function stepProjectiles(p) {
     return !target && shot.life > 0;
   });
 }
+function scoreResultAudio(win) {
+  const result = win ? 'victory' : 'defeat';
+  duckMusic(false);
+  setMusic({ screen: result });
+  playSound('ui', result);
+}
+
 function finishTrial({ win, reason }) {
+  scoreResultAudio(win);
   const { trial, tick } = st;
   releaseInputs();
   st.run = false;
@@ -1810,6 +1861,7 @@ function finishTrial({ win, reason }) {
 
 function finishBattle(win) {
   if (!st.run || st.won) return;
+  scoreResultAudio(win);
   releaseInputs();
   st.run = false;
   st.won = win;
@@ -1986,6 +2038,19 @@ function stepBattle() {
     showDraft();
   }
 }
+function syncBattleMusic() {
+  const boss = st.enemies.find(enemy => enemy.boss && enemy.awake && enemy.hp > 0);
+  const phase = boss ? boss.phase || 1 : undefined;
+  if (!setMusic({ screen: 'combat', chapter: st.chapter, trial: st.trial?.id, boss: boss?.kind, phase })) return;
+  if (!boss) return;
+  const cue = phase === 1 ? 'enter' : 'phase' + phase;
+  if (boss.audioPhase !== phase) {
+    boss.audioPhase = phase;
+    playSound('boss', cue);
+    if (phase === 1) playSound('monster', boss.kind, { scale: .7 });
+  }
+}
+
 function loop(now) {
   if (!st?.run) return;
   accumulated += Math.min(100, now - (lastFrame ?? now));
@@ -1994,6 +2059,7 @@ function loop(now) {
     accumulated -= tickMs;
     if (playable()) stepBattle();
   }
+  if (playable()) syncBattleMusic();
   drawCombat();
   updateCombatHUD();
   if (st.run) raf = requestAnimationFrame(loop);
@@ -2439,14 +2505,35 @@ bindAimControl(document.getElementById('c-ult-btn'), { activate: triggerUlt });
 document.getElementById('combat-actions').addEventListener('pointerdown', event => {
   if (playable() && !aimPress) st.touchInput = event.pointerType === 'touch';
 });
-document.getElementById('combat-sound').addEventListener('change', event => {
-  soundOn = event.target.checked;
-  if (soundOn) primeCombatAudio();
-  saveProfile();
-});
-for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, event => {
-  if (event.isTrusted && soundOn && st?.run) primeCombatAudio();
-});
+const volumeInputs = {};
+for (const category of ['music', 'effects']) {
+  volumeInputs[category] = ['lobby', 'combat'].map(prefix => document.getElementById(`${prefix}-volume-${category}`));
+  for (const slider of volumeInputs[category]) {
+    slider.value = audioSettings[category];
+    const presentVolume = () => {
+      audioSettings[category] = Number(slider.value);
+      for (const linked of volumeInputs[category]) linked.value = slider.value;
+      configureAudio(audioSettings);
+      unlockAudio();
+    };
+    slider.addEventListener('input', presentVolume);
+    slider.addEventListener('change', () => {
+      presentVolume();
+      saveProfile();
+      if (category === 'effects') playSound('ui', 'click');
+    });
+  }
+}
+configureAudio(audioSettings);
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) {
+  window.addEventListener(type, event => {
+    if (!event.isTrusted) return;
+    unlockAudio();
+    if (type === 'click' && event.target.closest?.('button:not(:disabled), summary') && !event.target.closest('#combat-actions')) {
+      playSound('ui', 'click');
+    }
+  }, true);
+}
 
 document.getElementById('touch-aim').addEventListener('change', event => {
   touchAssist = event.target.checked;
@@ -2519,8 +2606,11 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => keys[e.code] = false);
 window.addEventListener('blur', releaseInputs);
 document.addEventListener('visibilitychange', () => {
+  setAudioVisible(!document.hidden);
   if (document.hidden) releaseInputs();
 });
+window.addEventListener('pagehide', () => setAudioVisible(false));
+window.addEventListener('pageshow', () => setAudioVisible(!document.hidden));
 
 // Handlers shared by the template and its dynamically rendered controls.
 Object.assign(window, {

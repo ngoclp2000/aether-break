@@ -46,7 +46,7 @@ Sau khi một nhân vật vượt ải 3, 6 hoặc 8, vào Nhật ký để mở
 | Tương tác NPC hoặc vật thể | X |
 | Tạm dừng | Esc |
 
-Có thể tắt âm thanh đòn đánh trong menu tạm dừng. Trên cảm ứng, dùng joystick trái để di chuyển. Giữ và kéo nút đánh để vừa đánh liên tục vừa xoay hướng. Với chiêu định hướng, kéo nút chiêu rồi thả để tung theo mũi tên trên sân. Hỗ trợ ngắm ưu tiên mục tiêu gần hướng đang đẩy joystick. Khi thả joystick, chiêu giữ hướng cuối. Có thể tắt hỗ trợ trong bảng tạm dừng. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.
+Nhạc nền dùng các bản phối chiptune phát trực tiếp qua Web Audio, đổi theo menu, khu vực, ải và pha boss. Nhạc bắt đầu sau tương tác đầu tiên. Chỉnh riêng nhạc nền và hiệu ứng trong mục Âm thanh ở Sảnh hoặc menu tạm dừng. Đặt thanh về 0 để tắt. Trên cảm ứng, dùng joystick trái để di chuyển. Giữ và kéo nút đánh để vừa đánh liên tục vừa xoay hướng. Với chiêu định hướng, kéo nút chiêu rồi thả để tung theo mũi tên trên sân. Hỗ trợ ngắm ưu tiên mục tiêu gần hướng đang đẩy joystick. Khi thả joystick, chiêu giữ hướng cuối. Có thể tắt hỗ trợ trong bảng tạm dừng. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.
 
 ## Tiến trình và trang bị
 
