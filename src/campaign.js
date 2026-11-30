@@ -9,10 +9,10 @@ export const ACTS = [
     ['spore', 'hound', 'guard'], ['spore', 'sniper', 'mender', 'hound'], ['colossus', 'spore'],
   ] },
   { name: 'Tháp Chuông', area: 'Phố trên cao', waves: [
-    ['sniper', 'guard', 'mender'], ['hound', 'caster', 'sniper', 'guard'], ['warden', 'mender'],
+    ['sniper', 'guard', 'mender'], ['hound', 'caster', 'sniper', 'guard'], ['bell', 'mender'],
   ] },
   { name: 'Cầu Ven Sông', area: 'Cổng sơ tán', waves: [
-    ['guard', 'guard', 'sniper'], ['mender', 'spore', 'hound', 'sniper'], ['colossus', 'warden'],
+    ['guard', 'guard', 'sniper'], ['mender', 'spore', 'hound', 'sniper'], ['tide', 'warden'],
   ] },
   { name: 'Buồng Tời', area: 'Cửa chắn lòng sông', waves: [
     ['guard', 'spore', 'hound'], ['sniper', 'mender', 'caster', 'guard'], ['marshal', 'hound'],

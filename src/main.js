@@ -4,9 +4,9 @@ import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
 import {
   VIEW, createArena, cameraFor, inView,
-  moveInWorld, canStand, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal,
+  moveInWorld, canStand, traceWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal,
 } from './arena.js';
-import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec } from './combat.js';
+import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec, bossPhase, attackZones, zoneContains } from './combat.js';
 
 import { ACTS, ROUTES, campaignEnding } from './campaign.js';
 import { STAGES, STAGES_PER_ACT, choiceStage, stageScene } from './stages.js';
@@ -372,7 +372,7 @@ function startBattle(startStage = 1) {
     camps: arena.camps.map(camp => ({ ...camp, clear: false })),
     fauna: arena.fauna.map(animal => ({ ...animal })), tick: 0, bossReady: false, shake: 0, combo: 0, comboT: 0,
     p: { ...arena.region.start, hp: maxHp, maxHp, spd: h.spd, atkMult: h.atk, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: 1, fy: -1 },
-    enemies: [], proj: [], slashes: [], texts: [], fields: [], bursts: [], sigPulses: [],
+    enemies: [], proj: [], slashes: [], texts: [], fields: [], impacts: [], bursts: [], sigPulses: [],
     xp: 0, level: 1, goal: 32, kills: 0, draft: false, frozen: 0,
     stance: h.id === 'kael' ? stance : null,
     buffs: { atk: 0, spd: 0 }, pauseMenu: false,
@@ -899,6 +899,10 @@ function stepAction(p) {
   }
   if (a.age >= a.total) p.action = null;
 }
+function wardActive(enemy) {
+  return enemy.wardSource?.hp > 0 && enemy.wardUntil > st.tick &&
+    Math.hypot(enemy.x - enemy.wardSource.x, enemy.y - enemy.wardSource.y) < 204;
+}
 function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true) {
   if (enemy.hp <= 0) return;
   const shield = guardRaised(enemy) && inArc(enemy, origin, enemy.facing, Infinity, 1);
@@ -908,22 +912,27 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true) {
     enemy.cd = Math.max(34, enemy.cd);
     ring(enemy, 31, '#ffcc88');
   }
-  const damage = Math.round(raw * (1 + st.buffs.atk * .17) * (shield && !pierce ? .24 : 1));
+  const warded = wardActive(enemy);
+  if (warded && pierce) enemy.wardUntil = 0;
+  const burrowed = enemy.attack?.style === 'burrow' && enemy.attack.time < enemy.attack.duration - 9;
+  const mitigation = pierce ? 1 : Math.min(shield ? .24 : 1, warded ? .43 : 1, burrowed ? .35 : 1);
+  const damage = Math.round(raw * (1 + st.buffs.atk * .17) * mitigation * (enemy.exposed > 0 ? 1.24 : 1));
   const direction = Math.atan2(enemy.y - origin.y, enemy.x - origin.x);
   enemy.hp -= damage;
   enemy.flash = 5;
   enemy.awake = true;
-  moveInWorld(enemy, Math.cos(direction) * force, Math.sin(direction) * force, st.arena.props);
+  if (!enemy.boss && !burrowed && !enemy.travel && enemy.attack?.style !== 'charge') moveInWorld(enemy, Math.cos(direction) * force, Math.sin(direction) * force, st.arena.props);
   st.combo++;
   st.comboT = 100;
   st.shake = Math.max(st.shake, force > 10 ? 5 : 2);
   if (force > 10) st.frozen = 3;
-  if (enemy.kind === 'mender' && enemy.attack && (pierce || force > 10)) {
+  if (enemy.attack?.support && (pierce || force > 10)) {
     enemy.attack = null;
     enemy.cd = Math.max(50, enemy.cd);
+    ring(enemy, 23, '#a7f4f2');
   }
   if (charge && signatures.has(st.p.hero.id)) st.p.ult = Math.min(100, st.p.ult + 9);
-  st.texts.push({ x: enemy.x, y: enemy.y - 22, txt: broken ? 'VỠ KHIÊN' : shield ? `Đỡ ${damage}` : damage,
+  st.texts.push({ x: enemy.x, y: enemy.y - 22, txt: broken ? 'VỠ KHIÊN' : warded && pierce ? 'PHÁ HỘ THUẪN' : mitigation < 1 ? `Đỡ ${damage}` : damage,
     c: shield && !pierce ? '#98bdd4' : '#fff1cc', life: 32 });
 }
 function hurtPlayer(damage) {
@@ -955,6 +964,7 @@ function hurtPlayer(damage) {
   p.hp = Math.max(0, p.hp - damage);
   p.inv = 25;
   st.shake = 6;
+  return true;
 }
 function guardRaised(enemy) {
   return enemy.kind === 'guard' && !enemy.attack && !enemy.guardBreak && enemy.cd <= 16;
@@ -962,8 +972,56 @@ function guardRaised(enemy) {
 function sameSquad(first, second) {
   return first !== second && first.camp === second.camp && second.hp > 0;
 }
+function drawZone(ctx, zone, fill) {
+  ctx.beginPath();
+  if (zone.shape === 'line') {
+    ctx.lineWidth = zone.width * 2;
+    ctx.lineCap = 'round';
+    ctx.moveTo(zone.start.x, zone.start.y);
+    ctx.lineTo(zone.end.x, zone.end.y);
+    ctx.stroke();
+    return;
+  }
+  const { x, y } = zone.center;
+  ctx.arc(x, y, zone.radius, 0, Math.PI * 2);
+  if (zone.shape === 'ring') {
+    ctx.moveTo(x + zone.inner, y);
+    ctx.arc(x, y, zone.inner, 0, Math.PI * 2);
+  }
+  if (fill) ctx.fill('evenodd');
+  else ctx.stroke();
+}
+function landZone(zone, enemy, p) {
+  if (zone.shape === 'line') {
+    st.slashes.push({ ...zone.start, end: zone.end, color: '#ffa98d', life: 12, max: 12 });
+  } else ring(zone.center, zone.radius, '#ffa98d');
+  if (!zoneContains(zone, p)) return;
+  return hurtPlayer(enemy.damage);
+}
+function stepImpacts(p) {
+  st.impacts = st.impacts.filter(impact => {
+    if (impact.enemy.hp <= 0 || !impact.enemy.awake) return false;
+    if (--impact.wait > 0) return true;
+    landZone(impact.zone, impact.enemy, p);
+    return false;
+  });
+}
+
 function resolveEnemyAttack(e, p, attack) {
   const { style, angle, end, reach, rage } = attack;
+  const zones = attackZones(e, attack);
+  if (zones.length) {
+    for (const zone of zones) {
+      if (zone.delay) st.impacts.push({ zone, enemy: e, wait: zone.delay });
+      else if (landZone(zone, e, p) && style === 'hook') {
+        const pull = Math.min(88, Math.max(0, Math.hypot(e.x - p.x, e.y - p.y) - 45));
+        const direction = Math.atan2(e.y - p.y, e.x - p.x);
+        movePlayer(Math.cos(direction) * pull, Math.sin(direction) * pull);
+      }
+    }
+    if (style === 'burrow') { e.x = end.x; e.y = end.y; }
+    return;
+  }
   if (style === 'shot' || style === 'volley') {
     const angles = style === 'shot' ? [0] : rage ? [-.54, -.27, 0, .27, .54] : [-.27, 0, .27];
     for (const spread of angles) {
@@ -971,11 +1029,16 @@ function resolveEnemyAttack(e, p, attack) {
       spawnShot(e, angle + spread, speed, e.damage, '#c299ff', Math.ceil((reach + 40) / speed), { hostile: true });
     }
   } else if (style === 'charge') {
-    if (segmentDistance(p, e, end) <= e.size * .44 + 6) hurtPlayer(e.damage);
-    e.x = end.x;
-    e.y = end.y;
+    e.travel = { end, hit: false, time: e.kind === 'hound' ? 9 : 13 };
   } else if (style === 'pool') {
     st.fields.push({ ...end, radius: rage ? 64 : 54, wait: 0, life: 153, damage: e.damage, hostile: true, color: '#d6e77a' });
+  } else if (style === 'ward') {
+    const target = attack.target;
+    if (target.hp > 0 && Math.hypot(target.x - e.x, target.y - e.y) <= reach) {
+      target.wardSource = e;
+      target.wardUntil = st.tick + 170;
+      ring(target, 31, '#76dff4');
+    }
   } else if (style === 'heal') {
     const target = attack.target;
     if (target.hp > 0 && Math.hypot(target.x - e.x, target.y - e.y) <= reach) {
@@ -996,16 +1059,43 @@ function resolveEnemyAttack(e, p, attack) {
   } else if (inArc(e, p, angle, reach, .82, 13)) hurtPlayer(e.damage);
 }
 
-function squadHealTarget(e) {
-  if (e.kind !== 'mender' || !e.healsLeft) return null;
-  return st.enemies.find(ally => sameSquad(e, ally) && ally.hp < ally.maxHp * .68 &&
+function supportTarget(e, allies) {
+  if (e.kind === 'aegis') return allies.find(ally => !wardActive(ally) &&
+    Math.hypot(ally.x - e.x, ally.y - e.y) <= 170);
+  if (e.kind === 'mender' && e.healsLeft) return allies.find(ally => ally.hp < ally.maxHp * .68 &&
     Math.hypot(ally.x - e.x, ally.y - e.y) < 158);
+  return null;
 }
+function combatSlot(e, spec, allies) {
+  if (spec.support) return true;
+  const attackers = allies.filter(ally => ally.travel || (ally.attack && !ally.attack.support));
+  if (e.boss && attackers.some(ally => ally.boss)) return false;
+  const budget = !e.boss && STAGES[st.chapter - 1].difficulty > .67 ? 3 : 2;
+  return attackers.length < budget && !attackers.some(ally => ally.travel || ally.attack.time < 12);
+}
+function stepCharge(enemy, p) {
+  const movement = enemy.travel;
+  const start = { x: enemy.x, y: enemy.y };
+  const { end, time } = movement;
+  enemy.x += (end.x - enemy.x) / time;
+  enemy.y += (end.y - enemy.y) / time;
+  if (!movement.hit && segmentDistance(p, start, enemy) <= enemy.size * .44 + 6) {
+    movement.hit = true;
+    hurtPlayer(enemy.damage);
+  }
+  if (--movement.time === 0) {
+    enemy.travel = null;
+    enemy.exposed = enemy.boss ? 43 : 34;
+  }
+}
+
 function stepEnemy(e, p) {
   e.flash = Math.max(0, e.flash - 1);
   if (e.slow > 0) e.slow--;
+  if (e.exposed > 0) e.exposed--;
   if (e.guardBreak > 0) e.guardBreak--;
   if (e.cd > 0) e.cd--;
+  if (e.travel) { stepCharge(e, p); return; }
   const distance = Math.hypot(p.x - e.x, p.y - e.y);
   const homeDistance = Math.hypot(p.x - e.homeX, p.y - e.homeY);
   if (distance < 255 && homeDistance < 470) {
@@ -1034,38 +1124,54 @@ function stepEnemy(e, p) {
     if (--attack.time > 0) return;
     e.attack = null;
     e.cd = attack.recovery;
+    e.exposed = attack.style === 'charge' ? 0 : attack.punishment;
     resolveEnemyAttack(e, p, attack);
     return;
   }
   const face = Math.atan2(p.y - e.y, p.x - e.x);
   if (e.cd < 21) e.facing = face;
-  const spec = enemyAttackSpec(e);
-  const healer = e.kind === 'mender';
-  const target = squadHealTarget(e);
-  const mayStart = e.boss || !st.enemies.some(ally => sameSquad(e, ally) && ally.attack && ally.attack.time < 10 && ally.attack.style !== 'heal');
-  if (!e.cd && !e.guardBreak && mayStart && (healer ? target : distance <= spec.reach)) {
+  const phase = bossPhase(e);
+  if (phase && phase !== e.phase) {
+    const previous = e.phase;
+    e.phase = phase;
+    e.turn = 0;
+    if (previous) {
+      e.cd = Math.max(e.cd, 48);
+      ring(e, e.size + 19, '#ffbb8c');
+      st.texts.push({ x: e.x, y: e.y - 55, txt: `PHA ${phase}`, c: '#ffbb8c', life: 64 });
+    }
+  }
+  const allies = st.enemies.filter(ally => sameSquad(e, ally));
+  const rawSpec = enemyAttackSpec(e);
+  const soloSupport = rawSpec.support && !allies.length;
+  const spec = soloSupport ? { style: 'sweep', reach: 50, duration: 33, recovery: 45, punishment: 0 } : rawSpec;
+  const target = spec.support ? supportTarget(e, allies) : null;
+  if (!e.cd && !e.guardBreak && combatSlot(e, spec, allies) && (spec.support ? target : distance <= spec.reach)) {
     const lead = e.kind === 'sniper' ? 14 : spec.style === 'pool' ? 9 : 0;
     const aim = { x: p.x + (p.moveX || 0) * lead, y: p.y + (p.moveY || 0) * lead };
     const angle = Math.atan2(aim.y - e.y, aim.x - e.x);
-    const end = spec.style === 'pool' ? aim : { x: e.x, y: e.y };
-    if (spec.style === 'charge') moveInWorld(end, Math.cos(angle) * spec.reach, Math.sin(angle) * spec.reach, st.arena.props, 12);
+    const targeted = ['pool', 'bomb', 'echo'].includes(spec.style);
+    let end = targeted ? aim : { x: e.x, y: e.y };
+    if (['charge', 'hook', 'burrow'].includes(spec.style)) {
+      const travel = spec.style === 'burrow' ? Math.min(distance, spec.reach) : spec.reach;
+      end = traceWorld(e, angle, travel, st.arena.props, 12);
+    }
     e.turn = (e.turn || 0) + 1;
     e.facing = angle;
     e.attack = { ...spec, time: spec.duration, angle, end, target };
     return;
   }
-  if (e.cd > e.recovery / 2 || e.guardBreak > 42) return;
-  const ranged = healer || ['shot', 'pool'].includes(e.attackStyle);
+  if (e.exposed > 0 || e.cd > e.recovery / 2 || e.guardBreak > 42) return;
+  const ranged = !soloSupport && (rawSpec.support || ['shot', 'pool', 'bomb'].includes(e.attackStyle));
   const flank = e.kind === 'hound' || ranged;
-  const comfort = healer ? 126 : e.kind === 'sniper' ? 172 : 118;
+  const comfort = rawSpec.support ? 126 : e.kind === 'sniper' ? 172 : 118;
   const approach = ranged ? (distance < comfort ? -1 : distance > e.reach * .79 ? 1 : 0)
     : Number(distance > (e.kind === 'guard' ? 62 : 31));
   const speed = e.speed * (e.slow > 0 ? .45 : 1);
   const side = flank && distance < 345 ? e.side * (e.kind === 'hound' ? .81 : .52) : 0;
   let dx = Math.cos(face) * approach - Math.sin(face) * side;
   let dy = Math.sin(face) * approach + Math.cos(face) * side;
-  for (const ally of st.enemies) {
-    if (!sameSquad(e, ally)) continue;
+  for (const ally of allies) {
     const gap = Math.hypot(e.x - ally.x, e.y - ally.y);
     if (gap > 0 && gap < 47) {
       dx += (e.x - ally.x) / gap * .5;
@@ -1167,6 +1273,7 @@ function advanceChapter() {
     st.run = true;
     st.proj = [];
     st.fields = [];
+    st.impacts = [];
     st.sigPulses = [];
     lastFrame = null;
     accumulated = 0;
@@ -1216,6 +1323,7 @@ function stepBattle() {
   stepAction(p);
   stepProjectiles(p);
   stepFields(p);
+  stepImpacts(p);
   st.sigPulses = st.sigPulses.filter(pulse => {
     if (--pulse.wait > 0) return true;
     if (pulse.action.type === 'barrage') fireBarrage(pulse.origin, pulse.action);
@@ -1304,7 +1412,18 @@ function drawCombat() {
     const { angle, end, time, style, reach, duration, rage, target } = enemy.attack;
     ctx.save();
     ctx.globalAlpha = .32 + .42 * (1 - time / duration);
-    ctx.fillStyle = ctx.strokeStyle = style === 'heal' ? '#91f0ae' : ['shot', 'volley'].includes(style) ? '#c299ff' : '#ff725e';
+    ctx.fillStyle = ctx.strokeStyle = style === 'ward' ? '#78e4f5' : style === 'heal' ? '#91f0ae' : ['shot', 'volley'].includes(style) ? '#c299ff' : '#ff725e';
+    const zones = attackZones(enemy, enemy.attack);
+    if (zones.length) {
+      for (const zone of zones) {
+        ctx.save();
+        if (zone.delay) { ctx.globalAlpha *= .45; ctx.setLineDash([7, 5]); }
+        drawZone(ctx, zone, !zone.delay);
+        ctx.restore();
+      }
+      ctx.restore();
+      continue;
+    }
     ctx.beginPath();
     if (style === 'cross') {
       ctx.lineWidth = 48;
@@ -1314,7 +1433,7 @@ function drawCombat() {
         ctx.lineTo(enemy.x + Math.cos(ray) * reach, enemy.y + Math.sin(ray) * reach);
       }
       ctx.stroke();
-    } else if (style === 'heal') {
+    } else if (style === 'heal' || style === 'ward') {
       ctx.lineWidth = 3;
       ctx.moveTo(enemy.x, enemy.y);
       ctx.lineTo(target.x, target.y);
@@ -1344,6 +1463,15 @@ function drawCombat() {
     ctx.restore();
   }
 
+  for (const impact of st.impacts) {
+    ctx.save();
+    ctx.globalAlpha = .45 + .4 * (1 - impact.wait / impact.zone.delay);
+    ctx.strokeStyle = '#ffac91';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([5, 4]);
+    drawZone(ctx, impact.zone, false);
+    ctx.restore();
+  }
   for (const field of st.fields) {
     ctx.save();
     ctx.globalAlpha = field.wait > 0 ? .35 : .67;
@@ -1368,18 +1496,43 @@ function drawCombat() {
     if (!inView(e, camera)) return;
     ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(e.x-e.size/2, e.y+e.size/2-4, e.size, 6);
     ctx.save();
+    if (e.attack?.style === 'burrow' && e.attack.time < e.attack.duration - 9) ctx.globalAlpha = .3;
     if (e.flash > 0) ctx.filter = 'brightness(2.2)';
     else if (e.slow > 0) ctx.filter = 'sepia(.6) hue-rotate(145deg)';
     else if (e.tint) ctx.filter = e.tint;
     else if (e.kind === 'caster') ctx.filter = 'hue-rotate(100deg) saturate(1.5)';
     ctx.drawImage(SPRITES[e.spr], Math.round(e.x-e.size/2), Math.round(e.y-e.size/2), e.size, e.size);
     ctx.restore();
+    if (wardActive(e)) {
+      ctx.strokeStyle = '#7edcf5';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      ctx.lineTo(e.wardSource.x, e.wardSource.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.size * .6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (e.exposed > 0) {
+      ctx.fillStyle = '#ffc991';
+      ctx.fillRect(e.x - 9, e.y - e.size / 2 - 11, 18 * Math.min(1, e.exposed / 45), 3);
+    }
     if (guardRaised(e)) {
       ctx.strokeStyle = '#86b5cb';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(e.x, e.y, e.size / 2 + 3, e.facing - 1, e.facing + 1);
       ctx.stroke();
+    }
+    if (e.label && e.attack) {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 10px sans-serif';
+      const width = ctx.measureText(e.label).width;
+      ctx.fillStyle = '#121a26e8';
+      ctx.fillRect(e.x - width / 2 - 3, e.y - e.size / 2 - 25, width + 6, 12);
+      ctx.fillStyle = '#fff1d8';
+      ctx.fillText(e.label, e.x, e.y - e.size / 2 - 15);
     }
     if (!e.boss) {
       ctx.fillStyle = '#181425'; ctx.fillRect(e.x-14, e.y-e.size/2-7, 28, 4);
@@ -1511,7 +1664,7 @@ function updateCombatHUD() {
   const boss = st.enemies.find(e => e.boss && e.awake);
   document.getElementById('c-boss-hud').classList.toggle('hidden', !boss);
   if (boss) {
-    document.getElementById('boss-name').textContent = enemyAttackSpec(boss).rage ? `${boss.name} · Cuồng nộ` : boss.name;
+    document.getElementById('boss-name').textContent = `${boss.name} · Pha ${boss.phase || 1}/3${boss.exposed > 0 ? ' · Sơ hở' : ''}`;
     document.getElementById('c-boss-txt').textContent = Math.max(0, Math.ceil(boss.hp));
     document.getElementById('c-boss-bar').style.width = `${Math.max(0, boss.hp/boss.maxHp)*100}%`;
   }

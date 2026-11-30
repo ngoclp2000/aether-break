@@ -309,6 +309,19 @@ export function canStand(x, y, props, radius = 10) {
   });
 }
 
+export function traceWorld(origin, angle, distance, props, radius) {
+  const end = { x: origin.x, y: origin.y };
+  const steps = Math.max(1, Math.ceil(distance / 7));
+  const dx = Math.cos(angle) * distance / steps;
+  const dy = Math.sin(angle) * distance / steps;
+  for (let i = 0; i < steps; i++) {
+    if (!canStand(end.x + dx, end.y + dy, props, radius)) break;
+    end.x += dx;
+    end.y += dy;
+  }
+  return end;
+}
+
 export function moveInWorld(actor, dx, dy, props, radius = 10, record = null) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 9));
   for (let step = 0; step < steps; step++) {

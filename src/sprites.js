@@ -96,6 +96,43 @@ const MATRICES = {
 };
 
 Object.assign(MATRICES, {
+  m_hook: [
+    '....kkkk....','...krrrkk...','...krwrrk...',
+    '...kkrrkk..k','..knnkkkn.kk','.knkrrrknkn.',
+    '.knrrrrrnkn.','..kkkrrkkk..','...krkrk....',
+    '..kk.k.kk...','............','............',
+  ],
+  m_burrow: [
+    '............','...kk..kk...','..ksskksk...',
+    '.kssgggsskk.','kggkyykgggk.','kgggkkgggkk.',
+    '.kggggggkk..','..kkgggk....','...kkkk.....',
+    '..g.....g...','............','............',
+  ],
+  m_sapper: [
+    '....kkkk....','...koook....','...kcyck....',
+    '..kknnkk....','.kknnnkkk...','.knknkkyykk.',
+    '.knknkkyyok.','..knnkkook..','...knkkkk...',
+    '..kkk.kkk...','............','............',
+  ],
+  m_aegis: [
+    '....kkkk....','...keaaek...','..keeeaek...',
+    '...kewek....','..kakkakk...','.kakaakak...',
+    '.kakaakak...','..kaeaak....','...kaak.....',
+    '..kk..kk....','............','............',
+  ],
+  m_bell: [
+    '.....kk.....','....kook....','...koooak...',
+    '..koyyoaak..','..koyooaak..','.koooooaakk.',
+    '.kkkyyekkk..','..kggkggk...','..kggkggk...',
+    '.kkk..kkk...','............','............',
+  ],
+  m_tide: [
+    '..kk....kk..','.kaak..keek.','..kaakkek...',
+    '.kkeaaaeekk.','keeyeaeyeeak','kaeaeaeaeakk',
+    '.kkeeaeeakk.','..kaeaeek...','..kak.ekk...',
+    '.kkk...kkk..','............','............',
+  ],
+
   w_training: [
     '..........kk','.........ksk','........ksk.',
     '.......ksk..','......ksk...','.....ksk....',

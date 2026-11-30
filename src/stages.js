@@ -89,12 +89,13 @@ const additions = {
   scout: [], breach: ['guard'], defend: ['hound'], ranged: ['caster'],
   flank: ['hound'], finale: ['guard', 'caster'],
 };
+const regionThreats = ['hook', 'sapper', 'burrow', 'aegis', 'hook', 'burrow'];
 const finalFoes = [
-  ['guard','boss','caster','warden','boss','colossus','warden','boss'],
-  ['guard','warden','sniper','warden','colossus','warden','colossus','warden'],
-  ['spore','colossus','hound','warden','colossus','warden','colossus','colossus'],
-  ['guard','warden','sniper','colossus','warden','marshal','warden','marshal'],
-  ['hound','warden','guard','colossus','warden','marshal','colossus','marshal'],
+  ['guard','boss','hook','warden','boss','colossus','warden','boss'],
+  ['guard','warden','sapper','warden','colossus','warden','colossus','warden'],
+  ['spore','colossus','burrow','warden','colossus','warden','colossus','colossus'],
+  ['guard','bell','aegis','colossus','bell','marshal','bell','bell'],
+  ['hound','tide','hook','colossus','tide','marshal','colossus','tide'],
   ['guard','warden','spore','colossus','warden','marshal','colossus','marshal'],
 ];
 
@@ -103,6 +104,7 @@ export const STAGES = acts.flatMap((stages, act) => stages.map(([name, mission, 
   const [intro, squad, boss] = ACTS[act].waves;
   const contract = kits[act][leg];
   const formation = finalFoes[act][leg];
+  const threat = regionThreats[act];
   const defense = pattern === 'defend' || pattern === 'finale' ? [left, right].findIndex(task => task.startsWith('Giữ')) : -1;
   return {
     index, act, leg, name, area: ACTS[act].name, mission,
@@ -110,7 +112,7 @@ export const STAGES = acts.flatMap((stages, act) => stages.map(([name, mission, 
     contract: contract && { item: contract[0], title: contract[1], objective: contract[2] },
     waves: [
       [...intro.slice(0, leg < 2 && act === 0 ? 2 : 3), ...additions[pattern].slice(0, 1)],
-      [...squad.slice(0, leg < 4 ? 2 : 3), ...additions[pattern]],
+      [...squad.slice(0, leg < 4 ? 2 : 3), ...additions[pattern], ...(leg >= 2 ? [threat] : [])],
       leg === STAGES_PER_ACT - 1 ? [...boss] : [formation, ...(leg > 1 ? [intro[leg % intro.length]] : [])],
     ],
     difficulty: index / (acts.length * STAGES_PER_ACT - 1),

@@ -19,7 +19,9 @@ Chọn nhân vật ở sảnh hoặc vào Bản đồ để chọn ải. Mỗi t
 
 Mỗi ải là một khu 2560 × 2720 với camera bám nhân vật, ba đến năm cụm địch tự do chọn thứ tự, minimap và một điểm boss. Mỗi ải có NPC, địa điểm và nhiệm vụ riêng. Có ải chỉ xử lý một điểm, ải mở chốt theo thứ tự, ải truy kích, ải nối tín hiệu tính giờ và ải phòng thủ. Mỗi mục tiêu và điểm giải cứu có đội canh riêng. Hạ cả đội để mở tương tác tại chỗ. Hoàn thành, quay lại báo NPC và dẹp các cụm địch để mở boss. NPC hộ tống đi theo đường nhân vật đã đi và phải tới trạm trước khi báo nhận vàng và mảnh Aether. Qua ải, chọn ra cổng dịch chuyển, tới cổng tím cạnh điểm boss và nhấn X để sang khu kế tiếp. Cổng đầu khu cho phép quay lại khu trước. Dẹp xong một cụm hồi 24% máu tối đa. Quái phát hiện nhân vật ở gần và có thể bỏ đuổi. Các khu có vật cản và động vật nhỏ di chuyển riêng.
 
-Địch trong cùng cụm báo động cho nhau. Lính khiên chặn đòn chính diện, để lộ sơ hở khi hồi đòn và có thể bị phá thế. Quái lao vòng sang bên, còn xạ thủ giữ khoảng cách và ngắm đón hướng di chuyển. Quái hỗ trợ nhắm một đồng đội bị thương, tối đa ba lần hồi máu, và người chơi có thể ngắt chiêu bằng đòn mạnh hoặc đòn xuyên khiên. Boss có bộ đòn riêng, đổi nhịp ở 45% máu và luôn báo vùng nguy hiểm trước khi đánh. Các ải sau tăng máu và sát thương của địch.
+Địch trong cùng cụm báo động cho nhau và chia lượt tấn công. Lính Móc dùng đường kéo có báo trước. Mọt Đá tránh phần lớn sát thương trong lúc chui đất nhưng hở sau khi trồi lên. Thợ Mìn đánh vào vị trí đã đánh dấu. Trụ Khiên truyền hộ thuẫn qua một đường nối. Đòn xuyên có thể phá hộ thuẫn, còn đòn mạnh ngắt niệm hỗ trợ.
+
+Sáu boss có ba pha ở các ngưỡng 65% và 30% máu. Đòn vòng cho phép né vào tâm hoặc ra ngoài, đòn theo làn có khoảng trống ở giữa, còn đòn dội có các điểm nổ trễ. Thanh vàng trên quái báo thời gian sơ hở sau đòn nặng. Các vùng báo của kỹ năng mới dùng cùng hình học với phần tính trúng đòn.
 
 ## Điều khiển
 

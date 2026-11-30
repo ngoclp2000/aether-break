@@ -14,11 +14,11 @@ const reports = [
 // Each encounter is anchored to its own objective and alerts only its own squad.
 const patrols = [
   [['guard', 'slime'], ['guard', 'caster'], ['guard', 'hound']],
-  [['guard', 'hound'], ['guard', 'sniper', 'caster'], ['guard', 'hound']],
-  [['spore', 'hound', 'guard'], ['guard', 'spore', 'mender'], ['hound', 'spore']],
-  [['guard', 'sniper', 'caster'], ['guard', 'guard', 'mender'], ['guard', 'sniper']],
-  [['guard', 'sniper', 'hound'], ['guard', 'spore', 'sniper'], ['guard', 'hound', 'sniper']],
-  [['guard', 'spore', 'mender'], ['guard', 'sniper', 'hound'], ['guard', 'caster', 'hound']],
+  [['guard', 'sapper'], ['hook', 'sniper', 'caster'], ['guard', 'hound']],
+  [['spore', 'burrow', 'guard'], ['guard', 'spore', 'mender'], ['burrow', 'spore']],
+  [['guard', 'sniper', 'caster'], ['guard', 'hook', 'aegis'], ['guard', 'sniper']],
+  [['guard', 'sniper', 'hook'], ['guard', 'sapper', 'sniper'], ['aegis', 'hound', 'sniper']],
+  [['guard', 'burrow', 'mender'], ['guard', 'sniper', 'sapper'], ['guard', 'aegis', 'hook']],
 ];
 
 const portraits = ['h_lyra', 'h_vex', 'h_kael', 'h_iona', 'h_nera', 'h_soren'];
