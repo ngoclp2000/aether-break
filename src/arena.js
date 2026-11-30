@@ -1,11 +1,6 @@
-export const WORLD = { width: 1440, height: 1560, edge: 28 };
+import { WORLD, regionFor } from './regions.js';
+
 export const VIEW = { width: 400, height: 760 };
-export const START = { x: 720, y: 1350 };
-export const BOSS_SITE = { x: 720, y: 253 };
-export const CAMPS = [
-  { x: 720, y: 1080 }, { x: 320, y: 865 }, { x: 1120, y: 900 },
-  { x: 322, y: 480 }, { x: 1118, y: 515 },
-];
 
 const THEMES = [
   { floor: '#192e39', path: '#34444b', accent: '#65d8d2', prop: 'crystal', animal: 'moth' },
@@ -78,14 +73,90 @@ function drawProp(rect, prop, accent) {
   }
 }
 
+const BRIDGES = [620, 1090, 1900, 2260];
+const WATER_TOP = 96;
+const WATER_BOTTOM = 2420;
+const bankX = y => Math.round(1110 + Math.sin(y / 290) * 143);
+
+function riverWalls() {
+  const limits = [WATER_TOP, ...BRIDGES.flatMap(y => [y, y + 74]), WATER_BOTTOM];
+  const walls = [];
+  for (let i = 0; i < limits.length; i += 2) {
+    for (let y = limits[i]; y < limits[i + 1]; y += 24) {
+      walls.push({ x: bankX(y) + 12, y, width: 364, height: Math.min(24, limits[i + 1] - y), landmark: true });
+    }
+  }
+  return walls;
+}
+
+function drawTerrain(rect, terrain) {
+  if (terrain === 'reservoir') {
+    rect(900, 925, 550, 340, '#4a6369');
+    rect(914, 939, 522, 310, '#1e5663');
+    for (let i = 0; i < 14; i++) {
+      rect(938 + i * 24, 961 + (i * 37) % 255, 42, 3, '#63a3aa');
+    }
+    rect(1150, 925, 62, 340, '#485863');
+    rect(1151, 925, 4, 340, '#8c9b9e');
+    rect(1207, 925, 4, 340, '#8c9b9e');
+  } else if (terrain === 'stacks') {
+    for (const [x, y] of [[770,1640],[1380,1550],[1800,980],[1140,850]]) {
+      rect(x - 125, y - 115, 250, 230, '#3e3143');
+      for (let i = 0; i < 6; i++) {
+        rect(x - 112, y - 92 + i * 31, 224, 9, '#6a4e54');
+        rect(x - 106, y - 91 + i * 31, 180, 3, '#ad7662');
+      }
+    }
+  } else if (terrain === 'canal') {
+    for (const [x, y, width] of [[80,995,970],[790,1015,1660],[1260,1660,1130]]) {
+      rect(x, y, width, 138, '#415951');
+      rect(x + 7, y + 8, width - 14, 120, '#204a4e');
+      for (let dx = 19; dx < width - 28; dx += 75) rect(x + dx, y + 28 + dx % 73, 36, 2, '#58a398');
+      rect(x + width * .54, y - 4, 96, 146, '#7e7861');
+      for (let dy = 5; dy < 140; dy += 14) rect(x + width * .54, y + dy, 96, 2, '#5a574d');
+    }
+  } else if (terrain === 'squares') {
+    for (const [x, y] of [[650,1710],[1440,1150],[1890,1950],[1080,680]]) {
+      rect(x - 160, y - 140, 320, 280, '#654d50');
+      for (let i = -138; i < 143; i += 22) {
+        rect(x + i, y - 130, 2, 260, '#967165');
+        rect(x - 152, y + i * .8, 304, 2, '#967165');
+      }
+      rect(x - 66, y - 59, 132, 118, '#564a54');
+      rect(x - 3, y - 43, 6, 86, '#bc8b78');
+      rect(x - 43, y - 3, 86, 6, '#bc8b78');
+    }
+  } else if (terrain === 'banks') {
+    for (let y = WATER_TOP; y < WATER_BOTTOM; y += 24) {
+      const bank = bankX(y);
+      rect(bank, y, 390, 24, '#346672');
+      rect(bank, y, 14, 24, '#789a89');
+      rect(bank + 373, y, 17, 24, '#789a89');
+      if (y % 72 === 24) rect(bank + 62 + y % 190, y + 6, 48, 3, '#72a6a2');
+    }
+    for (const y of BRIDGES) {
+      rect(940, y, 705, 74, '#745b47');
+      for (let x = 945; x < 1640; x += 14) rect(x, y + 5, 3, 64, '#493d38');
+      rect(942, y, 699, 4, '#d0a873');
+      rect(942, y + 70, 699, 4, '#d0a873');
+    }
+  } else {
+    for (const [x, y] of [[650,1520],[1760,1720],[1500,1050]]) {
+      rect(x - 142, y - 119, 284, 238, '#49585b');
+      rect(x - 131, y - 105, 262, 208, '#293a41');
+      for (const dy of [-73,-36,1,38,75]) {
+        rect(x - 119, y + dy, 238, 14, '#638279');
+        rect(x - 114, y + dy + 3, 228, 3, '#7eb591');
+      }
+      rect(x - 10, y - 100, 20, 200, '#566763');
+    }
+  }
+}
+
 export function createArena(chapter, landmarks = []) {
   const theme = THEMES[chapter];
-  const offsets = [[0,0], [0,-72], [65,35], [-52,45], [78,-44], [-52,-55]];
-  const [offsetX, offsetY] = offsets[chapter];
-  const camps = CAMPS.map((camp, index) => ({
-    x: camp.x + (index % 2 ? offsetX : -offsetX),
-    y: camp.y + (index < 3 ? offsetY : -offsetY),
-  }));
+  const region = regionFor(chapter);
+  const { camps, start, boss, paths, onward, backward } = region;
   const map = document.createElement('canvas');
   map.width = WORLD.width;
   map.height = WORLD.height;
@@ -103,39 +174,35 @@ export function createArena(chapter, landmarks = []) {
       }
     }
   }
+  if (region.terrain !== 'banks') drawTerrain(rect, region.terrain);
   ctx.strokeStyle = theme.path;
-  ctx.lineWidth = chapter === 4 ? 105 : 72;
+  ctx.lineWidth = chapter === 4 ? 54 : 70;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const points of [
-    [START, camps[0], BOSS_SITE],
-    [camps[3], camps[1], camps[0], camps[2], camps[4]],
-    [camps[3], BOSS_SITE, camps[4]],
-  ]) {
+  for (const points of paths) {
     ctx.beginPath();
     points.forEach(({ x, y }, i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
     ctx.stroke();
   }
-  if (chapter === 4) {
-    for (let y = 108; y < 1430; y += 13) rect(670, y, 100, 2, '#473d36');
-    for (const x of [658, 779]) rect(x, 306, 4, 920, '#c29868');
-  }
+  if (region.terrain === 'banks') drawTerrain(rect, region.terrain);
   const props = [];
-  const occupied = [...camps, START, BOSS_SITE, ...landmarks];
-  for (let i = 0; i < 114; i++) {
-    const x = 68 + Math.floor(random() * 1304);
-    const y = 130 + Math.floor(random() * 1336);
-    if (Math.abs(x - 720) < 100 ||
-        occupied.some(point => Math.hypot(point.x - x, point.y - y) < 110) ||
+  const occupied = [...camps, start, boss, onward, backward, ...landmarks];
+  for (let i = 0; i < 405; i++) {
+    const x = 68 + Math.floor(random() * (WORLD.width - 136));
+    const y = 130 + Math.floor(random() * (WORLD.height - 260));
+    if (region.terrain === 'banks' && y > WATER_TOP - 40 && y < WATER_BOTTOM &&
+        x > bankX(y) - 32 && x < bankX(y) + 422) continue;
+    if (occupied.some(point => Math.hypot(point.x - x, point.y - y) < 110) ||
         props.some(point => Math.hypot(point.x - x, point.y - y) < 66)) continue;
     props.push({ x, y, kind: theme.prop, radius: ['shelf', 'winch'].includes(theme.prop) ? 20 : 13 });
   }
+  if (region.terrain === 'banks') props.push(...riverWalls());
   for (const point of landmarks) {
     if (!point.kind) continue;
     props.push({ x: point.x, y: point.y - 61, radius: 28, landmark: true });
   }
-  for (const camp of [...camps, BOSS_SITE]) {
-    const r = camp === BOSS_SITE ? 82 : 47;
+  for (const camp of [...camps, boss]) {
+    const r = camp === boss ? 82 : 47;
     ctx.strokeStyle = theme.accent + '65';
     ctx.lineWidth = 3;
     ctx.strokeRect(camp.x - r, camp.y - r, r * 2, r * 2);
@@ -152,13 +219,13 @@ export function createArena(chapter, landmarks = []) {
   decoration.width = 82;
   decoration.height = 100;
   drawProp(pixels(decoration.getContext('2d')), { x: 41, y: 83, kind: theme.prop }, theme.accent);
-  const fauna = Array.from({ length: 22 }, (_, i) => {
-    const x = i < 3 ? START.x + 78 - i * 65 : 84 + random() * 1272;
-    const y = i < 3 ? START.y - 84 + i * 20 : 315 + random() * 1125;
+  const fauna = Array.from({ length: 48 }, (_, i) => {
+    const x = i < 3 ? start.x + 78 - i * 65 : 84 + random() * (WORLD.width - 168);
+    const y = i < 3 ? start.y - 84 + i * 20 : 150 + random() * (WORLD.height - 300);
     return { x, y, homeX: x, homeY: y, phase: random() * Math.PI * 2,
       kind: i % 3 ? theme.animal : chapter < 2 || chapter === 5 ? 'moth' : 'butterfly' };
   });
-  return { map, decoration, props, fauna, camps };
+  return { map, decoration, props, fauna, camps, region };
 }
 
 export function cameraFor(actor) {
@@ -173,14 +240,20 @@ export function inView(point, camera, margin = 145) {
     point.y >= camera.y - margin && point.y <= camera.y + VIEW.height + margin;
 }
 
-export function moveInWorld(actor, dx, dy, props, radius = 10) {
+export function moveInWorld(actor, dx, dy, props, radius = 10, record = null) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 9));
-  const clear = (x, y) => !props.some(prop => Math.hypot(prop.x - x, prop.y - y) < prop.radius + radius);
+  const clear = (x, y) => !props.some(prop => {
+    if (prop.width) return x + radius > prop.x && x - radius < prop.x + prop.width &&
+      y + radius > prop.y && y - radius < prop.y + prop.height;
+    const dx = prop.x - x, dy = prop.y - y;
+    return dx * dx + dy * dy < (prop.radius + radius) ** 2;
+  });
   for (let step = 0; step < steps; step++) {
     const x = clamp(actor.x + dx / steps, WORLD.edge, WORLD.width - WORLD.edge);
     const y = clamp(actor.y + dy / steps, WORLD.edge, WORLD.height - WORLD.edge);
     if (clear(x, actor.y)) actor.x = x;
     if (clear(actor.x, y)) actor.y = y;
+    if (record) record(actor.x, actor.y);
   }
 }
 
@@ -233,7 +306,7 @@ export function drawFauna(ctx, fauna, camera, tick) {
   }
 }
 
-export function drawMap(ctx, camera, actor, camps, bossReady, quest) {
+export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, portals) {
   ctx.save();
   const rect = pixels(ctx);
   rect(306, 113, 84, 92, '#0d1722d9');
@@ -241,10 +314,16 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest) {
   ctx.strokeRect(306, 113, 84, 92);
   const x = value => 308 + value / WORLD.width * 80;
   const y = value => 115 + value / WORLD.height * 88;
+  ctx.strokeStyle = '#405764';
+  for (const path of region.paths) {
+    ctx.beginPath();
+    path.forEach((point, i) => i ? ctx.lineTo(x(point.x), y(point.y)) : ctx.moveTo(x(point.x), y(point.y)));
+    ctx.stroke();
+  }
   ctx.strokeStyle = '#677c8a';
   ctx.strokeRect(x(camera.x), y(camera.y), VIEW.width / WORLD.width * 80, VIEW.height / WORLD.height * 88);
   for (const camp of camps) rect(x(camp.x) - 2, y(camp.y) - 2, 4, 4, camp.clear ? '#678a81' : '#f99a71');
-  rect(x(BOSS_SITE.x) - 3, y(BOSS_SITE.y) - 3, 6, 6, bossReady ? '#f5cc7e' : '#708090');
+  rect(x(region.boss.x) - 3, y(region.boss.y) - 3, 6, 6, bossReady ? '#f5cc7e' : '#708090');
   if (quest.phase !== 'reported') {
     rect(x(quest.guide.x) - 2, y(quest.guide.y) - 2, 4, 4, '#f8dc8b');
     if (quest.phase === 'active') for (const point of quest.objectives) {
@@ -252,6 +331,7 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest) {
     }
   }
   if (!quest.rescue.done) rect(x(quest.rescue.x), y(quest.rescue.y), 3, 3, '#8ae7bd');
+  for (const portal of portals) rect(x(portal.x) - 2, y(portal.y) - 3, 5, 6, '#cea0ff');
   rect(x(actor.x) - 2, y(actor.y) - 2, 5, 5, '#94f5ff');
   ctx.restore();
 }
@@ -308,4 +388,20 @@ export function drawLandmark(ctx, point, active) {
     p(x - 13, y - 66, 25, 8, accent);
   }
   p(x - 17, y - 18, 34, 4, accent);
+}
+
+export function drawPortal(ctx, portal, tick) {
+  const p = pixels(ctx);
+  const { x, y } = portal;
+  p(x - 30, y + 5, 60, 8, '#161827');
+  p(x - 25, y - 49, 8, 55, '#526173');
+  p(x + 17, y - 49, 8, 55, '#526173');
+  p(x - 22, y - 55, 44, 8, '#9f91bd');
+  p(x - 17, y - 60, 34, 6, '#d5bae8');
+  p(x - 17, y - 47, 34, 51, '#523875');
+  for (let i = 0; i < 5; i++) {
+    const shift = (tick * 2 + i * 11) % 48;
+    p(x - 13 + (i * 13) % 23, y - 44 + shift, 5, 3, '#e0bdff');
+  }
+  p(x - 23, y + 5, 46, 4, '#c8a0ef');
 }

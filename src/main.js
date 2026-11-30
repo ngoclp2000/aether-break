@@ -3,8 +3,8 @@ import { SPRITES, DATA_URLS } from './sprites.js';
 import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
 import {
-  START, BOSS_SITE, VIEW, createArena, cameraFor, inView,
-  moveInWorld, updateFauna, drawFauna, drawMap, drawLandmark,
+  VIEW, createArena, cameraFor, inView,
+  moveInWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal,
 } from './arena.js';
 import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec } from './combat.js';
 
@@ -198,6 +198,11 @@ function selectStage(chapter) {
   selectedStage = chapter;
   openChapter();
 }
+function chapterOpening(heroId, chapter) {
+  const route = ROUTES[heroId], { choice } = records[heroId];
+  const text = route.scenes[chapter - 1][0];
+  return chapter - 1 === route.choiceAt + 1 && choice !== null ? `${route.endings[choice]} ${text}` : text;
+}
 function openChapter() {
   const hero = HEROES[heroIdx], route = ROUTES[hero.id];
   if (records[hero.id].choice === null && selectedStage > route.choiceAt + 1) {
@@ -206,11 +211,7 @@ function openChapter() {
   const chapter = CHAPTERS[selectedStage - 1];
   document.getElementById('intro-route').textContent = `${hero.name} · ${route.title} · ${chapter.area}`;
   document.getElementById('intro-title').textContent = chapter.name;
-  const record = records[hero.id];
-  const previousDecision = selectedStage - 1 === route.choiceAt + 1 && record.choice !== null;
-  document.getElementById('intro-story').textContent = previousDecision
-    ? `${route.endings[record.choice]} ${route.scenes[selectedStage - 1][0]}`
-    : route.scenes[selectedStage - 1][0];
+  document.getElementById('intro-story').textContent = chapterOpening(hero.id, selectedStage);
   document.getElementById('chapter-intro').classList.remove('hidden');
 }
 function closeChapter() { document.getElementById('chapter-intro').classList.add('hidden'); }
@@ -326,7 +327,7 @@ function startBattle(startStage = 1) {
     run: true, paused: false, chapter: startStage, arena, quest, questDialog: false,
     camps: arena.camps.map(camp => ({ ...camp, clear: false })),
     fauna: arena.fauna.map(animal => ({ ...animal })), tick: 0, bossReady: false, shake: 0, combo: 0, comboT: 0,
-    p: { ...START, hp: maxHp, maxHp, spd: h.spd, atkMult: h.atk, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: 1, fy: -1 },
+    p: { ...arena.region.start, hp: maxHp, maxHp, spd: h.spd, atkMult: h.atk, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: 1, fy: -1 },
     enemies: [], proj: [], slashes: [], texts: [], fields: [], bursts: [], sigPulses: [],
     xp: 0, level: 1, goal: 32, kills: 0, draft: false, frozen: 0,
     stance: h.id === 'kael' ? stance : null,
@@ -372,6 +373,8 @@ function populateCamps() {
     [intro[0], ...main.slice(-3)],
     [...intro.slice(-2), ...main.slice(0, 2)],
     [...main, intro[0]],
+    [intro[0], intro.at(-1), main.at(-1)],
+    [intro.at(-1), ...main.slice(1, 3), main[0]],
   ];
   if (st.chapter === 1) groups[4][groups[4].length - 1] = 'hound';
   const decision = records[st.p.hero.id].choice;
@@ -392,7 +395,30 @@ function checkCamps() {
   }
   if (st.bossReady || st.quest.phase !== 'reported' || st.camps.some(camp => !camp.clear)) return;
   st.bossReady = true;
-  spawnGroup(CHAPTERS[st.chapter - 1].waves.at(-1), BOSS_SITE);
+  spawnGroup(CHAPTERS[st.chapter - 1].waves.at(-1), st.arena.region.boss);
+}
+
+function availablePortals() {
+  const all = [];
+  const { chapter, arena, won, p } = st;
+  const record = records[p.hero.id];
+  if (chapter > 1 && record.cleared >= chapter - 1) {
+    all.push({ ...arena.region.backward, to: chapter - 1, label: 'Cổng về ' + CHAPTERS[chapter - 2].name });
+  }
+  if (won && chapter < CHAPTERS.length) {
+    all.push({ ...arena.region.onward, to: chapter + 1, label: 'Cổng tới ' + CHAPTERS[chapter].name });
+  }
+  return all;
+}
+function travelPortal(portal) {
+  if (st.quest.rescue.following) {
+    showQuestDialog(st.quest.rescue.name, 'Đưa tôi về chỗ ' + st.quest.npc + ' trước khi đi qua cổng nhé.');
+    return;
+  }
+  selectedStage = portal.to;
+  startBattle(selectedStage);
+  const chapter = CHAPTERS[selectedStage - 1];
+  showQuestDialog(chapter.name, chapterOpening(st.p.hero.id, selectedStage));
 }
 
 function nearbyInteraction() {
@@ -404,7 +430,11 @@ function nearbyInteraction() {
     if (!point.done) candidates.push({ kind: 'objective', point, label: point.action });
   }
   if (!quest.rescue.done && !quest.rescue.following) candidates.push({ kind: 'rescue', point: quest.rescue, label: 'Giúp ' + quest.rescue.name });
-  return candidates.find(({ point }) => Math.hypot(point.x - p.x, point.y - p.y) <= 66);
+  for (const point of availablePortals()) candidates.push({ kind: 'portal', point, label: point.label });
+  return candidates
+    .map(entry => ({ ...entry, distance: Math.hypot(entry.point.x - p.x, entry.point.y - p.y) }))
+    .filter(entry => entry.distance <= 66)
+    .sort((a, b) => a.distance - b.distance)[0];
 }
 function showQuestDialog(speaker, line) {
   st.paused = st.questDialog = true;
@@ -424,6 +454,7 @@ function interactQuest() {
   const hit = nearbyInteraction();
   if (!hit) return;
   const q = st.quest;
+  if (hit.kind === 'portal') return travelPortal(hit.point);
   if (hit.kind === 'objective') {
     hit.point.done = true;
     if (q.objectives.every(point => point.done)) q.phase = 'return';
@@ -434,6 +465,7 @@ function interactQuest() {
   if (hit.kind === 'rescue') {
     q.rescue.following = true;
     q.rescue.trail = [{ x: st.p.x, y: st.p.y }];
+    q.rescue.cursor = 0;
     showQuestDialog(q.rescue.name, q.rescue.line + ' Tôi sẽ theo bạn tới ' + q.npc + '.');
     return;
   }
@@ -452,22 +484,36 @@ function interactQuest() {
   showQuestDialog(q.npc, lines.join(' ') || 'Theo dấu trên bản đồ. Tôi sẽ đợi ở đây.');
 }
 
+function movePlayer(dx, dy) {
+  const { p, arena, quest: { rescue } } = st;
+  moveInWorld(p, dx, dy, arena.props, 10, rescue.following ? (x, y) => {
+    const last = rescue.trail.at(-1);
+    if (Math.hypot(x - last.x, y - last.y) >= 6) rescue.trail.push({ x, y });
+  } : null);
+}
 function updateEscort() {
   const { rescue, guide } = st.quest;
   if (!rescue.following) return;
   const p = st.p;
-  const last = rescue.trail.at(-1);
-  if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= 18) {
-    rescue.trail.push({ x: p.x, y: p.y });
+  // Consume points as soon as the NPC reaches them. No distance band can stall the queue.
+  while (rescue.cursor < rescue.trail.length - 1) {
+    const point = rescue.trail[rescue.cursor];
+    if (Math.hypot(point.x - rescue.x, point.y - rescue.y) > 3) break;
+    rescue.cursor++;
   }
-  const point = rescue.trail[0];
+  if (rescue.cursor > 60) {
+    rescue.trail.splice(0, rescue.cursor);
+    rescue.cursor = 0;
+  }
+  const finalPoint = rescue.cursor === rescue.trail.length - 1;
+  const point = finalPoint ? p : rescue.trail[rescue.cursor];
   const dx = point.x - rescue.x, dy = point.y - rescue.y, distance = Math.hypot(dx, dy);
-  if (distance < 8 && rescue.trail.length > 1) rescue.trail.shift();
-  else if (distance > 11) {
-    const speed = Math.min(4.8, distance - 8);
-    moveInWorld(rescue, dx / distance * speed, dy / distance * speed, st.arena.props, 7);
+  const gap = finalPoint ? 24 : 0;
+  if (distance > gap) {
+    const speed = Math.min(5.6, distance - gap);
+    moveInWorld(rescue, dx / distance * speed, dy / distance * speed, st.arena.props, 5);
   }
-  if (Math.hypot(guide.x - rescue.x, guide.y - rescue.y) <= 70 &&
+  if (Math.hypot(guide.x - rescue.x, guide.y - rescue.y) <= 68 &&
       Math.hypot(guide.x - p.x, guide.y - p.y) <= 80) {
     rescue.following = false;
     rescue.done = true;
@@ -647,7 +693,7 @@ function resolveSignature(p, action) {
   const { type, angle, radius, color } = action;
   if (type === 'shadow') {
     const origin = { x: p.x, y: p.y };
-    moveInWorld(p, Math.cos(angle) * 126, Math.sin(angle) * 126, st.arena.props);
+    movePlayer(Math.cos(angle) * 126, Math.sin(angle) * 126);
     p.inv = Math.max(24, p.inv);
     st.slashes.push({ ...origin, end: { x: p.x, y: p.y }, color, life: 19, max: 19 });
   }
@@ -689,7 +735,7 @@ function stepAction(p) {
     }
     if (a.type === 'blink') {
       ring(p, 29, a.color);
-      moveInWorld(p, Math.cos(a.angle) * 105, Math.sin(a.angle) * 105, st.arena.props);
+      movePlayer(Math.cos(a.angle) * 105, Math.sin(a.angle) * 105);
       p.inv = Math.max(13, p.inv);
       areaHit(p, a, a.radius);
     }
@@ -942,7 +988,8 @@ function stepProjectiles(p) {
   });
 }
 function finishBattle(win) {
-  if (!st.run) return;
+  if (!st.run || st.won) return;
+  releaseInputs();
   st.run = false;
   st.won = win;
   const chapter = CHAPTERS[st.chapter - 1], route = ROUTES[st.p.hero.id], record = records[st.p.hero.id];
@@ -967,8 +1014,9 @@ function finishBattle(win) {
   document.getElementById('res-story').textContent = win ? route.scenes[st.chapter - 1][1] : '';
   const choice = win && route.choiceAt === st.chapter - 1;
   document.getElementById('res-lobby').hidden = choice;
+  document.getElementById('res-journal').hidden = !win || choice || st.chapter !== CHAPTERS.length;
   document.getElementById('res-next').hidden = choice;
-  document.getElementById('res-next').textContent = win ? (st.chapter === CHAPTERS.length ? 'Nhật ký' : 'Ải tiếp theo') : 'Thử lại';
+  document.getElementById('res-next').textContent = win ? (st.chapter === CHAPTERS.length ? 'Ở lại khám phá' : 'Ra cổng dịch chuyển') : 'Thử lại';
   document.getElementById('story-choices').innerHTML = choice
     ? route.choices.map((label, i) => `<button class="rounded-lg bg-indigo-600 px-3 py-2 text-sm" onclick="chooseStory(${i})">${label}</button>`).join('')
     : '';
@@ -985,10 +1033,22 @@ function chooseStory(index) {
   document.getElementById('story-choices').replaceChildren();
   document.getElementById('res-next').hidden = false;
   document.getElementById('res-lobby').hidden = false;
+  document.getElementById('res-journal').hidden = st.chapter !== CHAPTERS.length;
 }
 function advanceChapter() {
-  if (st.won && st.chapter === CHAPTERS.length) return goScreen('rank');
-  selectedStage = st.chapter + Number(st.won);
+  if (st.won) {
+    if (ROUTES[st.p.hero.id].choiceAt === st.chapter - 1 && !st.choiceResolved) return;
+    document.getElementById('ov-result').classList.add('hidden');
+    st.run = true;
+    st.proj = [];
+    st.fields = [];
+    st.sigPulses = [];
+    lastFrame = null;
+    accumulated = 0;
+    raf = requestAnimationFrame(loop);
+    return;
+  }
+  selectedStage = st.chapter;
   goScreen('lobby');
   openChapter();
 }
@@ -1009,10 +1069,10 @@ function stepBattle() {
   const direction = movement();
   const length = Math.hypot(direction.x, direction.y);
   const dashing = p.dashT > 0;
-  if (dashing) { moveInWorld(p, p.dvx, p.dvy, st.arena.props); p.dashT--; }
+  if (dashing) { movePlayer(p.dvx, p.dvy); p.dashT--; }
   else if (length > .1) {
     const speed = p.spd * (p.action || p.guard > 0 ? .36 : 1);
-    moveInWorld(p, direction.x * speed / Math.max(1, length), direction.y * speed / Math.max(1, length), st.arena.props);
+    movePlayer(direction.x * speed / Math.max(1, length), direction.y * speed / Math.max(1, length));
     if (!p.action) { p.fx = direction.x / length; p.fy = direction.y / length; }
   }
   p.moveX = p.x - before.x;
@@ -1049,6 +1109,7 @@ function stepBattle() {
   st.enemies = st.enemies.filter(e => e.hp > 0);
   st.slashes = st.slashes.filter(s => --s.life > 0);
   st.texts = st.texts.filter(t => { t.y -= .65; return --t.life > 0; });
+  if (st.won) return;
   if (p.hp <= 0) { finishBattle(false); return; }
   if (st.bossReady && st.enemies.length === 0) { finishBattle(true); return; }
   checkCamps();
@@ -1085,6 +1146,8 @@ function drawCombat() {
   }
   drawFauna(ctx, st.fauna, camera, motion.matches ? 0 : st.tick);
   const q = st.quest;
+  const portals = availablePortals();
+  for (const portal of portals) if (inView(portal, camera)) drawPortal(ctx, portal, motion.matches ? 0 : st.tick);
   for (const point of q.objectives) {
     if (inView(point, camera)) drawLandmark(ctx, point, q.phase === 'active' && !point.done);
   }
@@ -1224,7 +1287,7 @@ function drawCombat() {
   ctx.font = 'bold 13px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
   st.texts.forEach(t => { ctx.fillStyle = t.c; ctx.fillText(t.txt, t.x, t.y); });
   ctx.restore();
-  drawMap(ctx, camera, st.p, st.camps, st.bossReady, st.quest);
+  drawMap(ctx, camera, st.p, st.camps, st.bossReady, st.quest, st.arena.region, portals);
   ctx.restore();
 }
 
@@ -1257,14 +1320,14 @@ function updateCombatHUD() {
   document.getElementById('c-hp-txt').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
   document.getElementById('c-hp-bar').style.width = `${(p.hp/p.maxHp)*100}%`;
   document.getElementById('c-ult-bar').style.width = `${p.ult}%`;
-  document.getElementById('c-stage').textContent = st.bossReady ? 'Săn boss' : `Cụm ${st.camps.filter(camp => camp.clear).length}/${st.camps.length}`;
+  document.getElementById('c-stage').textContent = st.won ? 'Đã vượt ải' : st.bossReady ? 'Săn boss' : `Cụm ${st.camps.filter(camp => camp.clear).length}/${st.camps.length}`;
 
   const q = st.quest;
   const objectiveText = {
     offer: 'Gặp ' + q.npc,
     active: q.title + ' · ' + q.objectives.filter(point => point.done).length + '/' + q.objectives.length,
     return: 'Báo lại cho ' + q.npc,
-    reported: st.bossReady ? 'Đến điểm boss' : 'Dẹp các cụm địch',
+    reported: st.won ? (st.chapter < CHAPTERS.length ? 'Tìm cổng tím trên minimap' : 'Có thể khám phá tiếp hoặc về sảnh') : st.bossReady ? 'Đến điểm boss' : 'Dẹp các cụm địch',
   }[q.phase];
   document.getElementById('quest-hud').textContent = q.rescue.following ? 'Hộ tống về chỗ ' + q.npc : objectiveText;
   const interact = document.getElementById('quest-interact');
