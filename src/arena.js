@@ -1,3 +1,4 @@
+import { STAGES } from './stages.js';
 import { WORLD, regionFor, bankX } from './regions.js';
 
 export const VIEW = { width: 400, height: 760 };
@@ -287,10 +288,10 @@ export function createArena(chapter, landmarks = []) {
   return { map, decoration, props, fauna, camps, region };
 }
 
-export function cameraFor(actor) {
+export function cameraFor(actor, bounds = WORLD) {
   return {
-    x: Math.round(clamp(actor.x - VIEW.width / 2, 0, WORLD.width - VIEW.width)),
-    y: Math.round(clamp(actor.y - VIEW.height / 2, 0, WORLD.height - VIEW.height)),
+    x: Math.round(clamp(actor.x - VIEW.width / 2, 0, bounds.width - VIEW.width)),
+    y: Math.round(clamp(actor.y - VIEW.height / 2, 0, bounds.height - VIEW.height)),
   };
 }
 
@@ -596,4 +597,48 @@ export function drawExpedition(ctx, camera, devices, water, tick, ready) {
       ctx.setLineDash([]);
     }
   }
+}
+
+export function createTrialArena({ chapter, id, accent }) {
+  const theme = THEMES[STAGES[chapter - 1].act];
+  const map = document.createElement('canvas');
+  map.width = 640;
+  map.height = 760;
+  const ctx = map.getContext('2d');
+  const rect = pixels(ctx);
+  const random = randomFor(75 + chapter);
+  rect(0, 0, 640, 760, '#14292d');
+  rect(35, 70, 570, 622, theme.floor);
+  for (let y = 76; y < 684; y += 20) {
+    for (let x = 41; x < 595; x += 20) {
+      if (random() > .64) rect(x, y, 19, 19, '#a5bca211');
+    }
+  }
+  if (id === 'thread') {
+    rect(259, 119, 122, 484, accent + '15');
+    for (const x of [260, 378]) rect(x, 119, 2, 484, accent + '6e');
+    for (let y = 144; y <= 598; y += 24) rect(319, y, 2, 8, accent + '60');
+  } else {
+    ctx.strokeStyle = accent + '75';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(320, id === 'bronze' ? 308 : 405, id === 'bronze' ? 128 : 131, 0, Math.PI * 2);
+    ctx.stroke();
+    for (const x of [160, 476]) for (const y of [238, 536]) rect(x, y, 4, 4, accent + '99');
+  }
+  const bounds = [
+    { x: 18, y: 68, width: 16, height: 628 },
+    { x: 606, y: 68, width: 16, height: 628 },
+    { x: 18, y: 68, width: 604, height: 16 },
+    { x: 18, y: 681, width: 604, height: 16 },
+  ];
+  for (const field of bounds) {
+    rect(field.x, field.y, field.width, field.height, '#506463');
+    rect(field.x, field.y, field.width, 4, accent + '99');
+    field.landmark = true;
+  }
+  for (const x of [58, 582]) for (const y of [129, 294, 459, 624]) {
+    drawProp(rect, { x, y, kind: theme.prop }, accent);
+  }
+  return { map, props: bounds, fauna: [], camps: [], region: { start: { x: 320, y: 537 } } };
 }

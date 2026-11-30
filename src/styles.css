@@ -568,3 +568,27 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
   font-size: .86rem;
 }
 .touch-setting input { width: 18px; height: 18px; accent-color: var(--mint); }
+
+.trial-section { margin-bottom: 1rem; }
+.trial-section > h2 { font-size: 1.02rem; font-weight: 800; margin-bottom: .6rem; }
+#trial-list { display: grid; gap: 1px; border-block: 1px solid var(--line-soft); background: var(--line-soft); }
+.trial-entry {
+  width: 100%;
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: 2.35rem minmax(0, 1fr);
+  align-items: start;
+  gap: .7rem;
+  padding: .65rem .55rem;
+  text-align: left;
+  background: var(--panel);
+}
+.trial-entry img { width: 2.2rem; height: 2.2rem; }
+.trial-copy { display: grid; gap: .2rem; }
+.trial-copy strong { font-weight: 800; }
+.trial-copy > span { font-size: .83rem; color: var(--muted); }
+.trial-copy .trial-status { color: var(--mint); font-weight: 750; }
+.trial-copy .trial-status[data-medal=true] { color: var(--brass); }
+.trial-entry:disabled .trial-status { color: var(--muted); }
+.trial-entry:not(:disabled):hover, .trial-entry:focus-visible { position: relative; background: var(--raised); }
+.trial-result-label { color: var(--brass); font-size: .8rem; font-weight: 750; }

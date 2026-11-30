@@ -29,6 +29,10 @@ Tám ải đầu có điều kiện vượt màn riêng. Trạm Phong Ấn mở 
 
 Sáu boss có ba pha ở các ngưỡng 65% và 30% máu. Đòn vòng cho phép né vào tâm hoặc ra ngoài, đòn theo làn có khoảng trống ở giữa, còn đòn dội có các điểm nổ trễ. Thanh vàng trên quái báo thời gian sơ hở sau đòn nặng. Các vùng báo của kỹ năng mới dùng cùng hình học với phần tính trúng đòn.
 
+## Thử thách nhân vật
+
+Sau khi một nhân vật vượt ải 3, 6 hoặc 8, vào Nhật ký để mở lần lượt thử thách của Soren, Nera và Iona. Mỗi trận dùng trang bị cấp 1 cho mượn. Hoàn thành để nhận huy hiệu trong Nhật ký và lưu thời gian tốt nhất trên trình duyệt.
+
 ## Điều khiển
 
 | Thao tác | Bàn phím |

@@ -117,6 +117,10 @@
 
       <section id="scr-rank" class="hidden screen-page" aria-labelledby="journal-heading">
         <header class="screen-heading"><h1 id="journal-heading" tabindex="-1">Nhật ký</h1><p id="journal-rescues"></p></header>
+        <section class="trial-section" aria-labelledby="trial-heading">
+          <h2 id="trial-heading">Thử thách nhân vật</h2>
+          <div id="trial-list"></div>
+        </section>
         <div id="route-log"></div>
       </section>
     </div>
@@ -152,7 +156,7 @@
         <div class="hud-vitals">
           <div class="hud-line"><strong id="c-name"></strong><span id="run-level"></span><span id="c-hp-txt"></span></div>
           <div class="hud-bar health" aria-hidden="true"><div id="c-hp-bar"></div></div>
-          <div class="hud-tracks" aria-hidden="true">
+          <div id="run-tracks" class="hud-tracks" aria-hidden="true">
             <div class="hud-bar experience"><div id="run-xp"></div></div>
             <div class="hud-bar power"><div id="c-ult-bar"></div></div>
           </div>
@@ -249,7 +253,7 @@
           </label>
           <div class="flex flex-col gap-2 pt-1">
             <button onclick="resumeGame()" class="w-full py-3 rounded-xl bg-indigo-500 font-bold text-sm cursor-pointer">Tiếp tục</button>
-            <button onclick="goScreen('lobby')" class="w-full py-3 rounded-xl bg-white/10 font-bold text-sm text-rose-300 cursor-pointer">Thoát về Sảnh</button>
+            <button id="pause-return" onclick="leaveCombat()" class="w-full py-3 rounded-xl bg-white/10 font-bold text-sm text-rose-300 cursor-pointer">Thoát về Sảnh</button>
           </div>
         </div>
       </div>
