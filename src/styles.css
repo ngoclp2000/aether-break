@@ -475,3 +475,18 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
   .hud-bar > div { transition: none; }
 }
+
+.draft-choice {
+  display: grid;
+  gap: .3rem;
+  width: 100%;
+  min-height: 63px;
+  padding: .7rem .85rem;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+}
+.draft-choice strong { color: var(--mint); }
+.draft-choice span { color: var(--ink); font-size: .84rem; }
+.draft-choice:hover { border-color: var(--mint); }

@@ -14,6 +14,7 @@ import { STAGES, STAGES_PER_ACT, choiceStage, stageScene } from './stages.js';
 import { regionFor } from './regions.js';
 import { makeQuest } from './quests.js';
 import { EXPEDITIONS, COURIER_RESCUE, COURIER_RETURN, missionOutcome, stageDevices, waterZones } from './expedition.js';
+import { STARTER_WEAPONS, BLESSINGS, draftChoices } from './progression.js';
 import { SIGNATURES, burstParticles } from './hero-skills.js';
 
 const storyHeroes = ['kael', 'vex', 'lyra'];
@@ -39,13 +40,28 @@ const records = Object.fromEntries(HEROES.map(({ id }) => {
 }));
 const unlocked = new Set(['training', ...(Array.isArray(profile.unlocked) ? profile.unlocked : []).filter(itemFor)]);
 let selectedStage = Math.min(STAGES.length, records[HEROES[heroIdx].id].cleared + 1);
-const loadout = { w1: 'training', w2: null, s1: null, s2: null };
-for (const slot of Object.keys(loadout)) {
-  const items = slot.startsWith('w') ? WEAPONS : SKILLS;
-  const saved = profile.loadout?.[slot];
-  if (unlocked.has(saved) && items.some(item => item.id === saved)) loadout[slot] = saved;
+function ownsItem(id, hero = HEROES[heroIdx].id) {
+  const item = itemFor(id);
+  return Boolean(item && (item.starter ? item.starter === hero : unlocked.has(id)));
 }
+const kits = Object.fromEntries(HEROES.map(hero => {
+  const legacy = hero.id === profile.hero || (!profile.hero && hero.id === 'kael') ? profile.loadout : null;
+  const saved = profile.kits?.[hero.id] ?? legacy;
+  const kit = { w1: STARTER_WEAPONS[hero.id], w2: null, s1: null, s2: null };
+  for (const slot of Object.keys(kit)) {
+    const item = itemFor(saved?.[slot]);
+    if (item && (slot.startsWith('w') === Boolean(item.type)) && ownsItem(item.id, hero.id)) kit[slot] = item.id;
+  }
+  return [hero.id, kit];
+}));
+let loadout = kits[HEROES[heroIdx].id];
 const EQUIPMENT_NOTES = {
+  shivs: 'Chuỗi dao ra nhanh. Đòn cuối dồn sát thương ở tầm gần.',
+  wand: 'Bắn xung điện. Phát thứ ba nổ nhỏ khi chạm đích hoặc hết tầm.',
+  trident: 'Đâm thẳng tầm dài. Đòn cuối làm đối thủ bị ướt.',
+  bow: 'Bắn xa. Phát thứ ba bắn hai mũi lệch nhau.',
+  maul: 'Ra đòn chậm, đẩy lùi mạnh. Cú chốt chuỗi tạo chấn động.',
+
   training: 'Vũ khí khởi đầu. Dùng ba nhát liên tiếp để phá thế thủ.',
   sword: 'Phản đòn chuẩn bằng đại kiếm gây gấp đôi sát thương.',
   daggers: 'Gây thêm 25% sát thương lên địch vừa vỡ khiên. Xung kích trúng quái giảm hồi chiêu lướt.',
@@ -78,7 +94,7 @@ for (const item of [...WEAPONS, ...SKILLS]) {
 function saveProfile() {
   try {
     localStorage.setItem(profileKey, JSON.stringify({
-      gold, materials, heroXp, stance, loadout, hero: HEROES[heroIdx].id, records, rescues: [...rescues], signatures: [...signatures], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
+      gold, materials, heroXp, stance, kits, hero: HEROES[heroIdx].id, records, rescues: [...rescues], signatures: [...signatures], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
     }));
   } catch {}
 }
@@ -191,6 +207,7 @@ function selectHero(index) {
   if (!HEROES[index]) return;
   const refocus = document.activeElement?.closest('#hero-roster');
   heroIdx = index;
+  loadout = kits[HEROES[heroIdx].id];
   selectedStage = Math.min(STAGES.length, records[HEROES[heroIdx].id].cleared + 1);
   saveProfile();
   renderLobby();
@@ -290,7 +307,7 @@ function openQuickEquip(slot) {
   qsSlot = slot;
   document.getElementById('quick-title').textContent = (slot.startsWith('w') ? 'Vũ khí ' : 'Kỹ năng ') + slot[1];
   const isW = slot.startsWith('w');
-  const list = (isW ? WEAPONS : SKILLS).filter(item => unlocked.has(item.id));
+  const list = (isW ? WEAPONS : SKILLS).filter(item => ownsItem(item.id));
   document.getElementById('qs-grid').innerHTML = !list.length ? '<p class="col-span-2 text-sm text-slate-300">Chưa có kỹ năng. Nhận Lốc Kiếm từ nhiệm vụ ở ải 1.</p>' : list.map(x => `
     <button onclick="pickQuick('${x.id}')" aria-pressed="${loadout[slot] === x.id}" class="item-row">
       <img src="${DATA_URLS[x.spr]}" class="pixel" alt=""><strong>${x.name}</strong>
@@ -300,7 +317,7 @@ function openQuickEquip(slot) {
 }
 function closeQuickSheet() { closeOverlay('quick-sheet'); }
 function pickQuick(id) {
-  if (!qsSlot || !unlocked.has(id) || !(qsSlot.startsWith('w') ? WEAPONS : SKILLS).some(item => item.id === id)) return;
+  if (!qsSlot || !ownsItem(id) || !(qsSlot.startsWith('w') ? WEAPONS : SKILLS).some(item => item.id === id)) return;
   if (!equipInSlot(qsSlot, id)) return toast('Cần vũ khí thứ hai để đổi ô.');
   closeQuickSheet();
   renderLobby();
@@ -318,7 +335,7 @@ function renderArmory() {
   const weaponTab = armoryTab === 'w';
   const catalog = document.getElementById('show-locked').checked;
   const all = weaponTab ? WEAPONS : SKILLS;
-  const list = all.filter(item => catalog || unlocked.has(item.id));
+  const list = all.filter(item => ownsItem(item.id) || (catalog && !item.starter));
   const cur = list.find(item => item.id === inspectedId) ?? list[0];
   inspectedId = cur?.id;
   const grid = document.getElementById('armory-grid');
@@ -330,13 +347,13 @@ function renderArmory() {
     return;
   }
   grid.innerHTML = list.map(item => {
-    const owned = unlocked.has(item.id);
+    const owned = ownsItem(item.id);
     const slot = [1, 2].find(number => loadout[armoryTab + number] === item.id);
     const label = !owned ? 'Chưa có' : slot ? `Ô ${slot}` : `Cấp ${item.lv}`;
     return `<button data-item="${item.id}" data-locked="${!owned}" aria-controls="armory-inspector" aria-pressed="${cur.id === item.id}" onclick="inspectItem('${item.id}')" class="item-row">
       <img src="${DATA_URLS[item.spr]}" class="pixel" alt=""><strong>${item.name}</strong><span>${label}</span></button>`;
   }).join('');
-  const owned = unlocked.has(cur.id);
+  const owned = ownsItem(cur.id);
   document.getElementById('insp-img').src = DATA_URLS[cur.spr];
   document.getElementById('insp-name').textContent = cur.name;
   document.getElementById('insp-lv').textContent = owned ? `Cấp ${cur.lv}` : 'Chưa sở hữu';
@@ -368,7 +385,7 @@ function inspectItem(id) {
   else document.querySelector(`[data-item="${id}"]`)?.focus({ preventScroll: true });
 }
 function equipInspected(slot) {
-  if (!unlocked.has(inspectedId)) return toast('Trang bị chưa mở khóa.');
+  if (!ownsItem(inspectedId)) return toast('Trang bị chưa mở khóa.');
   const key = (armoryTab === 'w' ? 'w' : 's') + slot;
   if (!equipInSlot(key, inspectedId)) return toast('Cần vũ khí thứ hai để đổi ô.');
   renderArmory();
@@ -376,7 +393,7 @@ function equipInspected(slot) {
 }
 function upgradeGold(item) { return 65 + 35 * item.lv; }
 function upgradeInspected() {
-  if (!unlocked.has(inspectedId)) return toast('Trang bị chưa mở khóa.');
+  if (!ownsItem(inspectedId)) return toast('Trang bị chưa mở khóa.');
   const list = armoryTab === 'w' ? WEAPONS : SKILLS;
   const item = list.find(x => x.id === inspectedId);
   if (item.lv >= 10) return toast('Đã đạt cấp tối đa!');
@@ -446,7 +463,7 @@ function startBattle(startStage = 1) {
     enemies: [], proj: [], slashes: [], texts: [], fields: [], impacts: [], bursts: [], sigPulses: [],
     xp: 0, level: 1, goal: 32, kills: 0, draft: false, frozen: 0,
     stance: h.id === 'kael' ? stance : null,
-    buffs: { atk: 0, spd: 0 }, pauseMenu: false,
+    blessings: new Set(), draftOptions: [], pauseMenu: false,
 
   };
   populateCamps();
@@ -822,6 +839,9 @@ function openPause() {
   if (!playable()) return;
   st.paused = st.pauseMenu = true;
   releaseInputs();
+  document.getElementById('pause-build').textContent = st.blessings.size
+    ? 'Nâng cấp trong ải · ' + [...st.blessings].map(id => BLESSINGS[id][0]).join(', ')
+    : 'Chưa có nâng cấp trong ải.';
   openOverlay('ov-pause');
 }
 function resumeGame() {
@@ -831,19 +851,39 @@ function resumeGame() {
 }
 function showDraft() {
   st.paused = st.draft = true;
+  st.draftOptions = draftChoices(st.blessings, st.level, Boolean(loadout.s1 || loadout.s2));
+  document.getElementById('draft-choices').innerHTML = st.draftOptions.map(id => {
+    const [name, effect] = BLESSINGS[id];
+    return `<button onclick="pickBuff('${id}')" class="draft-choice"><strong>${name}</strong><span>${effect}</span></button>`;
+  }).join('');
   releaseInputs();
   openOverlay('ov-draft');
 }
 function pickBuff(type) {
-  if (!st?.draft) return;
-  if (type === 'atk') st.buffs.atk++;
-  if (type === 'spd') st.buffs.spd++;
+  if (!st?.draft || !st.draftOptions.includes(type)) return;
   if (type === 'heal') {
-    st.p.maxHp += 15;
-    st.p.hp = Math.min(st.p.maxHp, st.p.hp + 60);
-  }
+    st.p.maxHp += 10;
+    st.p.hp = Math.min(st.p.maxHp, st.p.hp + 45);
+  } else st.blessings.add(type);
+  st.draftOptions = [];
   st.paused = st.draft = false;
   closeOverlay('ov-draft');
+}
+
+function onFinisher(action) {
+  if (!action?.finisher || action.blessingTriggered) return;
+  action.blessingTriggered = true;
+  const p = st.p;
+  if (st.blessings.has('tempo')) {
+    p.s1Cd = Math.max(0, p.s1Cd - 72);
+    p.s2Cd = Math.max(0, p.s2Cd - 72);
+  }
+  if (st.blessings.has('ward') && !(p.finisherWardAt > st.tick)) {
+    p.wardHp = Math.max(p.wardHp || 0, 22);
+    p.wardTime = Math.max(p.wardTime || 0, 180);
+    p.finisherWardAt = st.tick + 480;
+    ring(p, 31, '#94d6f0');
+  }
 }
 
 function movement() {
@@ -884,22 +924,28 @@ function triggerAtk() {
   }
   if (p.dashT > 0) return;
   const combo = p.chain || 0;
+  const finisher = combo === 2;
+  const enhanced = finisher && st.blessings.has('edge');
+  const momentum = st.blessings.has('momentum') && p.momentumUntil > st.tick;
+  if (momentum) p.momentumUntil = 0;
+  const windupShift = w.style === 'swift' ? -2 : w.style === 'heavy' ? 4 : w.style === 'volley' ? 4 : 0;
   const timing = w.type === 'ranged'
     ? { windup: 5, active: 1, recovery: 11, arc: 0, power: 1, knockback: 0 }
     : COMBO[combo];
   const recovery = Math.max(5, timing.recovery + Math.round((w.cd - 22) / 2));
   const riposte = p.riposte > 0 && w.type === 'melee';
   beginAction(p, {
-    ...timing, type: w.type, angle: aim(p, w.range + 36), range: w.range,
-    total: timing.windup + timing.active + recovery,
-    weapon: w.id,
-    damage: w.dmg * p.atkMult * timing.power * (riposte ? (w.id === 'sword' ? 2 : 1.8) : 1),
-    arc: timing.arc * (w.effect === 'sweep' ? 1.4 : 1),
+    ...timing, windup: timing.windup + windupShift, type: w.type, angle: aim(p, w.range + 36), range: w.range,
+    total: timing.windup + windupShift + timing.active + recovery,
+    weapon: w.id, finisher, enhanced, style: w.style,
+    knockback: timing.knockback * (w.style === 'heavy' ? 1.65 : 1),
+    damage: w.dmg * p.atkMult * timing.power * (momentum ? 1.3 : 1) * (w.style === 'swift' && finisher ? 1.18 : 1) * (riposte ? (w.id === 'sword' ? 2 : 1.8) : 1),
+    arc: timing.arc * (w.effect === 'sweep' || enhanced ? 1.4 : w.style === 'thrust' ? .64 : 1),
     effect: w.effect,
     pierce: riposte || combo === 2 || w.effect === 'breaker', color: riposte ? '#7df9ff' : w.color,
   });
   if (riposte) { p.riposte = 0; p.guard = 0; }
-  p.chain = w.type === 'melee' ? (combo + 1) % COMBO.length : 0;
+  p.chain = (combo + 1) % COMBO.length;
   p.chainTime = 55;
 }
 function triggerSkill(slot) {
@@ -929,13 +975,14 @@ function triggerDash() {
   p.buffer = 0;
   if (st.stance === 'guard') {
     p.guard = 17;
-    p.dashCd = Math.max(35, 65 - st.buffs.spd * 10);
+    p.dashCd = 65;
     return;
   }
   const direction = movement();
   const angle = Math.hypot(direction.x, direction.y) > .1
     ? Math.atan2(direction.y, direction.x) : Math.atan2(p.fy, p.fx);
-  p.dashCd = Math.max(24, 49 - st.buffs.spd * 8);
+  p.dashCd = 49;
+  p.momentumUntil = st.tick + 120;
   p.dashT = 9;
   p.inv = Math.max(p.inv, 10);
   p.dvx = Math.cos(angle) * 12;
@@ -962,7 +1009,8 @@ function areaHit(origin, area, radius) {
   ring(origin, radius, area.color);
   if (!motion.matches) st.bursts.push(...burstParticles(origin, area.signature ? 22 : 10, area.color, radius * .28, st.tick));
   for (const enemy of st.enemies) {
-    if (Math.hypot(enemy.x - origin.x, enemy.y - origin.y) <= radius + enemy.size / 2) {
+    if (enemy.hp > 0 && Math.hypot(enemy.x - origin.x, enemy.y - origin.y) <= radius + enemy.size / 2) {
+      onFinisher(area.shotAction);
       if (area.type === 'frost') {
         const wet = enemy.wetUntil > st.tick;
         enemy.slow = (wet ? 168 : 105) + area.rank * 6;
@@ -1021,10 +1069,15 @@ function stepAction(p) {
   if (a.age === a.windup) {
     if (a.type === 'melee') st.slashes.push({ x: p.x, y: p.y, ang: a.angle, arc: a.arc,
       range: a.range, color: a.color, life: 9, max: 9 });
-    if (a.type === 'ranged') spawnShot(p, a.angle, 11, a.damage, a.color, Math.ceil(a.range / 11), {
-      blast: a.effect === 'blast', radius: 43,
-      through: a.effect === 'piercing' ? new Set() : null, pierce: a.effect === 'piercing',
-    });
+    if (a.type === 'ranged') {
+      const offsets = a.enhanced ? [-.2, 0, .2] : a.style === 'volley' && a.finisher ? [-.11, .11] : [0];
+      for (const offset of offsets) spawnShot(p, a.angle + offset, 11, a.damage * (offsets.length > 1 ? .65 : 1),
+        a.color, Math.ceil(a.range / 11), {
+          blast: a.effect === 'blast' || (a.style === 'pulse' && a.finisher), radius: 43,
+          through: a.effect === 'piercing' ? new Set() : null, pierce: a.effect === 'piercing',
+          shotAction: a,
+        });
+    }
     if (a.type === 'bolt') areaHit(a.center, a, a.radius);
     if (['spin', 'frost', 'nova'].includes(a.type)) areaHit(p, a, a.radius);
     if (a.signature) resolveSignature(p, a);
@@ -1063,11 +1116,22 @@ function stepAction(p) {
   if (a.type === 'melee' && a.age >= a.windup && a.age < a.windup + a.active) {
     for (const enemy of st.enemies) {
       if (a.targets.has(enemy) || !inArc(p, enemy, a.angle, a.range, a.arc, enemy.size / 2)) continue;
+      if (enemy.hp <= 0) continue;
       a.targets.add(enemy);
+      onFinisher(a);
+      if (a.style === 'thrust' && a.finisher) enemy.wetUntil = st.tick + 220;
       const rear = p.hero.id === 'vex' && !inArc(enemy, p, enemy.facing, Infinity, Math.PI * .55);
       const exploit = a.weapon === 'daggers' && enemy.crackedUntil > st.tick;
       hitEnemy(enemy, a.damage * (rear ? 1.38 : 1) * (exploit ? 1.25 : 1), p, a.knockback, a.pierce);
       if (exploit) ring(enemy, 19, '#e4c09f');
+      if (a.style === 'heavy' && a.finisher && a.targets.size === 1) {
+        ring(p, 70, a.color);
+        for (const nearby of st.enemies) {
+          if (nearby === enemy || a.targets.has(nearby) || Math.hypot(nearby.x - p.x, nearby.y - p.y) > 70) continue;
+          a.targets.add(nearby);
+          hitEnemy(nearby, a.damage * .46, p, 12, true);
+        }
+      }
       if (enemy.hp <= 0 && a.effect === 'leech') p.hp = Math.min(p.maxHp, p.hp + 9);
     }
   }
@@ -1091,9 +1155,13 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true) {
   if (warded && pierce) enemy.wardUntil = 0;
   const burrowed = enemy.attack?.style === 'burrow' && enemy.attack.time < enemy.attack.duration - 9;
   const mitigation = pierce ? 1 : Math.min(shield ? .24 : 1, warded ? .43 : 1, burrowed ? .35 : 1);
-  const damage = Math.round(raw * (1 + st.buffs.atk * .17) * mitigation * (enemy.exposed > 0 ? 1.24 : 1));
+  const damage = Math.round(raw * mitigation * (enemy.exposed > 0 ? 1.24 : 1));
   const direction = Math.atan2(enemy.y - origin.y, enemy.x - origin.x);
   enemy.hp -= damage;
+  if (enemy.hp <= 0 && st.blessings.has('harvest') && !(st.p.harvestAt > st.tick)) {
+    st.p.hp = Math.min(st.p.maxHp, st.p.hp + 9);
+    st.p.harvestAt = st.tick + 120;
+  }
   enemy.flash = 5;
   enemy.awake = true;
   if (!enemy.boss && !burrowed && !enemy.travel && enemy.attack?.style !== 'charge') moveInWorld(enemy, Math.cos(direction) * force, Math.sin(direction) * force, st.arena.props);
@@ -1116,8 +1184,9 @@ function hurtPlayer(damage) {
   if (p.guard > 0) {
     if (p.guard >= 10) {
       p.riposte = 125;
+      p.momentumUntil = st.tick + 120;
       p.inv = 12;
-      p.dashCd = Math.min(p.dashCd, Math.max(15, 35 - st.buffs.spd * 5));
+      p.dashCd = Math.min(p.dashCd, 35);
       st.frozen = 4;
       ring(p, 45, '#79ecf9');
       st.texts.push({ x: p.x, y: p.y - 30, txt: 'PHẢN ĐÒN', c: '#79ecf9', life: 40 });
@@ -1405,6 +1474,7 @@ function stepProjectiles(p) {
       for (const enemy of st.enemies) {
         if (enemy.hp <= 0 || shot.through.has(enemy) || segmentDistance(enemy, before, shot) > enemy.size / 2 + 4) continue;
         shot.through.add(enemy);
+        onFinisher(shot.shotAction);
         hitEnemy(enemy, shot.damage, before, 4, true, !shot.signature);
       }
       return shot.life > 0;
@@ -1414,7 +1484,10 @@ function stepProjectiles(p) {
       areaHit(shot, shot, shot.radius ?? 69);
       return false;
     }
-    if (target) hitEnemy(target, shot.damage, before, 5);
+    if (target) {
+      onFinisher(shot.shotAction);
+      hitEnemy(target, shot.damage, before, 5);
+    }
     return !target && shot.life > 0;
   });
 }
@@ -1513,7 +1586,7 @@ function stepBattle() {
     for (const enemy of st.enemies) {
       if (p.dashHits.has(enemy) || segmentDistance(enemy, before, p) > enemy.size / 2 + 14) continue;
       p.dashHits.add(enemy);
-      hitEnemy(enemy, 22 + st.buffs.spd * 8, before, 5, true);
+      hitEnemy(enemy, 22, before, 5, true);
       if (curW().id === 'daggers') p.dashCd = Math.max(15, p.dashCd - 6);
     }
   }

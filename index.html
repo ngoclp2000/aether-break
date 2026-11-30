@@ -210,26 +210,14 @@
 
           <h2 id="draft-title" class="font-pixel text-2xl font-bold">Chọn một nâng cấp</h2>
         </div>
-        <div class="space-y-2.5">
-          <button onclick="pickBuff('atk')" class="w-full p-3.5 rounded-2xl bg-[#131826] border-2 border-rose-500/40 active:scale-98 flex items-center gap-3 text-left cursor-pointer">
-            <img data-sprite="w_sword" class="pixel w-10 h-10 bg-black/30 rounded-xl p-1" alt="">
-            <div><div class="text-sm font-bold text-rose-300">Cuồng Nộ · +17% sát thương</div><div class="text-[11px] font-mono text-slate-400">Tăng sát thương mọi đòn đánh</div></div>
-          </button>
-          <button onclick="pickBuff('spd')" class="w-full p-3.5 rounded-2xl bg-[#131826] border-2 border-cyan-500/40 active:scale-98 flex items-center gap-3 text-left cursor-pointer">
-            <img data-sprite="s_spin" class="pixel w-10 h-10 rounded-xl" alt="">
-            <div><div class="text-sm font-bold text-cyan-300">Nhịp Thép · Hồi thế nhanh</div><div class="text-[11px] font-mono text-slate-400">Giảm hồi chiêu Lướt / Đỡ. Lướt qua địch mạnh hơn.</div></div>
-          </button>
-          <button onclick="pickBuff('heal')" class="w-full p-3.5 rounded-2xl bg-[#131826] border-2 border-emerald-500/40 active:scale-98 flex items-center gap-3 text-left cursor-pointer">
-            <img data-sprite="s_heal" class="pixel w-10 h-10 rounded-xl" alt="">
-            <div><div class="text-sm font-bold text-emerald-300">Hồi Phục +60 HP</div><div class="text-[11px] font-mono text-slate-400">Hồi 60 máu và tăng 15 máu tối đa</div></div>
-          </button>
-        </div>
+        <div id="draft-choices" class="space-y-2.5"></div>
       </div>
 
       <!-- [08] PAUSE OVERLAY -->
       <div id="ov-pause" class="hidden">
         <div class="w-full bg-[#131826] border border-white/15 rounded-3xl p-5 space-y-4 text-center">
           <h2 id="pause-title" class="font-pixel text-2xl font-bold">Tạm dừng</h2>
+          <p id="pause-build" class="small-detail"></p>
           <dl class="control-guide">
             <div><dt>Di chuyển</dt><dd><kbd>WASD</kbd> / Joystick</dd></div>
             <div><dt>Tấn công</dt><dd><kbd>J</kbd> / Nút kiếm</dd></div>
