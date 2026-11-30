@@ -4,7 +4,7 @@ const layouts = [
   ['Quản buồng Huyền', 'Vệ', 'sequence', 'A4 C1 A2 B3 D3', 'gate cells', 'cells'],
   ['Thợ áp lực Nghi', 'Minh', 'defend', 'D5 A2 D3 C2 B1', 'forge winch', 'furnace'],
   ['Gác đông Luân', 'Trinh', 'hunt', 'D3 B4 D1 B2 A4', 'tower tower', 'barracks'],
-  ['Thợ đèn Thanh', 'Duy', 'relay', 'A2 D5 A3 C4 B5', 'lamp tower', 'lanes'],
+  ['Thợ đèn Thanh', 'Duy', 'simple', 'A2 D5 A3 C4 B5', 'lamp tower', 'lanes'],
   ['Y sĩ Nhu', 'Hòa', 'defend', 'C1 B5 D2 A3 D4', 'cells gate', 'cells'],
   ['Thợ thang Hậu', 'Vy', 'sequence', 'B3 D1 C5 A4 A1', 'well winch', 'shaft'],
   ['Người giữ sân Ninh', 'Đan', 'defend', 'C5 C1 B4 D2 A2', 'tower gate', 'courtyard'],

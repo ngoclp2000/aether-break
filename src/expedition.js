@@ -1,0 +1,49 @@
+export const EXPEDITIONS = {
+  1: { goal: 'report', status: 'Mở đường khỏi trạm', briefing: 'Mở van phía tây rồi báo lại cho Tâm. Lối ra sẽ mở.' },
+  2: { goal: 'rescue', status: 'Đưa Vệ về trạm', briefing: 'Đối chiếu tên và mở chốt buồng, sau đó đưa Vệ về chỗ Huyền. Có thể đi vòng các trại lính.' },
+  3: { goal: 'report', terrain: 'sluice', status: 'Ổn định áp suất', briefing: 'Xả van đầu để nước rút, rồi giữ van chính qua đợt tiếp viện. Báo lại cho Nghi khi áp suất đã hạ.' },
+  4: { goal: 'duel', status: 'Truy lệnh thay ca', briefing: 'Thu lệnh thay ca và báo lại. Tên cầm đầu sẽ xuất hiện ở điểm màu vàng. Hạ hắn để mở lối.' },
+  5: { goal: 'extraction', terrain: 'decoy', status: 'Lấy sơ đồ rồi thoát', briefing: 'Đến hộp sơ đồ và mang nó tới cổng thoát. Gõ ống đồng để dụ lính rời chốt, hoặc hạ đội canh để lấy sơ đồ.' },
+  6: { goal: 'report', terrain: 'wet', status: 'Giữ cửa thoát hiểm', briefing: 'Gỡ niêm phong rồi giữ cửa qua một đợt tiếp viện. Vũng nước giúp Vòng Băng đóng băng quái thường.' },
+  7: { goal: 'report', terrain: 'shortcut', status: 'Mở thang hoặc khởi động tời', briefing: 'Chọn mở thang kiểm tra hoặc bật tời. Chỉ cần một lối thông là có thể quay lại báo.' },
+  8: { goal: 'boss', terrain: 'conduit', status: 'Hạ Hộ Vệ', briefing: 'Bật đài tín hiệu và mở cổng kiểm soát để gọi Hộ Vệ. Khi nó đứng trong vùng phong ấn, bật cột để làm nó lộ sơ hở.' },
+};
+
+export const COURIER_RESCUE = 25;
+export const COURIER_RETURN = 33;
+
+export function missionOutcome(expedition, quest, state) {
+  if (expedition?.goal === 'extraction') return Boolean(quest.extracted);
+  if (quest.phase !== 'reported') return false;
+  if (expedition?.goal === 'rescue' && !quest.rescue.done) return false;
+  if (expedition?.goal === 'report' || expedition?.goal === 'rescue') return true;
+  return state.bossReady && !state.enemies.some(enemy => {
+    if (enemy.hp <= 0) return false;
+    if (expedition) return enemy.camp === null;
+    return enemy.camp !== quest.rescue.squad && enemy.camp !== quest.contract?.squad;
+  });
+}
+
+export function stageDevices(expedition, region, quest) {
+  const [first, second] = quest.objectives;
+  if (!expedition) return [];
+  if (expedition.terrain === 'decoy') {
+    const direction = first.x < 1200 ? 1 : -1;
+    return [{ x: first.x + direction * 175, y: first.y + 114, kind: 'decoy', label: 'Gõ ống đồng' }];
+  }
+  if (expedition.terrain === 'conduit') {
+    const direction = region.boss.x < 1200 ? 1 : -1;
+    return [{ x: region.boss.x + direction * 147, y: region.boss.y + 104, kind: 'conduit', label: 'Kích hoạt cột phong ấn' }];
+  }
+  if (expedition.terrain === 'sluice' || expedition.terrain === 'shortcut') {
+    return [first, second].filter(Boolean).map(point => ({ x: point.x, y: point.y + 125, kind: 'gate' }));
+  }
+  return [];
+}
+
+export function waterZones(expedition, quest) {
+  if (!expedition || !['sluice', 'wet'].includes(expedition.terrain)) return [];
+  return quest.objectives.map((point, index) => ({
+    x: point.x + (index ? -24 : 38), y: point.y + 125, radius: 90,
+  }));
+}

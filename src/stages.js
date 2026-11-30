@@ -9,7 +9,7 @@ const acts = [
     ['Dãy Xà Lim','Điểm danh qua song sắt','Đối chiếu tên trên cửa','Gỡ then cửa phụ','breach'],
     ['Lò Kiểm Áp','Giữ đường ống sống','Đóng van hồi áp','Giữ van chính tới khi ổn định','defend'],
     ['Trạm Gác Đông','Thay ca giữa đêm','Thu lệnh thay ca','Mở ngăn chìa khóa','ranged'],
-    ['Hành Lang Câm','Đèn cho đoàn sau','Châm đèn ở ngã ba','Dựng lại biển thoát hiểm','flank'],
+    ['Hành Lang Câm','Sơ đồ sau ca gác','Lấy sơ đồ hành lang','Thoát qua cửa phụ','flank'],
     ['Buồng Cách Ly','Người còn trong buồng','Gỡ khóa niêm phong','Giữ cửa cho nhóm cuối','defend'],
     ['Hố Kiểm Tra','Lối tắt dưới trạm','Mở thang kiểm tra','Giật cầu dao thang','breach'],
     ['Sân Hộ Vệ','Chìa khóa tầng trên','Giữ đài tín hiệu mặt đất','Mở cổng kiểm soát','finale'],

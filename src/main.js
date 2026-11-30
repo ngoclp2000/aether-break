@@ -5,13 +5,15 @@ import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
 import {
   VIEW, createArena, cameraFor, inView,
-  moveInWorld, canStand, traceWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal,
+  moveInWorld, canStand, traceWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal, drawExpedition,
 } from './arena.js';
 import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec, bossPhase, attackZones, zoneContains } from './combat.js';
 
 import { ACTS, ROUTES, campaignEnding } from './campaign.js';
 import { STAGES, STAGES_PER_ACT, choiceStage, stageScene } from './stages.js';
+import { regionFor } from './regions.js';
 import { makeQuest } from './quests.js';
+import { EXPEDITIONS, COURIER_RESCUE, COURIER_RETURN, missionOutcome, stageDevices, waterZones } from './expedition.js';
 import { SIGNATURES, burstParticles } from './hero-skills.js';
 
 const storyHeroes = ['kael', 'vex', 'lyra'];
@@ -46,7 +48,7 @@ for (const slot of Object.keys(loadout)) {
 const EQUIPMENT_NOTES = {
   training: 'Vũ khí khởi đầu. Dùng ba nhát liên tiếp để phá thế thủ.',
   sword: 'Phản đòn chuẩn bằng đại kiếm gây gấp đôi sát thương.',
-  daggers: 'Xung kích xuyên trúng quái giảm hồi chiêu lướt.',
+  daggers: 'Gây thêm 25% sát thương lên địch vừa vỡ khiên. Xung kích trúng quái giảm hồi chiêu lướt.',
   gun: 'Bắn thẳng theo hướng ngắm. Đạn dừng khi trúng mục tiêu.',
   spear: 'Tầm đánh xa nhất trong các vũ khí cận chiến.',
   spin: 'Quét quanh người và xuyên thế thủ.',
@@ -58,7 +60,7 @@ const EQUIPMENT_NOTES = {
   staff: 'Đạn vỡ thành vụ nổ nhỏ.',
   scythe: 'Góc quét rộng hơn các vũ khí cận chiến khác.',
   relic: 'Hồi máu khi kết liễu bằng kiếm.',
-  frost: 'Làm chậm quái quanh người và gây sát thương.',
+  frost: 'Làm chậm và gây sát thương. Đóng băng quái thường đang ướt.',
   mine: 'Đặt bẫy tại chỗ. Bẫy nổ khi quái áp sát.',
   chain: 'Sét nhảy qua tối đa bốn mục tiêu gần nhau.',
   ward: 'Tạo khiên hấp thụ sát thương trong vài giây.',
@@ -263,6 +265,8 @@ function openChapter() {
   document.getElementById('intro-route').textContent = `${hero.name} · ${route.title} · ${chapter.area}`;
   document.getElementById('intro-title').textContent = chapter.name;
   document.getElementById('intro-story').textContent = chapterOpening(hero.id, selectedStage);
+  document.getElementById('intro-instructions').textContent = EXPEDITIONS[selectedStage]?.briefing ??
+    'Gặp người giao nhiệm vụ gần chỗ xuất phát. Dùng X hoặc nút tương tác. Hoàn thành nhiệm vụ và dẹp các cụm địch để mở boss.';
   openOverlay('chapter-intro');
 }
 function closeChapter() { closeOverlay('chapter-intro'); }
@@ -277,6 +281,7 @@ function renderJournal() {
       ${record.choice === null ? '' : `<p class="journal-ending">${route.endings[record.choice]}</p>`}</article>`;
   });
   if (complete) log.push(`<p class="empty-inventory">${campaignEnding(Object.fromEntries(HEROES.map(hero => [hero.id, records[hero.id].choice])))}</p>`);
+  if (rescues.has(COURIER_RESCUE)) log.push('<p class="empty-inventory">Vân đã về trạm. Có thể gặp lại cô ở Cầu Ven Sông.</p>');
   document.getElementById('journal-rescues').textContent = `Đã hộ tống ${rescues.size}/${STAGES.length} người về trạm.`;
   document.getElementById('route-log').innerHTML = log.join('');
 }
@@ -416,12 +421,25 @@ function startBattle(startStage = 1) {
   const maxHp = heroMaxHp(h);
   const quest = makeQuest(startStage);
   if (quest.contract && unlocked.has(quest.contract.item)) quest.contract.claimed = true;
-  if (rescues.has(startStage)) quest.rescue.done = quest.rescue.reported = true;
+  if (rescues.has(startStage)) {
+    quest.rescue.reported = true;
+    quest.rescue.done = quest.expedition?.goal !== 'rescue';
+  }
   const landmarks = [...quest.objectives, quest.guide, quest.rescue];
   if (quest.contract) landmarks.push(quest.contract);
-  const arena = st?.chapter === startStage ? st.arena : createArena(startStage - 1, landmarks);
+  const region = regionFor(startStage - 1);
+  const devices = stageDevices(quest.expedition, region, quest);
+  const water = waterZones(quest.expedition, quest);
+  const courier = startStage === COURIER_RETURN && rescues.has(COURIER_RESCUE)
+    ? { x: quest.guide.x, y: quest.guide.y - 118, label: 'Nhờ Vân chỉ lối bờ đông', used: false }
+    : null;
+  const arena = createArena(startStage - 1, [...landmarks, ...devices, ...(courier ? [courier] : [])]);
+  for (const gate of devices.filter(device => device.kind === 'gate')) {
+    gate.barrier = { x: gate.x - 76, y: gate.y - 12, width: 152, height: 24, landmark: true };
+    arena.props.push(gate.barrier);
+  }
   st = {
-    run: true, paused: false, chapter: startStage, arena, quest, questDialog: false,
+    run: true, paused: false, chapter: startStage, arena, quest, devices, water, courier, questDialog: false,
     camps: arena.camps.map(camp => ({ ...camp, clear: false })),
     fauna: arena.fauna.map(animal => ({ ...animal })), tick: 0, bossReady: false, shake: 0, combo: 0, comboT: 0,
     p: { ...arena.region.start, hp: maxHp, maxHp, spd: h.spd, atkMult: h.atk, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: 1, fy: -1 },
@@ -474,7 +492,15 @@ function spawnSiteGuards(point, formation = point.formation) {
 function populateQuestGuards() {
   const { quest } = st;
   for (const point of [...quest.objectives, quest.rescue, quest.contract]) {
-    if (point && !point.done && !point.claimed) spawnSiteGuards(point);
+    if (!point || point.done || point.claimed) continue;
+    const before = st.enemies.length;
+    spawnSiteGuards(point);
+    if (point === quest.objectives[0] && quest.expedition?.goal === 'extraction') {
+      for (const enemy of st.enemies.slice(before)) {
+        enemy.patrol = true;
+        enemy.facing = Math.atan2(point.y - enemy.y, point.x - enemy.x) + enemy.side * .7;
+      }
+    }
   }
 }
 function guardsAt(point) {
@@ -509,9 +535,13 @@ function checkCamps() {
     p.hp += healing;
     st.texts.push({ x: p.x, y: p.y - 42, txt: healing ? `Dẹp trại · +${healing} HP` : 'Đã dẹp trại', c: '#98f0b9', life: 85 });
   }
-  if (st.bossReady || st.quest.phase !== 'reported' || st.camps.some(camp => !camp.clear)) return;
+  const goal = st.quest.expedition?.goal;
+  if (st.bossReady || st.quest.phase !== 'reported') return;
+  if (goal && goal !== 'duel' && goal !== 'boss') return;
+  if (!goal && st.camps.some(camp => !camp.clear)) return;
   st.bossReady = true;
-  spawnGroup(STAGES[st.chapter - 1].waves.at(-1), st.arena.region.boss);
+  const roster = STAGES[st.chapter - 1].waves.at(-1);
+  spawnGroup(goal === 'duel' ? roster.slice(0, 1) : roster, st.arena.region.boss);
 }
 
 function availablePortals() {
@@ -537,6 +567,54 @@ function travelPortal(portal) {
   showQuestDialog(chapter.name, chapterOpening(st.p.hero.id, selectedStage));
 }
 
+function objectiveGuards(point) {
+  const { quest, p } = st;
+  if (quest.expedition?.goal !== 'extraction' || point !== quest.objectives[0]) return guardsAt(point);
+  return st.enemies.filter(enemy => enemy.hp > 0 && enemy.camp === point.squad &&
+    (Math.hypot(enemy.x - point.x, enemy.y - point.y) <= 102 ||
+      (enemy.awake && Math.hypot(enemy.x - p.x, enemy.y - p.y) <= 135))).length;
+}
+function deviceInteractions() {
+  if (st.quest.phase === 'offer') return [];
+  return st.devices.filter(device => !device.used &&
+    (device.kind === 'decoy' || (device.kind === 'conduit' && st.bossReady && !st.won)));
+}
+function sendCourier() {
+  if (st.quest.rescue.following) {
+    toast('Đưa người đang đi cùng về trạm trước khi xuống đò.');
+    return;
+  }
+  const landing = st.quest.objectives.find(point => (point.x < 1280) !== (st.quest.guide.x < 1280));
+  if (!landing) return;
+  Object.assign(st.p, { x: landing.x, y: landing.y, inv: Math.max(st.p.inv, 80) });
+  st.courier.used = true;
+  showQuestDialog('Vân', 'Lối đò đưa bạn sang bờ bên kia. Có thể tìm nhóm mắc kẹt hoặc tiếp tục nhiệm vụ ngay.');
+}
+function useDevice(device) {
+  if (device.kind === 'conduit') {
+    const boss = st.enemies.find(enemy => enemy.boss && enemy.hp > 0 &&
+      Math.hypot(enemy.x - device.x, enemy.y - device.y) <= 165);
+    if (!boss) return toast('Dụ Hộ Vệ vào vòng phong ấn trước.');
+    boss.attack = null;
+    boss.travel = null;
+    boss.cd = Math.max(boss.cd, 155);
+    boss.exposed = 138;
+    ring(device, 165, '#a3e3ff');
+    toast('Hộ Vệ lộ sơ hở. Áp sát phản công!');
+  } else {
+    const guards = st.enemies.filter(enemy => enemy.camp === st.quest.objectives[0].squad &&
+      enemy.hp > 0 && !enemy.awake);
+    if (!guards.length) return toast('Đội canh đã báo động. Hạ họ để mở đường.');
+    for (const enemy of guards) {
+      enemy.lure = { x: device.x, y: device.y, until: st.tick + 268 };
+      enemy.attack = null;
+    }
+    ring(device, 62, '#eac182');
+    toast('Đội canh đang rời chốt. Qua lấy sơ đồ.');
+  }
+  device.used = true;
+}
+
 function nearbyInteraction() {
   const { quest, p } = st;
   const candidates = [
@@ -544,13 +622,20 @@ function nearbyInteraction() {
   ];
   if (quest.phase === 'active' && quest.mode !== 'hunt') {
     const remaining = quest.objectives.filter(point => !point.done);
-    const offered = ['sequence', 'relay'].includes(quest.mode) ? remaining.slice(0, 1) : remaining;
+    const offered = ['sequence', 'relay'].includes(quest.mode) && quest.expedition?.terrain !== 'shortcut'
+      ? remaining.slice(0, 1) : remaining;
     for (const point of offered) candidates.push({ kind: 'objective', point, label: point.action });
   }
   if (quest.contract && !quest.contract.done && !quest.contract.claimed && quest.phase !== 'offer') {
     candidates.push({ kind: 'contract', point: quest.contract, label: quest.contract.action });
   }
-  if (!quest.rescue.done && !quest.rescue.following) candidates.push({ kind: 'rescue', point: quest.rescue, label: 'Giúp ' + quest.rescue.name });
+  if (!quest.rescue.done && !quest.rescue.following &&
+      (quest.expedition?.goal !== 'rescue' || quest.phase === 'return')) candidates.push({ kind: 'rescue', point: quest.rescue, label: 'Giúp ' + quest.rescue.name });
+  for (const point of deviceInteractions()) candidates.push({ kind: 'device', point, label: point.label });
+  if (st.courier && !st.courier.used) candidates.push({ kind: 'courier', point: st.courier, label: st.courier.label });
+  if (quest.expedition?.goal === 'extraction' && quest.phase === 'return') {
+    candidates.push({ kind: 'extract', point: st.arena.region.boss, label: 'Thoát qua cửa phụ' });
+  }
   for (const point of availablePortals()) candidates.push({ kind: 'portal', point, label: point.label });
   return candidates
     .map(entry => ({ ...entry, distance: Math.hypot(entry.point.x - p.x, entry.point.y - p.y) }))
@@ -576,7 +661,14 @@ function interactQuest() {
   if (!hit) return;
   const q = st.quest;
   if (hit.kind === 'portal') return travelPortal(hit.point);
-  const guards = guardsAt(hit.point);
+  if (hit.kind === 'device') return useDevice(hit.point);
+  if (hit.kind === 'courier') return sendCourier();
+  if (hit.kind === 'extract') {
+    if (q.rescue.following) return toast('Đưa người đang đi cùng về trạm trước.');
+    q.extracted = true;
+    return;
+  }
+  const guards = objectiveGuards(hit.point);
   if (guards) {
     toast(`Hạ ${guards} địch canh trước khi tương tác.`);
     return;
@@ -612,6 +704,12 @@ function interactQuest() {
     if (q.contract && !q.contract.claimed) lines.push(`Tôi còn việc “${q.contract.title}”. ${q.contract.objective}, rồi quay lại nhận ${itemFor(q.contract.item).name}.`);
   }
   else if (q.phase === 'active') lines.push(q.brief);
+  else if (q.phase === 'return' && q.expedition?.goal === 'rescue' && !q.rescue.done) {
+    lines.push('Cửa đã mở. Tìm Vệ trên bản đồ rồi dẫn Vệ tới chỗ tôi.');
+  }
+  else if (q.phase === 'return' && q.expedition?.goal === 'extraction') {
+    lines.push('Đã có sơ đồ. Hãy ra cửa phụ được đánh dấu trên bản đồ.');
+  }
   else if (q.phase === 'return') {
     q.phase = 'reported';
     lines.push(q.report);
@@ -648,7 +746,16 @@ function finishObjective(point) {
   point.done = true;
   if (q.mode === 'relay' && q.objectives[0] === point) q.relayTicks = 35 * 60;
   if (q.objectives.every(objective => objective.done)) q.relayTicks = 0;
-  if (st.quest.objectives.every(objective => objective.done)) st.quest.phase = 'return';
+  const index = q.objectives.indexOf(point);
+  if ((q.expedition?.terrain === 'sluice' && index === 0) || q.expedition?.terrain === 'shortcut') {
+    const gate = st.devices.filter(device => device.kind === 'gate')[index];
+    if (gate) {
+      gate.used = true;
+      st.arena.props = st.arena.props.filter(prop => prop !== gate.barrier);
+      if (q.expedition.terrain === 'sluice' && st.water[0]) st.water[0].radius = 52;
+    }
+  }
+  if (q.expedition?.terrain === 'shortcut' || q.objectives.every(objective => objective.done)) q.phase = 'return';
   ring(point, 34, '#f8dc8b');
   st.texts.push({ x: point.x, y: point.y - 30, txt: 'Đã hoàn thành', c: '#f8dc8b', life: 65 });
 }
@@ -785,6 +892,7 @@ function triggerAtk() {
   beginAction(p, {
     ...timing, type: w.type, angle: aim(p, w.range + 36), range: w.range,
     total: timing.windup + timing.active + recovery,
+    weapon: w.id,
     damage: w.dmg * p.atkMult * timing.power * (riposte ? (w.id === 'sword' ? 2 : 1.8) : 1),
     arc: timing.arc * (w.effect === 'sweep' ? 1.4 : 1),
     effect: w.effect,
@@ -855,7 +963,18 @@ function areaHit(origin, area, radius) {
   if (!motion.matches) st.bursts.push(...burstParticles(origin, area.signature ? 22 : 10, area.color, radius * .28, st.tick));
   for (const enemy of st.enemies) {
     if (Math.hypot(enemy.x - origin.x, enemy.y - origin.y) <= radius + enemy.size / 2) {
-      if (area.type === 'frost') enemy.slow = 105 + area.rank * 6;
+      if (area.type === 'frost') {
+        const wet = enemy.wetUntil > st.tick;
+        enemy.slow = (wet ? 168 : 105) + area.rank * 6;
+        if (wet && !enemy.boss && !(enemy.freezeCooldown > st.tick)) {
+          enemy.frozenUntil = st.tick + 46;
+          enemy.freezeCooldown = st.tick + 112;
+          enemy.attack = null;
+          enemy.travel = null;
+          enemy.cd = Math.max(enemy.cd, 50);
+          ring(enemy, 27, '#b9f4ff');
+        }
+      }
       if (area.type === 'storm') enemy.slow = Math.max(60, enemy.slow || 0);
       if (area.type === 'tide' && !enemy.boss && !enemy.attack) {
         const dir = Math.atan2(origin.y - enemy.y, origin.x - enemy.x);
@@ -946,7 +1065,9 @@ function stepAction(p) {
       if (a.targets.has(enemy) || !inArc(p, enemy, a.angle, a.range, a.arc, enemy.size / 2)) continue;
       a.targets.add(enemy);
       const rear = p.hero.id === 'vex' && !inArc(enemy, p, enemy.facing, Infinity, Math.PI * .55);
-      hitEnemy(enemy, a.damage * (rear ? 1.38 : 1), p, a.knockback, a.pierce);
+      const exploit = a.weapon === 'daggers' && enemy.crackedUntil > st.tick;
+      hitEnemy(enemy, a.damage * (rear ? 1.38 : 1) * (exploit ? 1.25 : 1), p, a.knockback, a.pierce);
+      if (exploit) ring(enemy, 19, '#e4c09f');
       if (enemy.hp <= 0 && a.effect === 'leech') p.hp = Math.min(p.maxHp, p.hp + 9);
     }
   }
@@ -962,6 +1083,7 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true) {
   const broken = shield && pierce;
   if (broken) {
     enemy.guardBreak = 84;
+    enemy.crackedUntil = st.tick + 160;
     enemy.cd = Math.max(34, enemy.cd);
     ring(enemy, 31, '#ffcc88');
   }
@@ -1142,8 +1264,28 @@ function stepCharge(enemy, p) {
   }
 }
 
+function detectsPatrol(enemy, p) {
+  const distance = Math.hypot(p.x - enemy.x, p.y - enemy.y);
+  if (distance <= 61) return true;
+  if (!inArc(enemy, p, enemy.facing, 162, .72)) return false;
+  const end = traceWorld(enemy, Math.atan2(p.y - enemy.y, p.x - enemy.x), distance, st.arena.props, 4);
+  return Math.hypot(end.x - p.x, end.y - p.y) < 15;
+}
 function stepEnemy(e, p) {
   e.flash = Math.max(0, e.flash - 1);
+  if (st.water.some(zone => Math.hypot(e.x - zone.x, e.y - zone.y) <= zone.radius)) e.wetUntil = st.tick + 76;
+  if (e.frozenUntil > st.tick) return;
+  if (e.lure && !e.awake) {
+    if (e.lure.until > st.tick && Math.hypot(e.x - p.x, e.y - p.y) > 43) {
+      const distance = Math.hypot(e.x - e.lure.x, e.y - e.lure.y);
+      if (distance > 24) {
+        e.facing = Math.atan2(e.lure.y - e.y, e.lure.x - e.x);
+        moveInWorld(e, Math.cos(e.facing) * 2.75, Math.sin(e.facing) * 2.75, st.arena.props);
+      }
+      return;
+    }
+    e.lure = null;
+  }
   if (e.slow > 0) e.slow--;
   if (e.exposed > 0) e.exposed--;
   if (e.guardBreak > 0) e.guardBreak--;
@@ -1151,7 +1293,7 @@ function stepEnemy(e, p) {
   if (e.travel) { stepCharge(e, p); return; }
   const distance = Math.hypot(p.x - e.x, p.y - e.y);
   const homeDistance = Math.hypot(p.x - e.homeX, p.y - e.homeY);
-  if (distance < 255 && homeDistance < 470) {
+  if (distance < 255 && homeDistance < 470 && (!e.patrol || detectsPatrol(e, p))) {
     if (!e.awake) {
       for (const ally of st.enemies) {
         if (sameSquad(e, ally) && Math.hypot(ally.x - e.x, ally.y - e.y) < 195) {
@@ -1295,7 +1437,9 @@ function finishBattle(win) {
   subtitle.className = win ? 'text-xs text-emerald-400' : 'text-xs text-rose-400';
   document.getElementById('res-title').textContent = win ? 'VƯỢT ẢI' : 'THẤT BẠI';
   document.getElementById('res-reward').textContent = `+${reward} vàng · +${shards} mảnh`;
-  document.getElementById('res-story').textContent = win ? stageScene(route, chapter, true) : '';
+  const gearReminder = st.quest.contract && !st.quest.contract.claimed && chapter.leg < 7
+    ? ' Bạn vẫn có thể ở lại làm nhiệm vụ trang bị trước khi đi qua cổng.' : '';
+  document.getElementById('res-story').textContent = win ? stageScene(route, chapter, true) + gearReminder : '';
   const choice = win && choiceStage(route) === st.chapter;
   document.getElementById('res-lobby').hidden = choice;
   document.getElementById('res-journal').hidden = !win || choice || st.chapter !== STAGES.length;
@@ -1404,7 +1548,7 @@ function stepBattle() {
     return;
   }
   if (st.won) return;
-  if (st.bossReady && !st.enemies.some(enemy => enemy.camp !== st.quest.rescue.squad && enemy.camp !== st.quest.contract?.squad)) {
+  if (missionOutcome(st.quest.expedition, st.quest, st)) {
     finishBattle(true);
     return;
   }
@@ -1440,10 +1584,15 @@ function drawCombat() {
   for (const prop of st.arena.props) {
     if (!prop.landmark && inView(prop, camera)) ctx.drawImage(st.arena.decoration, prop.x - 41, prop.y - 83);
   }
+  drawExpedition(ctx, camera, st.devices, st.water, motion.matches ? 0 : st.tick, st.bossReady);
   drawFauna(ctx, st.fauna, camera, motion.matches ? 0 : st.tick);
   const q = st.quest;
   const portals = availablePortals();
   for (const portal of portals) if (inView(portal, camera)) drawPortal(ctx, portal, motion.matches ? 0 : st.tick);
+  if (q.expedition?.goal === 'extraction' && inView(st.arena.region.boss, camera)) {
+    drawLandmark(ctx, { ...st.arena.region.boss, kind: 'gate' }, q.phase === 'return', false);
+  }
+  if (st.courier && !st.courier.used) drawQuestActor(st.courier, 'Vân', 'h_iona', '!', camera, 0);
   for (const point of q.objectives) {
     if (inView(point, camera)) drawLandmark(ctx, point, q.phase === 'active' && !point.done, guardsAt(point));
   }
@@ -1461,6 +1610,14 @@ function drawCombat() {
   drawQuestActor(q.guide, q.npc, q.sprite, q.phase === 'reported' ? '' : '!', camera, q.tint);
   if (!q.rescue.done) drawQuestActor(q.rescue, q.rescue.name, q.rescue.sprite, q.rescue.following ? '' : guardsAt(q.rescue) ? '!' : '+', camera, q.rescue.tint);
   for (const enemy of st.enemies) {
+    if (enemy.patrol && !enemy.awake && inView(enemy, camera, 170)) {
+      ctx.fillStyle = '#f5c88930';
+      ctx.beginPath();
+      ctx.moveTo(enemy.x, enemy.y);
+      ctx.arc(enemy.x, enemy.y, 162, enemy.facing - .72, enemy.facing + .72);
+      ctx.closePath();
+      ctx.fill();
+    }
     if (!enemy.attack || !inView(enemy, camera, 330)) continue;
     const { angle, end, time, style, reach, duration, rage, target } = enemy.attack;
     ctx.save();
@@ -1556,6 +1713,11 @@ function drawCombat() {
     else if (e.kind === 'caster') ctx.filter = 'hue-rotate(100deg) saturate(1.5)';
     ctx.drawImage(SPRITES[e.spr], Math.round(e.x-e.size/2), Math.round(e.y-e.size/2), e.size, e.size);
     ctx.restore();
+    if (e.wetUntil > st.tick || e.frozenUntil > st.tick) {
+      ctx.strokeStyle = e.frozenUntil > st.tick ? '#bcf3ff' : '#639bb8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(e.x - e.size / 2, e.y - e.size / 2, e.size, e.size);
+    }
     if (wardActive(e)) {
       ctx.strokeStyle = '#7edcf5';
       ctx.lineWidth = 2;
@@ -1639,7 +1801,9 @@ function drawCombat() {
   ctx.font = 'bold 13px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
   st.texts.forEach(t => { ctx.fillStyle = t.c; ctx.fillText(t.txt, t.x, t.y); });
   ctx.restore();
-  drawMap(minimap, camera, st.p, st.camps, st.bossReady, st.quest, st.arena.region, portals, guardsAt);
+  drawMap(minimap, camera, st.p, st.camps, st.bossReady, st.quest, st.arena.region, portals, objectiveGuards, {
+    devices: deviceInteractions(), courier: st.courier,
+  });
   ctx.restore();
 }
 
@@ -1675,14 +1839,15 @@ function updateCombatHUD() {
   document.getElementById('c-hp-txt').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
   document.getElementById('c-hp-bar').style.width = `${(p.hp/p.maxHp)*100}%`;
   document.getElementById('c-ult-bar').style.width = `${p.ult}%`;
-  document.getElementById('c-stage').textContent = st.won ? 'Đã vượt ải' : st.bossReady ? 'Săn boss' : `Cụm ${st.camps.filter(camp => camp.clear).length}/${st.camps.length}`;
+  document.getElementById('c-stage').textContent = st.won ? 'Đã vượt ải' : st.bossReady ? 'Săn boss' : st.quest.expedition ? `Ải ${st.chapter}` : `Cụm ${st.camps.filter(camp => camp.clear).length}/${st.camps.length}`;
 
   const q = st.quest;
   const objectiveText = {
     offer: 'Gặp ' + q.npc,
     active: q.title + ' · ' + q.objectives.filter(point => point.done).length + '/' + q.objectives.length,
-    return: 'Báo lại cho ' + q.npc,
-    reported: st.won ? (st.chapter < STAGES.length ? 'Tìm cổng tím trên minimap' : 'Có thể khám phá tiếp hoặc về sảnh') : st.bossReady ? 'Đến điểm boss' : 'Dẹp các cụm địch',
+    return: q.expedition?.goal === 'extraction' ? 'Mang sơ đồ đến cửa phụ' :
+      q.expedition?.goal === 'rescue' && !q.rescue.done ? 'Tìm Vệ và đưa về trạm' : 'Báo lại cho ' + q.npc,
+    reported: st.won ? (st.chapter < STAGES.length ? 'Tìm cổng tím trên minimap' : 'Có thể khám phá tiếp hoặc về sảnh') : st.bossReady ? (q.expedition?.status ?? 'Đến điểm boss') : q.expedition?.status ?? 'Dẹp các cụm địch',
   }[q.phase];
   const defense = q.objectives.find(point => point.holding && !point.done);
   const relay = q.relayTicks > 0 ? `Nối điểm thứ hai · ${Math.ceil(q.relayTicks / 60)} giây` : null;
@@ -1701,7 +1866,7 @@ function updateCombatHUD() {
   interact.hidden = !nearby;
   if (!nearby && document.activeElement === interact) canvas.focus({ preventScroll: true });
   if (nearby) {
-    const guards = guardsAt(nearby.point);
+    const guards = objectiveGuards(nearby.point);
     interact.textContent = guards ? `Còn ${guards} địch canh` : 'X · ' + nearby.label;
   }
   const ub = document.getElementById('c-ult-btn');

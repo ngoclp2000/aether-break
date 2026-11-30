@@ -382,7 +382,7 @@ export function drawFauna(ctx, fauna, camera, tick) {
   }
 }
 
-export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, portals, guardsAt) {
+export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, portals, guardsAt, field) {
   ctx.save();
   const rect = pixels(ctx);
   ctx.clearRect(0, 0, 84, 92);
@@ -400,7 +400,12 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
   ctx.strokeStyle = '#677c8a';
   ctx.strokeRect(x(camera.x), y(camera.y), VIEW.width / WORLD.width * 80, VIEW.height / WORLD.height * 88);
   for (const camp of camps) rect(x(camp.x) - 2, y(camp.y) - 2, 4, 4, camp.clear ? '#678a81' : '#f99a71');
-  rect(x(region.boss.x) - 3, y(region.boss.y) - 3, 6, 6, bossReady ? '#f5cc7e' : '#708090');
+  if (!quest.expedition || ['duel', 'boss', 'extraction'].includes(quest.expedition.goal)) {
+    const exit = quest.expedition?.goal === 'extraction' && quest.phase === 'return';
+    rect(x(region.boss.x) - 3, y(region.boss.y) - 3, 6, 6, exit || bossReady ? '#f5cc7e' : '#708090');
+  }
+  for (const device of field.devices) rect(x(device.x) - 2, y(device.y) - 2, 4, 4, '#a5e6f5');
+  if (field.courier && !field.courier.used) rect(x(field.courier.x) - 2, y(field.courier.y) - 2, 4, 4, '#85efad');
   if (quest.phase !== 'reported') {
     rect(x(quest.guide.x) - 2, y(quest.guide.y) - 2, 4, 4, '#f8dc8b');
     if (quest.phase === 'active') for (const point of quest.objectives) {
@@ -516,4 +521,54 @@ export function drawPortal(ctx, portal, tick) {
     p(x - 13 + (i * 13) % 23, y - 44 + shift, 5, 3, '#e0bdff');
   }
   p(x - 23, y + 5, 46, 4, '#c8a0ef');
+}
+
+export function drawExpedition(ctx, camera, devices, water, tick, ready) {
+  const rect = pixels(ctx);
+  for (const zone of water) {
+    if (!inView(zone, camera)) continue;
+    ctx.save();
+    ctx.fillStyle = '#2e799158';
+    ctx.strokeStyle = '#80d9e19e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.clip();
+    for (let i = 0; i < 8; i++) {
+      const shift = (tick / 4 + i * 27) % (zone.radius * 2);
+      rect(zone.x - zone.radius + shift, zone.y - 53 + i * 14, 18, 2, '#abeaf57d');
+    }
+    ctx.restore();
+  }
+  for (const device of devices) {
+    if (!inView(device, camera)) continue;
+    const { x, y, kind, used } = device;
+    if (kind === 'gate') {
+      rect(x - 80, y - 21, 14, 38, '#706c63');
+      rect(x + 67, y - 21, 14, 38, '#706c63');
+      if (used) {
+        rect(x - 61, y - 6, 122, 12, '#92c7b572');
+      } else {
+        rect(x - 76, y - 12, 152, 24, '#45464c');
+        for (let dx = -64; dx <= 64; dx += 16) rect(x + dx, y - 11, 4, 22, '#9ca39b');
+      }
+      continue;
+    }
+    rect(x - 23, y + 6, 46, 10, '#10202a9c');
+    rect(x - 15, y - 35, 30, 43, '#4f6d71');
+    rect(x - 12, y - 38, 24, 10, '#a4c9bc');
+    const powered = !used && (kind === 'decoy' || ready);
+    rect(x - 7, y - 24, 14, 26, powered ? (kind === 'decoy' ? '#f2b974' : '#9cf4f0') : '#46606a');
+    if (kind === 'conduit' && powered) {
+      ctx.strokeStyle = '#8ce6e27c';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.arc(x, y, 165, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
 }

@@ -1,5 +1,6 @@
 import { regionFor } from './regions.js';
 import { STAGES } from './stages.js';
+import { EXPEDITIONS } from './expedition.js';
 import { STAGE_LAYOUTS } from './stage-layouts.js';
 
 const reports = [
@@ -32,6 +33,7 @@ const fieldLines = {
 
 export function makeQuest(chapter) {
   const stage = STAGES[chapter - 1];
+  const expedition = EXPEDITIONS[chapter];
   const { npc, escort, mode, landmarks } = STAGE_LAYOUTS[chapter - 1];
   const region = regionFor(chapter - 1);
   const teams = patrols[stage.act];
@@ -55,8 +57,8 @@ export function makeQuest(chapter) {
   }[mode];
   return {
     npc, sprite: portraits[(stage.act + stage.leg * 5) % portraits.length], tint: (stage.index * 39) % 360, mode,
-    title: stage.mission, phase: 'offer', guide: region.guide, objectives, contract,
-    brief: chapter === 1 ? `Van buồng phía tây bị khóa. ${steps}. ${instruction}` : `${steps}. ${instruction}`,
+    expedition, title: stage.mission, phase: 'offer', guide: region.guide, objectives, contract,
+    brief: expedition?.briefing ?? (chapter === 1 ? `Van buồng phía tây bị khóa. ${steps}. ${instruction}` : `${steps}. ${instruction}`),
     report: stage.leg === 0 && mode !== 'simple' ? reports[stage.act] : `Việc ở ${stage.name} đã xong. Khi khu vực an toàn, cổng dịch chuyển sẽ thông.`,
     rescue: { ...region.rescue, name: escort, sprite: portraits[(stage.index + 3) % portraits.length], tint: (stage.index * 29 + 64) % 360, line: fieldLines[mode], done: false, reported: false, squad: 'rescue', formation: teams[2] },
   };
