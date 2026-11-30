@@ -40,7 +40,7 @@ Sáu boss có ba pha ở các ngưỡng 65% và 30% máu. Đòn vòng cho phép 
 | Tương tác NPC hoặc vật thể | X |
 | Tạm dừng | Esc |
 
-Trên cảm ứng, dùng joystick và các nút trong trận. Hỗ trợ ngắm ưu tiên mục tiêu gần hướng đang đẩy joystick. Khi thả joystick, chiêu giữ hướng cuối. Có thể tắt hỗ trợ trong bảng tạm dừng. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.
+Trên cảm ứng, dùng joystick trái để di chuyển. Giữ và kéo nút đánh để vừa đánh liên tục vừa xoay hướng. Với chiêu định hướng, kéo nút chiêu rồi thả để tung theo mũi tên trên sân. Hỗ trợ ngắm ưu tiên mục tiêu gần hướng đang đẩy joystick. Khi thả joystick, chiêu giữ hướng cuối. Có thể tắt hỗ trợ trong bảng tạm dừng. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.
 
 ## Tiến trình và trang bị
 

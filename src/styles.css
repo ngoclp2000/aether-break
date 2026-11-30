@@ -376,7 +376,7 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
 #combat-actions { width: 178px; height: 161px; right: max(.65rem,var(--safe-right)); bottom: calc(.75rem + var(--safe-bottom)); }
 #combat-actions button { touch-action: none; min-width: 44px; min-height: 44px; color: var(--ink); border-radius: 10px; border: 1px solid #8ca3a994; background: #162831dc; }
 #combat-actions button:disabled { opacity: .48; border-style: dashed; }
-#combat-actions #btn-atk { right: 0; bottom: 0; background: #b6e1c6; border: 2px solid #e1f0dc; width: 69px; height: 69px; }
+#combat-actions #btn-atk { right: 0; bottom: 0; background: #b6e1c6; border: 2px solid #e1f0dc; border-radius: 50%; width: 69px; height: 69px; }
 #combat-actions #c-ult-btn { top: 0; left: 51px; color: var(--brass); }
 #combat-actions #c-ult-btn:not(.opacity-45) { border-color: var(--brass); box-shadow: 0 3px 14px #c69f5347; }
 #combat-actions #btn-swap { top: 0; right: 0; }
@@ -387,6 +387,23 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
 #combat-actions button > * { pointer-events: none; }
 #combat-actions img { object-fit: contain; -webkit-user-drag: none; }
 #combat-actions #btn-atk.is-held { background: #90c8a9; border-color: #fff4cb; }
+#combat-actions button.is-held { transform: none; }
+#combat-actions button.is-aiming {
+  overflow: visible;
+  border-color: #d6ffdd;
+  box-shadow: 0 0 0 2px #162c28, 0 0 0 4px #d6ffdd88;
+}
+#combat-actions button.is-aiming::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent 74%, #d6ffdd 77% 88%, transparent 91%) center / 100% 4px no-repeat;
+  transform: rotate(var(--aim-angle));
+}
+#combat-actions #btn-atk.is-aiming img {
+  transform: translate(var(--aim-x), var(--aim-y));
+}
 
 #ov-draft, #ov-pause, #ov-result, #quest-dialog, #chapter-intro, #quick-sheet {
   position: absolute;

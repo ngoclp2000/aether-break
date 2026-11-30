@@ -16,7 +16,8 @@ import { regionFor } from './regions.js';
 import { makeQuest } from './quests.js';
 import { EXPEDITIONS, COURIER_RESCUE, COURIER_RETURN, missionOutcome, stageDevices, waterZones } from './expedition.js';
 import { PUMP_STATION, PIPE_JUNCTION, DEEP_SLUICE, PUMP_ROUTES, FORGE_PLANS, pumpField } from './pump-route.js';
-import { targetInCone } from './touch-aim.js';
+import { draggedAim, targetInCone } from './touch-aim.js';
+import { DIRECTIONAL_REACH, drawPlayerDirection } from './player-cues.js';
 import { STARTER_WEAPONS, BLESSINGS, draftChoices } from './progression.js';
 import { SIGNATURES, burstParticles } from './hero-skills.js';
 
@@ -980,7 +981,8 @@ function nearestTarget(origin) {
   }
   return target;
 }
-function aimSolution(p, maxDistance) {
+function aimSolution(p, maxDistance, manualAngle = null) {
+  if (manualAngle !== null) return { angle: manualAngle, target: null };
   const direction = movement();
   const moving = Math.hypot(direction.x, direction.y) > .2;
   const facing = Math.atan2(p.fy, p.fx);
@@ -1004,22 +1006,28 @@ function touchTarget(p, angle, range, cone) {
 }
 function beginAction(p, action) {
   p.action = { age: 0, targets: new Set(), ...action };
-  p.fx = Math.cos(action.angle);
-  p.fy = Math.sin(action.angle);
+  face(p, action.angle);
 }
-function triggerAtk() {
+function face(p, angle) {
+  p.fx = Math.cos(angle);
+  p.fy = Math.sin(angle);
+}
+function triggerAtk(manualAngle = null) {
   if (!playable()) return;
   const p = st.p, w = curW();
   if (p.guard > 0 && !p.riposte) return;
   if (p.action) {
-    if (p.action.age >= p.action.total - 6) p.buffer = 8;
+    if (p.action.age >= p.action.total - 6) {
+      p.buffer = 8;
+      p.bufferAngle = manualAngle;
+    }
     return;
   }
   if (p.dashT > 0) return;
   const combo = p.chain || 0;
   const finisher = combo === 2;
   const forged = finisher && activeForge.has(w.id);
-  const aim = aimSolution(p, w.range + 36);
+  const aim = aimSolution(p, w.range + 36, manualAngle);
   const enhanced = finisher && st.blessings.has('edge');
   const momentum = st.blessings.has('momentum') && p.momentumUntil > st.tick;
   if (momentum) p.momentumUntil = 0;
@@ -1043,22 +1051,22 @@ function triggerAtk() {
   p.chain = (combo + 1) % COMBO.length;
   p.chainTime = 55;
 }
-function triggerSkill(slot) {
+function triggerSkill(slot, manualAngle = null) {
   if (!playable()) return;
   const p = st.p, key = slot === 1 ? 's1Cd' : 's2Cd';
   if (p[key] > 0 || p.guard > 0 || p.action || p.dashT > 0) return;
   const sk = SKILLS.find(item => item.id === loadout['s' + slot]);
   if (!sk) return;
-  const { angle, target } = aimSolution(p, sk.id === 'bolt' ? 240 : 260);
+  const { angle, target } = aimSolution(p, sk.id === 'bolt' ? 240 : 260, manualAngle);
   const targeted = sk.id === 'bolt' && target;
   const windup = { spin: 9, bolt: 16, fire: 12, heal: 20, frost: 13, mine: 7, chain: 11, ward: 9, blink: 6, nova: 29 }[sk.id];
   p[key] = Math.round(sk.cd * 60);
   beginAction(p, {
     type: sk.id, angle, windup, active: 1, total: windup + 13,
     aimTarget: st.touchInput && ['bolt', 'fire', 'blink', 'chain'].includes(sk.id) ? target : null,
-    directedChain: st.touchInput && sk.id === 'chain',
+    directedChain: (st.touchInput || manualAngle !== null) && sk.id === 'chain',
     radius: { spin: 101, frost: 111, nova: 162, ward: 50 }[sk.id] ?? 64,
-    center: targeted ? { x: target.x, y: target.y } : { x: p.x + Math.cos(angle) * 115, y: p.y + Math.sin(angle) * 115 },
+    center: targeted ? { x: target.x, y: target.y } : { x: p.x + Math.cos(angle) * DIRECTIONAL_REACH.bolt, y: p.y + Math.sin(angle) * DIRECTIONAL_REACH.bolt },
     damage: (p.hero.id === 'lyra' && ['frost', 'chain', 'bolt', 'nova'].includes(sk.id) ? 1.2 : 1) * (p.hero.id === 'vex' && sk.id === 'mine' ? 1.25 : 1) * ({ spin: 68, bolt: 79, fire: 79, frost: 48, mine: 95, chain: 63, blink: 68, nova: 119 }[sk.id] ?? 0) * p.atkMult * (1 + (sk.lv - 1) * .12),
     rank: sk.lv, heal: 38 + (sk.lv - 1) * 6, pierce: true, color: sk.color,
   });
@@ -1085,12 +1093,12 @@ function triggerDash() {
   p.dvy = Math.sin(angle) * 12;
   p.dashHits = new Set();
 }
-function triggerUlt() {
+function triggerUlt(manualAngle = null) {
   if (!playable() || !signatures.has(st.p.hero.id) || st.p.ult < 100 || st.p.guard > 0 || st.p.action || st.p.dashT > 0) return;
   const p = st.p;
   p.ult = 0;
   const signature = SIGNATURES[p.hero.id];
-  beginAction(p, { ...signature, angle: aimSolution(p, 285).angle, active: 1, total: signature.windup + 18,
+  beginAction(p, { ...signature, angle: aimSolution(p, 285, manualAngle).angle, active: 1, total: signature.windup + 18,
     damage: signature.damage * p.atkMult, pierce: true, signature: true });
   st.texts.push({ x: p.x, y: p.y - 36, txt: signature.title, c: signature.color, life: 53 });
 }
@@ -1131,7 +1139,7 @@ function areaHit(origin, area, radius) {
 }
 function fireBarrage(origin, action) {
   for (const arc of [-.34, -.17, 0, .17, .34]) {
-    spawnShot(origin, action.angle + arc, 12, action.damage, action.color, 23,
+    spawnShot(origin, action.angle + arc, 12, action.damage, action.color, DIRECTIONAL_REACH.barrage / 12,
       { through: new Set(), pierce: true, signature: true });
   }
 }
@@ -1139,7 +1147,7 @@ function resolveSignature(p, action) {
   const { type, angle, radius, color } = action;
   if (type === 'shadow') {
     const origin = { x: p.x, y: p.y };
-    movePlayer(Math.cos(angle) * 126, Math.sin(angle) * 126);
+    movePlayer(Math.cos(angle) * DIRECTIONAL_REACH.shadow, Math.sin(angle) * DIRECTIONAL_REACH.shadow);
     p.inv = Math.max(24, p.inv);
     st.slashes.push({ ...origin, end: { x: p.x, y: p.y }, color, life: 19, max: 19 });
   }
@@ -1185,7 +1193,7 @@ function stepAction(p) {
     if (a.type === 'bolt') areaHit(a.center, a, a.radius);
     if (['spin', 'frost', 'nova'].includes(a.type)) areaHit(p, a, a.radius);
     if (a.signature) resolveSignature(p, a);
-    if (a.type === 'fire') spawnShot(p, a.angle, 8, a.damage, a.color, 27, { blast: true, pierce: true });
+    if (a.type === 'fire') spawnShot(p, a.angle, 8, a.damage, a.color, DIRECTIONAL_REACH.fire / 8, { blast: true, pierce: true });
     if (a.type === 'mine') st.fields.push({ ...a, x: p.x, y: p.y, wait: 23, life: 300, radius: 77 });
     if (a.type === 'ward') {
       p.wardHp = 35 + a.rank * 7;
@@ -1194,7 +1202,7 @@ function stepAction(p) {
     }
     if (a.type === 'blink') {
       ring(p, 29, a.color);
-      movePlayer(Math.cos(a.angle) * 105, Math.sin(a.angle) * 105);
+      movePlayer(Math.cos(a.angle) * DIRECTIONAL_REACH.blink, Math.sin(a.angle) * DIRECTIONAL_REACH.blink);
       p.inv = Math.max(13, p.inv);
       areaHit(p, a, a.radius);
     }
@@ -1203,7 +1211,7 @@ function stepAction(p) {
       let origin = p;
       for (let i = 0; i < 4; i++) {
         const target = !i && a.directedChain
-          ? touchTarget(p, a.angle, 235, .3)
+          ? touchTarget(p, a.angle, DIRECTIONAL_REACH.chain, .3)
           : st.enemies.filter(e => e.hp > 0 && !hit.has(e) && Math.hypot(e.x - origin.x, e.y - origin.y) < (i ? 136 : 235))
           .sort((left, right) => Math.hypot(left.x - origin.x, left.y - origin.y) - Math.hypot(right.x - origin.x, right.y - origin.y))[0];
         if (!target) break;
@@ -1661,9 +1669,18 @@ function stepBattle() {
   if (!p.chainTime) p.chain = 0;
   st.shake *= .82;
   if (st.comboT > 0) st.comboT--; else st.combo = 0;
+  if (aimPress?.attack && !atkHold && st.tick >= aimPress.readyAt) atkHold = true;
   if (!p.action && (atkHold || keys.KeyJ || p.buffer > 0)) {
-    triggerAtk();
-    if (p.action) p.buffer = 0;
+    const angle = aimPress?.attack ? aimPress.drag?.angle : p.buffer > 0 ? p.bufferAngle : null;
+    triggerAtk(angle);
+    if (p.action) {
+      p.buffer = 0;
+      p.bufferAngle = null;
+      if (aimPress?.attack) {
+        aimPress.fired = true;
+        aimPress.preview.arc = p.action.arc;
+      }
+    }
   }
   const before = { x: p.x, y: p.y };
   const direction = movement();
@@ -1674,7 +1691,7 @@ function stepBattle() {
     const wading = st.water.some(zone => zone.current && Math.hypot(p.x - zone.x, p.y - zone.y) <= zone.radius);
     const speed = p.spd * (wading ? .8 : 1) * (p.action || p.guard > 0 ? .36 : 1);
     movePlayer(direction.x * speed / Math.max(1, length), direction.y * speed / Math.max(1, length));
-    if (!p.action) { p.fx = direction.x / length; p.fy = direction.y / length; }
+    if (!p.action) face(p, aimPress?.drag?.angle ?? Math.atan2(direction.y, direction.x));
   }
   p.moveX = p.x - before.x;
   p.moveY = p.y - before.y;
@@ -1853,20 +1870,35 @@ function drawCombat() {
     }
   });
 
-  // Render Pixel Hero + Held Weapon
+  // Render the locked attack direction or the next direction while aiming.
   const p = st.p;
-  if (p.action && p.action.age < p.action.windup) {
-    const action = p.action;
-    if (action.aimTarget?.hp > 0) drawAimMark(action.type === 'bolt' ? { ...action.center, size: action.aimTarget.size } : action.aimTarget);
-    const center = action.type === 'bolt' ? action.center : p;
+  const action = p.action?.age < p.action?.windup ? p.action : null;
+  if (action?.aimTarget?.hp > 0) {
+    drawAimMark(action.type === 'bolt' ? { ...action.center, size: action.aimTarget.size } : action.aimTarget);
+  }
+  const preview = aimPress?.preview;
+  if (preview && (aimPress.drag || !action)) {
+    const { angle, target } = aimSolution(p, preview.aimRange, aimPress.drag?.angle);
+    const reach = preview.ground && target ? Math.hypot(target.x - p.x, target.y - p.y) : preview.reach;
+    drawPlayerDirection(ctx, p, angle, Math.max(30, reach), '#d6ffdd', preview.arc);
+  } else if (action) {
+    const reach = action.range ?? DIRECTIONAL_REACH[action.type];
+    const boltRange = action.type === 'bolt' ? Math.hypot(action.center.x - p.x, action.center.y - p.y) : null;
+    const angle = boltRange ? Math.atan2(action.center.y - p.y, action.center.x - p.x) : action.angle;
+    if (reach) drawPlayerDirection(ctx, p, angle, Math.max(30, boltRange ?? reach), '#d6ffdd', action.arc);
+  }
+  if (action?.radius && !['barrage', 'fire', 'chain'].includes(action.type)) {
+    const travel = ['blink', 'shadow'].includes(action.type) ? DIRECTIONAL_REACH[action.type] : 0;
+    const center = action.type === 'bolt' ? action.center
+      : { x: p.x + Math.cos(action.angle) * travel, y: p.y + Math.sin(action.angle) * travel };
+    ctx.save();
     ctx.strokeStyle = action.color;
     ctx.globalAlpha = .35 + .45 * action.age / action.windup;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    if (action.radius) ctx.arc(center.x, center.y, action.radius, 0, Math.PI * 2);
-    else ctx.arc(p.x, p.y, 26, action.angle - .35, action.angle + .35);
+    ctx.arc(center.x, center.y, action.radius, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
   if (p.wardTime > 0 && p.wardHp > 0) {
     ctx.strokeStyle = '#84e9b6';
@@ -2019,7 +2051,7 @@ function updateCombatHUD() {
 // ==================== 6. INPUTS ====================
 const jz = document.getElementById('joy-zone'), jk = document.getElementById('joy-knob');
 const ab = document.getElementById('btn-atk');
-let joyPointer = null, attackPointer = null;
+let joyPointer = null, mouseAttack = null, aimPress = null;
 
 jz.addEventListener('pointerdown', event => {
   if (!playable() || joyPointer !== null || event.button !== 0) return;
@@ -2053,41 +2085,111 @@ function moveJ(event) {
   if (st.touchInput && Math.hypot(joy.vx, joy.vy) > .2) st.p.touchFacing = Math.atan2(dy, dx);
   jk.style.transform = `translate(${joy.vx * 36}px,${joy.vy * 36}px)`;
 }
-function resetAttack() {
-  const pointer = attackPointer;
-  attackPointer = null;
-  if (pointer !== null && ab.hasPointerCapture(pointer)) ab.releasePointerCapture(pointer);
-  atkHold = false;
-  ab.classList.remove('is-held');
-}
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   jz.addEventListener(type, event => {
     if (event.pointerId === joyPointer) resetJoystick();
   });
-  ab.addEventListener(type, event => {
-    if (event.pointerId === attackPointer) resetAttack();
+}
+function aimPreview(control) {
+  if (control.attack) {
+    const weapon = curW();
+    return { reach: weapon.range, aimRange: weapon.range + 36,
+      arc: weapon.type === 'melee' ? COMBO[st.p.chain || 0].arc : 0 };
+  }
+  const type = control.slot ? loadout['s' + control.slot] : SIGNATURES[st.p.hero.id].type;
+  const reach = DIRECTIONAL_REACH[type];
+  return reach ? { reach, aimRange: type === 'bolt' ? 240 : control.slot ? 260 : 285, ground: type === 'bolt' } : null;
+}
+function moveAim(event) {
+  const press = aimPress;
+  if (press?.pointer !== event.pointerId || !press.preview || !playable()) return;
+  const drag = draggedAim(press.x, press.y, event.clientX, event.clientY);
+  if (!drag) return;
+  press.drag = drag;
+  press.button.classList.add('is-aiming');
+  press.button.style.setProperty('--aim-x', `${drag.x}px`);
+  press.button.style.setProperty('--aim-y', `${drag.y}px`);
+  press.button.style.setProperty('--aim-angle', `${drag.angle}rad`);
+  const p = st.p;
+  if (press.attack && p.action?.weapon && p.action.age < p.action.windup) {
+    p.action.angle = drag.angle;
+    p.action.aimTarget = null;
+    face(p, drag.angle);
+  } else if (!p.action) face(p, drag.angle);
+}
+function clearAim() {
+  const press = aimPress;
+  aimPress = null;
+  if (!press) return;
+  if (press.button.hasPointerCapture(press.pointer)) press.button.releasePointerCapture(press.pointer);
+  press.button.classList.remove('is-held', 'is-aiming');
+  if (press.attack) atkHold = false;
+}
+function finishAim(event, cast) {
+  const press = aimPress;
+  if (press?.pointer !== event.pointerId) return;
+  if (cast) moveAim(event);
+  const angle = press.drag?.angle ?? null;
+  clearAim();
+  if (!cast || !playable()) return;
+  if (angle !== null) st.p.touchFacing = angle;
+  if (!press.fired) press.activate(angle);
+}
+function resetMouseAttack() {
+  if (mouseAttack === null) return;
+  const pointer = mouseAttack;
+  mouseAttack = null;
+  if (ab.hasPointerCapture(pointer)) ab.releasePointerCapture(pointer);
+  atkHold = false;
+  ab.classList.remove('is-held');
+}
+function bindAimControl(button, control) {
+  button.addEventListener('pointerdown', event => {
+    if (!playable() || event.button !== 0 || button.disabled) return;
+    if (aimPress || mouseAttack !== null) return;
+    st.touchInput = event.pointerType === 'touch';
+    if (!st.touchInput) {
+      if (!control.attack) return;
+      event.preventDefault();
+      button.focus({ preventScroll: true });
+      mouseAttack = event.pointerId;
+      button.setPointerCapture(mouseAttack);
+      atkHold = true;
+      button.classList.add('is-held');
+      triggerAtk();
+      return;
+    }
+    event.preventDefault();
+    aimPress = {
+      ...control, button, pointer: event.pointerId, x: event.clientX, y: event.clientY,
+      readyAt: st.tick + 7, preview: aimPreview(control),
+    };
+    button.setPointerCapture(event.pointerId);
+    button.classList.add('is-held');
+  });
+  button.addEventListener('pointermove', moveAim);
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, event => {
+      if (control.attack && event.pointerId === mouseAttack) resetMouseAttack();
+      finishAim(event, type === 'pointerup');
+    });
+  }
+  // Prevent native long-press gestures and the compatibility tap after a touch pointer.
+  button.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+  button.addEventListener('click', event => {
+    if (!playable() || event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) return;
+    if (control.attack && event.detail) return;
+    st.touchInput = false;
+    control.activate(null);
   });
 }
-ab.addEventListener('pointerdown', event => {
-  if (!playable() || attackPointer !== null || event.button !== 0) return;
-  event.preventDefault();
-  st.touchInput = event.pointerType === 'touch';
-  if (event.pointerType === 'mouse') ab.focus({ preventScroll: true });
-  attackPointer = event.pointerId;
-  ab.setPointerCapture(attackPointer);
-  atkHold = true;
-  ab.classList.add('is-held');
-  triggerAtk();
-});
-// The attack uses pointer events, so suppress the native touch gesture on this button.
-ab.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
-ab.addEventListener('click', event => {
-  if (!playable() || event.detail) return;
-  st.touchInput = event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents === true;
-  triggerAtk();
-});
+bindAimControl(ab, { attack: true, activate: triggerAtk });
+for (const slot of [1, 2]) {
+  bindAimControl(document.getElementById('btn-s' + slot), { slot, activate: angle => triggerSkill(slot, angle) });
+}
+bindAimControl(document.getElementById('c-ult-btn'), { activate: triggerUlt });
 document.getElementById('combat-actions').addEventListener('pointerdown', event => {
-  if (playable()) st.touchInput = event.pointerType === 'touch';
+  if (playable() && !aimPress) st.touchInput = event.pointerType === 'touch';
 });
 document.getElementById('touch-aim').addEventListener('change', event => {
   touchAssist = event.target.checked;
@@ -2096,7 +2198,8 @@ document.getElementById('touch-aim').addEventListener('change', event => {
 
 function releaseInputs() {
   for (const code of Object.keys(keys)) delete keys[code];
-  resetAttack();
+  clearAim();
+  resetMouseAttack();
   resetJoystick();
 }
 

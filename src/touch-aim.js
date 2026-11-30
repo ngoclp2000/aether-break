@@ -15,3 +15,12 @@ export function targetInCone(origin, enemies, angle, range, clearPath, halfAngle
   }
   return best;
 }
+
+// Use the initial contact as the center so touching the edge of a button is still a tap.
+export function draggedAim(startX, startY, x, y) {
+  const dx = x - startX, dy = y - startY;
+  const distance = Math.hypot(dx, dy);
+  if (!Number.isFinite(distance) || distance < 10) return null;
+  const scale = Math.min(1, 13 / distance);
+  return { angle: Math.atan2(dy, dx), x: dx * scale, y: dy * scale };
+}
