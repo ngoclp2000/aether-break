@@ -1,3 +1,5 @@
+import { STAGES } from './stages.js';
+
 const point = ([x, y]) => ({ x, y });
 
 export const WORLD = { width: 2560, height: 2720, edge: 28 };
@@ -48,14 +50,40 @@ const regions = [
   },
 ];
 
+function routePoint([x, y], leg, river) {
+  if (river || !leg) return { x, y };
+  if ([1, 2, 5, 6].includes(leg)) x = WORLD.width - x;
+  if ([2, 3, 6, 7].includes(leg)) y = WORLD.height - y;
+  const shiftX = (leg % 3 - 1) * 44;
+  const shiftY = (leg % 4 - 1) * 46;
+  return { x: x + shiftX, y: y + shiftY };
+}
+
 export function regionFor(index) {
-  const region = regions[index];
-  const start = point(region.start), boss = point(region.boss);
+  const { act, leg, pattern, difficulty } = STAGES[index];
+  const region = regions[act];
+  const river = region.terrain === 'banks';
+  const convert = coordinate => routePoint(coordinate, leg, river);
+  const sites = region.camps.map(convert);
+  const objectives = region.objectives.map(convert);
+  let start = convert(region.start), boss = convert(region.boss);
+  const guide = convert(region.guide), rescue = convert(region.rescue);
+  const count = leg === 0 ? 3 : pattern === 'finale' ? 5 : difficulty < .48 ? 3 : 4;
+  const campOffset = leg % sites.length;
+  const camps = Array.from({ length: count }, (_, i) => sites[(campOffset + i) % sites.length]);
+  const paths = region.paths.map(path => path.map(convert));
+  if (river && leg) {
+    start = { ...start, x: start.x + leg * 32, y: start.y + (leg % 2 ? 34 : -20) };
+    boss = { ...boss, x: 1745 + leg * 62, y: boss.y - leg * 26 };
+    if (leg % 2) objectives.reverse();
+    paths.push([start, guide, camps[0]], [camps.at(-1), boss]);
+  }
+  const contract = river ? { x: 2150, y: 2295 - leg * 105 } : convert([1010 + (act % 3) * 325, 1740]);
+  if (STAGES[index].contract) paths.push([start, contract]);
   return {
-    ...region, start, boss, guide: point(region.guide), rescue: point(region.rescue),
-    objectives: region.objectives.map(point), camps: region.camps.map(point),
-    paths: region.paths.map(path => path.map(point)),
+    ...region, start, boss, guide, rescue, objectives, contract, camps, paths,
     onward: { x: boss.x + 94, y: boss.y - 38 },
     backward: { x: start.x - 77, y: start.y + 43 },
+    act,
   };
 }

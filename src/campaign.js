@@ -1,22 +1,22 @@
-export const CHAPTERS = [
+export const ACTS = [
   { name: 'Trạm Phong Ấn', area: 'Khu giam giữ', waves: [
     ['slime', 'slime', 'guard'], ['guard', 'caster', 'guard'], ['boss'],
-  ], loot: ['daggers', 'frost'] },
+  ] },
   { name: 'Hầm Hồ Sơ', area: 'Kho lưu trữ', waves: [
     ['hound', 'guard', 'caster'], ['hound', 'sniper', 'guard', 'hound'], ['warden', 'slime'],
-  ], loot: ['spear', 'mine', 'crossbow'] },
+  ] },
   { name: 'Đường Bảo Trì', area: 'Đường ống phía đông', waves: [
     ['spore', 'hound', 'guard'], ['spore', 'sniper', 'mender', 'hound'], ['colossus', 'spore'],
-  ], loot: ['fire', 'hammer', 'chain'] },
+  ] },
   { name: 'Tháp Chuông', area: 'Phố trên cao', waves: [
     ['sniper', 'guard', 'mender'], ['hound', 'caster', 'sniper', 'guard'], ['warden', 'mender'],
-  ], loot: ['heal', 'staff', 'ward'] },
+  ] },
   { name: 'Cầu Ven Sông', area: 'Cổng sơ tán', waves: [
     ['guard', 'guard', 'sniper'], ['mender', 'spore', 'hound', 'sniper'], ['colossus', 'warden'],
-  ], loot: ['scythe', 'blink'] },
+  ] },
   { name: 'Buồng Tời', area: 'Cửa chắn lòng sông', waves: [
     ['guard', 'spore', 'hound'], ['sniper', 'mender', 'caster', 'guard'], ['marshal', 'hound'],
-  ], loot: ['relic', 'nova'] },
+  ] },
 ];
 
 export const ROUTES = {

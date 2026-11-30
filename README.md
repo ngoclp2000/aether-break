@@ -15,9 +15,9 @@ Chạy `npm run build` để dựng bản phát hành, rồi `npm run preview` �
 
 ## Chiến dịch
 
-Chọn nhân vật ở sảnh hoặc vào Bản đồ để chọn ải. Mỗi tuyến có sáu ải, lời dẫn trước và sau trận, cùng một quyết định làm thay đổi đoạn kết của nhân vật. Nhật ký lưu các đoạn kết và hiển thị kết cục chung khi hoàn thành ba tuyến chính. Các tuyến dùng chung địa điểm và kho đồ, còn tiến độ mở ải được lưu riêng.
+Chọn nhân vật ở sảnh hoặc vào Bản đồ để chọn ải. Mỗi tuyến có 48 ải chia trong sáu hồi, lời dẫn trước và sau trận, cùng một quyết định làm thay đổi đoạn kết của nhân vật. Nhật ký lưu các đoạn kết và hiển thị kết cục chung khi hoàn thành ba tuyến chính. Các tuyến dùng chung địa điểm và kho đồ, còn tiến độ mở ải được lưu riêng.
 
-Mỗi ải là một khu 2560 × 2720 với camera bám nhân vật, sáu hoặc bảy cụm địch tự do chọn thứ tự, minimap và một điểm boss. NPC ở đầu khu giao hai mục tiêu gắn với địa danh. Mỗi mục tiêu và điểm giải cứu có đội canh riêng. Hạ cả đội để mở tương tác tại chỗ. Hoàn thành, quay lại báo NPC và dẹp các cụm địch để mở boss. NPC hộ tống đi theo đường nhân vật đã đi và phải tới trạm trước khi báo nhận vàng và mảnh Aether. Qua ải, chọn ra cổng dịch chuyển, tới cổng tím cạnh điểm boss và nhấn X để sang khu kế tiếp. Cổng đầu khu cho phép quay lại khu trước. Dẹp xong một cụm hồi 24% máu tối đa. Quái phát hiện nhân vật ở gần và có thể bỏ đuổi. Các khu có vật cản và động vật nhỏ di chuyển riêng.
+Mỗi ải là một khu 2560 × 2720 với camera bám nhân vật, ba đến năm cụm địch tự do chọn thứ tự, minimap và một điểm boss. NPC ở đầu khu giao hai mục tiêu gắn với địa danh. Mỗi mục tiêu và điểm giải cứu có đội canh riêng. Hạ cả đội để mở tương tác tại chỗ. Hoàn thành, quay lại báo NPC và dẹp các cụm địch để mở boss. NPC hộ tống đi theo đường nhân vật đã đi và phải tới trạm trước khi báo nhận vàng và mảnh Aether. Qua ải, chọn ra cổng dịch chuyển, tới cổng tím cạnh điểm boss và nhấn X để sang khu kế tiếp. Cổng đầu khu cho phép quay lại khu trước. Dẹp xong một cụm hồi 24% máu tối đa. Quái phát hiện nhân vật ở gần và có thể bỏ đuổi. Các khu có vật cản và động vật nhỏ di chuyển riêng.
 
 Địch trong cùng cụm báo động cho nhau. Lính khiên chặn đòn chính diện, để lộ sơ hở khi hồi đòn và có thể bị phá thế. Quái lao vòng sang bên, còn xạ thủ giữ khoảng cách và ngắm đón hướng di chuyển. Quái hỗ trợ nhắm một đồng đội bị thương, tối đa ba lần hồi máu, và người chơi có thể ngắt chiêu bằng đòn mạnh hoặc đòn xuyên khiên. Boss có bộ đòn riêng, đổi nhịp ở 45% máu và luôn báo vùng nguy hiểm trước khi đánh. Các ải sau tăng máu và sát thương của địch.
 
@@ -38,11 +38,11 @@ Trên cảm ứng, dùng joystick và các nút trong trận. Kael đổi thế 
 
 ## Tiến trình và trang bị
 
-Đánh quái nhận XP trận để chọn buff. Vượt ải để nhận vàng, mảnh Aether và mở khóa vũ khí hoặc kỹ năng ở mốc tương ứng. Trong kho, dùng vàng và mảnh để tăng cấp món đang xem. Mỗi vũ khí có tầm, nhịp và hiệu ứng riêng, như đạn xuyên, chém quét rộng hoặc hồi máu khi kết liễu. Bộ kỹ năng có bẫy, sét chuyền, đóng băng làm chậm, khiên hấp thụ, dịch chuyển và chiêu diện rộng. XP hành trình cộng máu tối đa. Tiến độ, lựa chọn, kho đồ và bộ đang dùng lưu trên trình duyệt.
+Đánh quái nhận XP trận để chọn buff. Vượt ải để nhận vàng và mảnh Aether. Có 15 nhiệm vụ trang bị với phần thưởng cố định. Nhận nhiệm vụ từ NPC, hạ đội canh để thu vật rồi quay lại báo cáo. Vũ khí và kỹ năng kiếm được theo nhiệm vụ, lưu dùng chung cho các tuyến nhân vật. Trong kho, dùng vàng và mảnh để tăng cấp món đang xem. Mỗi vũ khí có tầm, nhịp và hiệu ứng riêng, như đạn xuyên, chém quét rộng hoặc hồi máu khi kết liễu. Bộ kỹ năng có bẫy, sét chuyền, đóng băng làm chậm, khiên hấp thụ, dịch chuyển và chiêu diện rộng. XP hành trình cộng máu tối đa. Tiến độ, lựa chọn, kho đồ và bộ đang dùng lưu trên trình duyệt.
 
 ## Mã nguồn
 
-- `src/campaign.js` chứa chương, đội hình, phần thưởng, hội thoại và kết thúc.
+- `src/campaign.js` chứa sáu hồi, hội thoại và kết thúc. `src/stages.js` chứa 48 ải, mục tiêu, đội hình và nhiệm vụ trang bị.
 - `src/game-data.js` chứa nhân vật, vũ khí và kỹ năng.
 - `src/combat.js` chứa thời gian ra đòn, cấu hình địch và hình học hitbox.
 - `src/sprites.js` và `src/arena.js` dựng sprite và nền đấu trường.

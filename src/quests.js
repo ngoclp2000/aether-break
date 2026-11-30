@@ -1,4 +1,5 @@
 import { regionFor } from './regions.js';
+import { STAGES } from './stages.js';
 
 const chapterQuests = [
   {
@@ -56,13 +57,23 @@ const patrols = [
 ];
 
 export function makeQuest(chapter) {
-  const data = chapterQuests[chapter - 1];
+  const stage = STAGES[chapter - 1];
+  const data = chapterQuests[stage.act];
   const [name, line] = data.rescue;
   const region = regionFor(chapter - 1);
-  const teams = patrols[chapter - 1];
+  const teams = patrols[stage.act];
+  const objectives = data.locations.map(([site, , kind], index) => ({
+    ...region.objectives[index], name: site, action: stage.tasks[index], kind, done: false,
+    defense: stage.defense === index, hold: 0, squad: `quest-${index}`, formation: teams[index],
+  }));
+  const contract = stage.contract ? {
+    ...stage.contract, ...region.contract, name: stage.contract.title, action: stage.contract.objective,
+    kind: 'archive', done: false, claimed: false, squad: 'contract', formation: teams[1],
+  } : null;
   return {
-    ...data, phase: 'offer', guide: region.guide,
-    objectives: data.locations.map(([name, action, kind], index) => ({ ...region.objectives[index], name, action, kind, done: false, squad: `quest-${index}`, formation: teams[index] })),
+    ...data, title: stage.mission, phase: 'offer', guide: region.guide, objectives, contract,
+    brief: stage.leg === 0 ? data.brief : `${stage.tasks[0]}. Sau đó: ${stage.tasks[1]}. Xong cả hai thì báo lại cho tôi.`,
+    report: stage.leg === 0 ? data.report : `Việc ở ${stage.name} đã xong. Khi khu vực an toàn, cổng dịch chuyển sẽ thông.`,
     rescue: { ...region.rescue, name, line, done: false, reported: false, squad: 'rescue', formation: teams[2] },
   };
 }

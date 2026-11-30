@@ -154,8 +154,8 @@ function drawTerrain(rect, terrain) {
 }
 
 export function createArena(chapter, landmarks = []) {
-  const theme = THEMES[chapter];
   const region = regionFor(chapter);
+  const theme = THEMES[region.act];
   const { camps, start, boss, paths, onward, backward } = region;
   const map = document.createElement('canvas');
   map.width = WORLD.width;
@@ -176,7 +176,7 @@ export function createArena(chapter, landmarks = []) {
   }
   if (region.terrain !== 'banks') drawTerrain(rect, region.terrain);
   ctx.strokeStyle = theme.path;
-  ctx.lineWidth = chapter === 4 ? 54 : 70;
+  ctx.lineWidth = region.act === 4 ? 54 : 70;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (const points of paths) {
@@ -223,7 +223,7 @@ export function createArena(chapter, landmarks = []) {
     const x = i < 3 ? start.x + 78 - i * 65 : 84 + random() * (WORLD.width - 168);
     const y = i < 3 ? start.y - 84 + i * 20 : 150 + random() * (WORLD.height - 300);
     return { x, y, homeX: x, homeY: y, phase: random() * Math.PI * 2,
-      kind: i % 3 ? theme.animal : chapter < 2 || chapter === 5 ? 'moth' : 'butterfly' };
+      kind: i % 3 ? theme.animal : region.act < 2 || region.act === 5 ? 'moth' : 'butterfly' };
   });
   return { map, decoration, props, fauna, camps, region };
 }
@@ -333,6 +333,10 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
     if (quest.phase === 'active') for (const point of quest.objectives) {
       if (!point.done) rect(x(point.x) - 2, y(point.y) - 2, 4, 4, guardsAt(point) ? '#ff8d73' : '#f8dc8b');
     }
+  }
+  if (quest.contract && !quest.contract.claimed && quest.phase !== 'offer') {
+    const target = quest.contract.done ? quest.guide : quest.contract;
+    rect(x(target.x) - 3, y(target.y) - 3, 6, 6, '#aaead4');
   }
   if (!quest.rescue.done) rect(x(quest.rescue.x), y(quest.rescue.y), 3, 3, guardsAt(quest.rescue) ? '#ff8d73' : '#8ae7bd');
   for (const portal of portals) rect(x(portal.x) - 2, y(portal.y) - 3, 5, 6, '#cea0ff');

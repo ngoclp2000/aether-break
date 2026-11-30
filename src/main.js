@@ -8,7 +8,8 @@ import {
 } from './arena.js';
 import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec } from './combat.js';
 
-import { CHAPTERS, ROUTES, campaignEnding } from './campaign.js';
+import { ACTS, ROUTES, campaignEnding } from './campaign.js';
+import { STAGES, STAGES_PER_ACT, choiceStage, stageScene } from './stages.js';
 import { makeQuest } from './quests.js';
 import { SIGNATURES, burstParticles } from './hero-skills.js';
 
@@ -18,14 +19,17 @@ const storyHeroes = ['kael', 'vex', 'lyra'];
 const profileKey = 'aether-break.profile.v1';
 let profile = {};
 try { profile = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch {}
-const rescues = new Set(Array.isArray(profile.rescues) ? profile.rescues : []);
+const legacyCampaign = profile.campaignVersion !== 2;
+const rescues = new Set((Array.isArray(profile.rescues) ? profile.rescues : [])
+  .filter(stage => Number.isInteger(stage) && stage >= 1 && stage <= (legacyCampaign ? ACTS.length : STAGES.length))
+  .map(stage => legacyCampaign ? (stage - 1) * STAGES_PER_ACT + 1 : stage));
 let gold = Number.isFinite(profile.gold) ? profile.gold : 320;
 let materials = Number.isFinite(profile.materials) ? profile.materials : 0;
 let heroIdx = Math.max(0, HEROES.findIndex(hero => hero.id === profile.hero));
 const records = Object.fromEntries(HEROES.map(({ id }) => {
   const saved = profile.records?.[id];
   return [id, {
-    cleared: Number.isInteger(saved?.cleared) ? Math.min(CHAPTERS.length, Math.max(0, saved.cleared)) : 0,
+    cleared: Number.isInteger(saved?.cleared) ? Math.min(STAGES.length, Math.max(0, saved.cleared) * (legacyCampaign ? STAGES_PER_ACT : 1)) : 0,
     choice: [0, 1].includes(saved?.choice) ? saved.choice : null,
   }];
 }));
@@ -34,7 +38,7 @@ if (!profile.records) {
   for (const id of Object.values(profile.loadout || {})) unlocked.add(id);
   for (const [id, level] of Object.entries(profile.levels || {})) if (level > 1) unlocked.add(id);
 }
-let selectedStage = Math.min(CHAPTERS.length, records[HEROES[heroIdx].id].cleared + 1);
+let selectedStage = Math.min(STAGES.length, records[HEROES[heroIdx].id].cleared + 1);
 const loadout = { w1: 'sword', w2: 'gun', s1: 'spin', s2: 'bolt' };
 for (const slot of Object.keys(loadout)) {
   const items = slot.startsWith('w') ? WEAPONS : SKILLS;
@@ -72,7 +76,7 @@ for (const item of [...WEAPONS, ...SKILLS]) {
 function saveProfile() {
   try {
     localStorage.setItem(profileKey, JSON.stringify({
-      gold, materials, heroXp, stance, loadout, hero: HEROES[heroIdx].id, records, rescues: [...rescues], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
+      campaignVersion: 2, gold, materials, heroXp, stance, loadout, hero: HEROES[heroIdx].id, records, rescues: [...rescues], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
     }));
   } catch {}
 }
@@ -173,42 +177,54 @@ function cycleHero(d) {
 function selectHero(index) {
   if (!HEROES[index]) return;
   heroIdx = index;
-  selectedStage = Math.min(CHAPTERS.length, records[HEROES[heroIdx].id].cleared + 1);
+  selectedStage = Math.min(STAGES.length, records[HEROES[heroIdx].id].cleared + 1);
   saveProfile();
   renderLobby();
   hydrateStaticSprites();
 }
+function itemFor(id) {
+  return WEAPONS.find(item => item.id === id) ?? SKILLS.find(item => item.id === id);
+}
 function renderCampaign() {
-  const hero = HEROES[heroIdx];
-  const record = records[hero.id];
+  const hero = HEROES[heroIdx], record = records[hero.id];
   const route = ROUTES[hero.id];
-  const decisionGate = record.choice === null ? route.choiceAt : CHAPTERS.length;
-  document.getElementById('route-name').textContent = `${hero.name} · ${ROUTES[hero.id].title} · ${record.cleared}/${CHAPTERS.length} ải`;
-  document.getElementById('chapter-list').innerHTML = CHAPTERS.map((chapter, i) => {
-    const available = i <= Math.min(record.cleared, decisionGate);
-    const loot = chapter.loot.map(id => [...WEAPONS, ...SKILLS].find(item => item.id === id).name).join(' · ');
-    return `<button ${available ? `onclick="selectStage(${i + 1})"` : 'disabled'} class="w-full rounded-xl border border-white/10 bg-[#131826] p-3 text-left disabled:opacity-55">
-      <span class="block text-xs text-cyan-300">Ải ${i + 1} · ${i < record.cleared ? 'Đã qua' : available ? 'Sẵn sàng' : 'Chưa mở'}</span>
-      <strong class="block text-sm mt-1">${chapter.name}</strong>
-      <span class="block text-xs text-slate-300 mt-1">${loot}</span></button>`;
+  const decisionGate = record.choice === null ? choiceStage(route) : STAGES.length;
+  const furthest = Math.min(record.cleared + 1, decisionGate);
+  document.getElementById('route-name').textContent = `${hero.name} · ${route.title} · ${record.cleared}/${STAGES.length} ải`;
+  document.getElementById('chapter-list').innerHTML = ACTS.map((act, actIndex) => {
+    const group = STAGES.slice(actIndex * STAGES_PER_ACT, (actIndex + 1) * STAGES_PER_ACT);
+    return `<details class="space-y-2 rounded-xl border border-white/10 bg-slate-900/55 p-2" ${group.some(stage => stage.index + 1 === furthest) ? 'open' : ''}>
+      <summary class="cursor-pointer p-2 text-sm font-bold text-cyan-200">Hồi ${actIndex + 1} · ${act.name}</summary>
+      ${group.map(stage => {
+        const number = stage.index + 1, available = number <= furthest;
+        const contract = stage.contract;
+        const status = number <= record.cleared ? 'Đã qua' : available ? 'Sẵn sàng' : 'Chưa mở';
+        return `<button ${available ? `onclick="selectStage(${number})"` : 'disabled'} class="block w-full rounded-xl border border-white/10 bg-[#131826] p-3 text-left disabled:opacity-55">
+          <span class="block text-xs text-cyan-300">Ải ${number} · ${status}</span>
+          <strong class="mt-1 block text-sm">${stage.name}</strong>
+          <span class="mt-1 block text-xs text-slate-300">${stage.mission}</span>
+          ${contract ? `<span class="mt-1 block text-xs text-emerald-200">Nhiệm vụ ${unlocked.has(contract.item) ? 'đã nhận thưởng' : 'kiếm ' + itemFor(contract.item).name}</span>` : ''}
+        </button>`;
+      }).join('')}
+    </details>`;
   }).join('');
 }
 function selectStage(chapter) {
-  if (!CHAPTERS[chapter - 1] || chapter > records[HEROES[heroIdx].id].cleared + 1) return;
+  if (!STAGES[chapter - 1] || chapter > records[HEROES[heroIdx].id].cleared + 1) return;
   selectedStage = chapter;
   openChapter();
 }
 function chapterOpening(heroId, chapter) {
   const route = ROUTES[heroId], { choice } = records[heroId];
-  const text = route.scenes[chapter - 1][0];
-  return chapter - 1 === route.choiceAt + 1 && choice !== null ? `${route.endings[choice]} ${text}` : text;
+  const text = stageScene(route, STAGES[chapter - 1], false);
+  return chapter === choiceStage(route) + 1 && choice !== null ? `${route.endings[choice]} ${text}` : text;
 }
 function openChapter() {
   const hero = HEROES[heroIdx], route = ROUTES[hero.id];
-  if (records[hero.id].choice === null && selectedStage > route.choiceAt + 1) {
-    selectedStage = route.choiceAt + 1;
+  if (records[hero.id].choice === null && selectedStage > choiceStage(route)) {
+    selectedStage = choiceStage(route);
   }
-  const chapter = CHAPTERS[selectedStage - 1];
+  const chapter = STAGES[selectedStage - 1];
   document.getElementById('intro-route').textContent = `${hero.name} · ${route.title} · ${chapter.area}`;
   document.getElementById('intro-title').textContent = chapter.name;
   document.getElementById('intro-story').textContent = chapterOpening(hero.id, selectedStage);
@@ -217,16 +233,16 @@ function openChapter() {
 function closeChapter() { document.getElementById('chapter-intro').classList.add('hidden'); }
 function beginChapter() { goScreen('combat'); }
 function renderJournal() {
-  const complete = storyHeroes.every(id => records[id].cleared === CHAPTERS.length && records[id].choice !== null);
+  const complete = storyHeroes.every(id => records[id].cleared === STAGES.length && records[id].choice !== null);
   const log = HEROES.map(hero => {
     const record = records[hero.id], route = ROUTES[hero.id];
     return `<article class="rounded-xl border border-white/10 bg-[#131826] p-3">
       <h3 class="text-sm text-cyan-200">${hero.name} · ${route.title}</h3>
-      <p class="mt-1 text-xs text-slate-300">${record.cleared}/${CHAPTERS.length} ải</p>
+      <p class="mt-1 text-xs text-slate-300">${record.cleared}/${STAGES.length} ải</p>
       ${record.choice === null ? '' : `<p class="mt-2 text-sm">${route.endings[record.choice]}</p>`}</article>`;
   });
   if (complete) log.push(`<p class="rounded-xl bg-cyan-950 p-3 text-sm">${campaignEnding(Object.fromEntries(HEROES.map(hero => [hero.id, records[hero.id].choice])))}</p>`);
-  log.push(`<p class="rounded-xl bg-emerald-950 p-3 text-sm">Người đã giúp về trạm: ${rescues.size}/${CHAPTERS.length}</p>`);
+  log.push(`<p class="rounded-xl bg-emerald-950 p-3 text-sm">Người đã giúp về trạm: ${rescues.size}/${STAGES.length}</p>`);
   document.getElementById('route-log').innerHTML = log.join('');
 }
 
@@ -264,8 +280,8 @@ function renderArmory() {
   document.getElementById('insp-name').textContent = cur.name;
   document.getElementById('insp-lv').textContent = `LV.${cur.lv}`;
   const stats = armoryTab === 'w' ? `Sát thương ${cur.dmg} · Tầm ${cur.range}` : `Hồi chiêu ${cur.cd}s`;
-  const chapter = CHAPTERS.findIndex(entry => entry.loot.includes(cur.id));
-  document.getElementById('insp-stat').textContent = `${stats}. ${EQUIPMENT_NOTES[cur.id]}${unlocked.has(cur.id) ? '' : ` Mở sau ải ${chapter + 1}.`}`;
+  const chapter = STAGES.findIndex(entry => entry.contract?.item === cur.id);
+  document.getElementById('insp-stat').textContent = `${stats}. ${EQUIPMENT_NOTES[cur.id]}${unlocked.has(cur.id) ? '' : ` Nhận qua nhiệm vụ “${STAGES[chapter].contract.title}” ở ải ${chapter + 1}.`}`;
   document.getElementById('upgrade-cost').textContent = `Nâng · ${upgradeGold(cur)} vàng + ${cur.lv} mảnh`;
 }
 function inspectItem(id) { inspectedId = id; renderArmory(); }
@@ -321,8 +337,11 @@ function startBattle(startStage = 1) {
   const h = HEROES[heroIdx];
   const maxHp = heroMaxHp(h);
   const quest = makeQuest(startStage);
+  if (quest.contract && unlocked.has(quest.contract.item)) quest.contract.claimed = true;
   if (rescues.has(startStage)) quest.rescue.done = quest.rescue.reported = true;
-  const arena = st?.chapter === startStage ? st.arena : createArena(startStage - 1, [...quest.objectives, quest.guide, quest.rescue]);
+  const landmarks = [...quest.objectives, quest.guide, quest.rescue];
+  if (quest.contract) landmarks.push(quest.contract);
+  const arena = st?.chapter === startStage ? st.arena : createArena(startStage - 1, landmarks);
   st = {
     run: true, paused: false, chapter: startStage, arena, quest, questDialog: false,
     camps: arena.camps.map(camp => ({ ...camp, clear: false })),
@@ -353,9 +372,9 @@ function stopBattle() {
 
 function spawnEnemy(kind, { x, y }, camp, index) {
   const info = FOES[kind];
-  const tier = st.chapter - 1;
-  const health = Math.round(info.hp * (1 + tier * .055));
-  const damage = Math.round(info.damage * (1 + tier * .034));
+  const tier = STAGES[st.chapter - 1].difficulty;
+  const health = Math.round(info.hp * (1 + tier * .58));
+  const damage = Math.round(info.damage * (1 + tier * .36));
   st.enemies.push({ ...info, kind, boss: Boolean(info.name), hp: health, maxHp: health, damage,
     x, y, homeX: x, homeY: y, camp, awake: false,
     cd: 25 + index * 13, side: index % 2 ? -1 : 1, healsLeft: 3, flash: 0, facing: Math.PI / 2, attack: null,
@@ -368,14 +387,16 @@ function spawnGroup(formation, site, camp = null) {
     spawnEnemy(kind, { x: site.x + Math.cos(angle) * gap, y: site.y + Math.sin(angle) * gap }, camp, index);
   });
 }
+function spawnSiteGuards(point, formation = point.formation) {
+  const slots = [[-44, 37], [43, 35], [0, 76], [-65, 5], [65, 8], [0, 39]]
+    .map(([dx, dy]) => ({ x: point.x + dx, y: point.y + dy }))
+    .filter(slot => canStand(slot.x, slot.y, st.arena.props));
+  formation.forEach((kind, i) => spawnEnemy(kind, slots[i] ?? point, point.squad, i));
+}
 function populateQuestGuards() {
-  const { quest, arena } = st;
-  for (const point of [...quest.objectives, quest.rescue]) {
-    if (point.done) continue;
-    const slots = [[-44, 37], [43, 35], [0, 76], [-65, 5], [65, 8], [0, 39]]
-      .map(([dx, dy]) => ({ x: point.x + dx, y: point.y + dy }))
-      .filter(slot => canStand(slot.x, slot.y, arena.props));
-    point.formation.forEach((kind, i) => spawnEnemy(kind, slots[i] ?? point, point.squad, i));
+  const { quest } = st;
+  for (const point of [...quest.objectives, quest.rescue, quest.contract]) {
+    if (point && !point.done && !point.claimed) spawnSiteGuards(point);
   }
 }
 function guardsAt(point) {
@@ -383,7 +404,7 @@ function guardsAt(point) {
 }
 
 function populateCamps() {
-  const [intro, main] = CHAPTERS[st.chapter - 1].waves;
+  const [intro, main] = STAGES[st.chapter - 1].waves;
   const groups = [
     intro,
     main.slice(0, 3),
@@ -395,8 +416,8 @@ function populateCamps() {
   ];
   if (st.chapter === 1) groups[4][groups[4].length - 1] = 'hound';
   const decision = records[st.p.hero.id].choice;
-  if (decision === 1 && ((st.p.hero.id === 'kael' && st.chapter === 6) || (st.p.hero.id === 'vex' && st.chapter === 5))) {
-    groups[4].push('guard');
+  if (decision === 1 && ((st.p.hero.id === 'kael' && STAGES[st.chapter - 1].act === 5) || (st.p.hero.id === 'vex' && STAGES[st.chapter - 1].act === 4))) {
+    groups[st.camps.length - 1].push('guard');
   }
   st.camps.forEach((camp, index) => spawnGroup(groups[index], camp, index));
 }
@@ -412,7 +433,7 @@ function checkCamps() {
   }
   if (st.bossReady || st.quest.phase !== 'reported' || st.camps.some(camp => !camp.clear)) return;
   st.bossReady = true;
-  spawnGroup(CHAPTERS[st.chapter - 1].waves.at(-1), st.arena.region.boss);
+  spawnGroup(STAGES[st.chapter - 1].waves.at(-1), st.arena.region.boss);
 }
 
 function availablePortals() {
@@ -420,10 +441,10 @@ function availablePortals() {
   const { chapter, arena, won, p } = st;
   const record = records[p.hero.id];
   if (chapter > 1 && record.cleared >= chapter - 1) {
-    all.push({ ...arena.region.backward, to: chapter - 1, label: 'Cổng về ' + CHAPTERS[chapter - 2].name });
+    all.push({ ...arena.region.backward, to: chapter - 1, label: 'Cổng về ' + STAGES[chapter - 2].name });
   }
-  if (won && chapter < CHAPTERS.length) {
-    all.push({ ...arena.region.onward, to: chapter + 1, label: 'Cổng tới ' + CHAPTERS[chapter].name });
+  if (won && chapter < STAGES.length) {
+    all.push({ ...arena.region.onward, to: chapter + 1, label: 'Cổng tới ' + STAGES[chapter].name });
   }
   return all;
 }
@@ -434,7 +455,7 @@ function travelPortal(portal) {
   }
   selectedStage = portal.to;
   startBattle(selectedStage);
-  const chapter = CHAPTERS[selectedStage - 1];
+  const chapter = STAGES[selectedStage - 1];
   showQuestDialog(chapter.name, chapterOpening(st.p.hero.id, selectedStage));
 }
 
@@ -445,6 +466,9 @@ function nearbyInteraction() {
   ];
   if (quest.phase === 'active') for (const point of quest.objectives) {
     if (!point.done) candidates.push({ kind: 'objective', point, label: point.action });
+  }
+  if (quest.contract && !quest.contract.done && !quest.contract.claimed && quest.phase !== 'offer') {
+    candidates.push({ kind: 'contract', point: quest.contract, label: quest.contract.action });
   }
   if (!quest.rescue.done && !quest.rescue.following) candidates.push({ kind: 'rescue', point: quest.rescue, label: 'Giúp ' + quest.rescue.name });
   for (const point of availablePortals()) candidates.push({ kind: 'portal', point, label: point.label });
@@ -478,10 +502,20 @@ function interactQuest() {
     return;
   }
   if (hit.kind === 'objective') {
-    hit.point.done = true;
-    if (q.objectives.every(point => point.done)) q.phase = 'return';
-    ring(hit.point, 34, '#f8dc8b');
-    st.texts.push({ x: hit.point.x, y: hit.point.y - 30, txt: 'Đã hoàn thành', c: '#f8dc8b', life: 65 });
+    const point = hit.point;
+    if (point.defense) {
+      if (!point.holding) {
+        point.holding = true;
+        point.hold = 180 + Math.round(STAGES[st.chapter - 1].difficulty * 120);
+        spawnSiteGuards(point, STAGES[st.chapter - 1].difficulty > .5 ? ['hound', 'guard'] : ['slime', 'hound']);
+      }
+    } else finishObjective(point);
+    return;
+  }
+  if (hit.kind === 'contract') {
+    q.contract.done = true;
+    ring(q.contract, 34, '#a6efcc');
+    toast('Đã lấy vật nhiệm vụ. Quay lại báo người giữ trạm.');
     return;
   }
   if (hit.kind === 'rescue') {
@@ -492,9 +526,19 @@ function interactQuest() {
     return;
   }
   const lines = [];
-  if (q.phase === 'offer') { q.phase = 'active'; lines.push(q.brief); }
+  if (q.phase === 'offer') {
+    q.phase = 'active';
+    lines.push(q.brief);
+    if (q.contract && !q.contract.claimed) lines.push(`Tôi còn việc “${q.contract.title}”. ${q.contract.objective}, rồi quay lại nhận ${itemFor(q.contract.item).name}.`);
+  }
   else if (q.phase === 'active') lines.push(q.brief);
   else if (q.phase === 'return') { q.phase = 'reported'; lines.push(q.report); }
+  if (q.contract?.done && !q.contract.claimed) {
+    q.contract.claimed = true;
+    unlocked.add(q.contract.item);
+    saveProfile();
+    lines.push(`Việc “${q.contract.title}” đã xong. Nhận ${itemFor(q.contract.item).name}. Có thể lắp trong Túi đồ.`);
+  }
   if (q.rescue.done && !q.rescue.reported) {
     q.rescue.reported = true;
     rescues.add(st.chapter);
@@ -506,6 +550,19 @@ function interactQuest() {
   showQuestDialog(q.npc, lines.join(' ') || 'Theo dấu trên bản đồ. Tôi sẽ đợi ở đây.');
 }
 
+function finishObjective(point) {
+  point.done = true;
+  if (st.quest.objectives.every(objective => objective.done)) st.quest.phase = 'return';
+  ring(point, 34, '#f8dc8b');
+  st.texts.push({ x: point.x, y: point.y - 30, txt: 'Đã hoàn thành', c: '#f8dc8b', life: 65 });
+}
+function updateDefenses() {
+  for (const point of st.quest.objectives) {
+    if (!point.holding || point.done || guardsAt(point) ||
+        Math.hypot(point.x - st.p.x, point.y - st.p.y) > 106) continue;
+    if (--point.hold <= 0) finishObjective(point);
+  }
+}
 function movePlayer(dx, dy) {
   const { p, arena, quest: { rescue } } = st;
   moveInWorld(p, dx, dy, arena.props, 10, rescue.following ? (x, y) => {
@@ -1014,31 +1071,26 @@ function finishBattle(win) {
   releaseInputs();
   st.run = false;
   st.won = win;
-  const chapter = CHAPTERS[st.chapter - 1], route = ROUTES[st.p.hero.id], record = records[st.p.hero.id];
+  const chapter = STAGES[st.chapter - 1], route = ROUTES[st.p.hero.id], record = records[st.p.hero.id];
   const first = win && st.chapter > record.cleared;
-  const reward = st.kills * 7 + (first ? 110 : win ? 48 : 0);
+  const reward = st.kills * 7 + (first ? 110 + Math.round(chapter.difficulty * 100) : win ? 48 : 0);
   const shards = win ? (first ? 4 : 2) : 0;
   gold += reward;
   materials += shards;
   heroXp += st.kills * 5 + (win ? 36 : 0);
-  const drops = first ? chapter.loot.filter(id => !unlocked.has(id)) : [];
-  if (first) {
-    record.cleared = st.chapter;
-    for (const id of drops) unlocked.add(id);
-  }
+  if (first) record.cleared = Math.max(record.cleared, st.chapter);
   saveProfile();
   const subtitle = document.getElementById('res-sub');
   subtitle.textContent = chapter.name;
   subtitle.className = win ? 'text-xs text-emerald-400' : 'text-xs text-rose-400';
   document.getElementById('res-title').textContent = win ? 'VƯỢT ẢI' : 'THẤT BẠI';
-  const loot = drops.map(id => [...WEAPONS, ...SKILLS].find(item => item.id === id).name);
-  document.getElementById('res-reward').textContent = `+${reward} vàng · +${shards} mảnh${loot.length ? ' · Mở: ' + loot.join(', ') : ''}`;
-  document.getElementById('res-story').textContent = win ? route.scenes[st.chapter - 1][1] : '';
-  const choice = win && route.choiceAt === st.chapter - 1;
+  document.getElementById('res-reward').textContent = `+${reward} vàng · +${shards} mảnh`;
+  document.getElementById('res-story').textContent = win ? stageScene(route, chapter, true) : '';
+  const choice = win && choiceStage(route) === st.chapter;
   document.getElementById('res-lobby').hidden = choice;
-  document.getElementById('res-journal').hidden = !win || choice || st.chapter !== CHAPTERS.length;
+  document.getElementById('res-journal').hidden = !win || choice || st.chapter !== STAGES.length;
   document.getElementById('res-next').hidden = choice;
-  document.getElementById('res-next').textContent = win ? (st.chapter === CHAPTERS.length ? 'Ở lại khám phá' : 'Ra cổng dịch chuyển') : 'Thử lại';
+  document.getElementById('res-next').textContent = win ? (st.chapter === STAGES.length ? 'Ở lại khám phá' : 'Ra cổng dịch chuyển') : 'Thử lại';
   document.getElementById('story-choices').innerHTML = choice
     ? route.choices.map((label, i) => `<button class="rounded-lg bg-indigo-600 px-3 py-2 text-sm" onclick="chooseStory(${i})">${label}</button>`).join('')
     : '';
@@ -1047,7 +1099,7 @@ function finishBattle(win) {
 function chooseStory(index) {
   if (!st?.won || st.choiceResolved || ![0, 1].includes(index)) return;
   const id = st.p.hero.id, route = ROUTES[id];
-  if (route.choiceAt !== st.chapter - 1) return;
+  if (choiceStage(route) !== st.chapter) return;
   st.choiceResolved = true;
   records[id].choice = index;
   saveProfile();
@@ -1055,11 +1107,11 @@ function chooseStory(index) {
   document.getElementById('story-choices').replaceChildren();
   document.getElementById('res-next').hidden = false;
   document.getElementById('res-lobby').hidden = false;
-  document.getElementById('res-journal').hidden = st.chapter !== CHAPTERS.length;
+  document.getElementById('res-journal').hidden = st.chapter !== STAGES.length;
 }
 function advanceChapter() {
   if (st.won) {
-    if (ROUTES[st.p.hero.id].choiceAt === st.chapter - 1 && !st.choiceResolved) return;
+    if (choiceStage(ROUTES[st.p.hero.id]) === st.chapter && !st.choiceResolved) return;
     document.getElementById('ov-result').classList.add('hidden');
     st.run = true;
     st.proj = [];
@@ -1129,6 +1181,7 @@ function stepBattle() {
     else { st.kills++; st.xp += enemy.xp; }
   }
   st.enemies = st.enemies.filter(e => e.hp > 0);
+  updateDefenses();
   st.slashes = st.slashes.filter(s => --s.life > 0);
   st.texts = st.texts.filter(t => { t.y -= .65; return --t.life > 0; });
   if (p.hp <= 0) {
@@ -1139,7 +1192,7 @@ function stepBattle() {
     return;
   }
   if (st.won) return;
-  if (st.bossReady && !st.enemies.some(enemy => enemy.camp !== st.quest.rescue.squad)) {
+  if (st.bossReady && !st.enemies.some(enemy => enemy.camp !== st.quest.rescue.squad && enemy.camp !== st.quest.contract?.squad)) {
     finishBattle(true);
     return;
   }
@@ -1181,6 +1234,17 @@ function drawCombat() {
   for (const portal of portals) if (inView(portal, camera)) drawPortal(ctx, portal, motion.matches ? 0 : st.tick);
   for (const point of q.objectives) {
     if (inView(point, camera)) drawLandmark(ctx, point, q.phase === 'active' && !point.done, guardsAt(point));
+  }
+  if (q.contract && !q.contract.claimed && !q.contract.done && q.phase !== 'offer' && inView(q.contract, camera)) {
+    drawLandmark(ctx, q.contract, true, guardsAt(q.contract));
+  }
+  for (const point of q.objectives) {
+    if (!point.holding || point.done || !inView(point, camera)) continue;
+    ctx.strokeStyle = '#bfe9c4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 106, 0, Math.PI * 2);
+    ctx.stroke();
   }
   drawQuestActor(q.guide, q.npc, q.sprite, q.phase === 'reported' ? '' : '!', camera);
   if (!q.rescue.done) drawQuestActor(q.rescue, q.rescue.name, 'h_iona', q.rescue.following ? '' : guardsAt(q.rescue) ? '!' : '+', camera);
@@ -1358,9 +1422,19 @@ function updateCombatHUD() {
     offer: 'Gặp ' + q.npc,
     active: q.title + ' · ' + q.objectives.filter(point => point.done).length + '/' + q.objectives.length,
     return: 'Báo lại cho ' + q.npc,
-    reported: st.won ? (st.chapter < CHAPTERS.length ? 'Tìm cổng tím trên minimap' : 'Có thể khám phá tiếp hoặc về sảnh') : st.bossReady ? 'Đến điểm boss' : 'Dẹp các cụm địch',
+    reported: st.won ? (st.chapter < STAGES.length ? 'Tìm cổng tím trên minimap' : 'Có thể khám phá tiếp hoặc về sảnh') : st.bossReady ? 'Đến điểm boss' : 'Dẹp các cụm địch',
   }[q.phase];
-  document.getElementById('quest-hud').textContent = q.rescue.following ? 'Hộ tống về chỗ ' + q.npc : objectiveText;
+  const defense = q.objectives.find(point => point.holding && !point.done);
+  const defenseStatus = defense ? (guardsAt(defense) ? 'Hạ địch tiếp viện' :
+    `Đứng trong vòng bảo vệ · ${Math.ceil(defense.hold / 60)} giây`) : null;
+  document.getElementById('quest-hud').textContent = defenseStatus ??
+    (q.rescue.following ? 'Hộ tống về chỗ ' + q.npc : objectiveText);
+  const contractLabel = document.getElementById('quest-contract');
+  const contract = q.contract;
+  contractLabel.hidden = !contract || contract.claimed || q.phase === 'offer';
+  if (!contractLabel.hidden) contractLabel.textContent = contract.done
+    ? `Báo nhiệm vụ để nhận ${itemFor(contract.item).name}`
+    : `Nhiệm vụ trang bị · ${contract.title}`;
   const interact = document.getElementById('quest-interact');
   const nearby = playable() ? nearbyInteraction() : null;
   interact.hidden = !nearby;
