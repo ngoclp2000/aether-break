@@ -1,0 +1,19 @@
+const HEROES = [
+  { id: 'kael', spr: 'h_kael', name: 'KAEL', role: 'VANGUARD', hp: 160, spd: 4.2, atk: 1.15, glow: '#38BDF8' },
+  { id: 'vex', spr: 'h_vex', name: 'VEX', role: 'PHANTOM', hp: 115, spd: 5.2, atk: 1.05, glow: '#A855F7' },
+  { id: 'lyra', spr: 'h_lyra', name: 'LYRA', role: 'ARCANIST', hp: 130, spd: 4.5, atk: 1.0, glow: '#FACC15' }
+];
+const WEAPONS = [
+  { id: 'sword', spr: 'w_sword', name: 'Đại Kiếm Hỏa Ngục', lv: 1, dmg: 38, range: 82, cd: 22, type: 'melee', color: '#f77622', rarity: 'border-amber-400/60' },
+  { id: 'daggers', spr: 'w_daggers', name: 'Song Đao Bóng Đêm', lv: 1, dmg: 22, range: 60, cd: 11, type: 'melee', color: '#a855f7', rarity: 'border-purple-400/60' },
+  { id: 'gun', spr: 'w_gun', name: 'Súng Lôi Điện', lv: 1, dmg: 26, range: 350, cd: 15, type: 'ranged', color: '#2ce8f5', rarity: 'border-cyan-400/60' },
+  { id: 'spear', spr: 'w_spear', name: 'Thương Huyết Long', lv: 1, dmg: 30, range: 105, cd: 17, type: 'melee', color: '#e43b44', rarity: 'border-rose-400/60' }
+];
+const SKILLS = [
+  { id: 'spin', spr: 's_spin', name: 'Lốc Kiếm', lv: 1, cd: 4.5, color: '#2ce8f5', rarity: 'border-cyan-400/60' },
+  { id: 'bolt', spr: 's_bolt', name: 'Thiên Lôi', lv: 1, cd: 5.5, color: '#fee761', rarity: 'border-amber-400/60' },
+  { id: 'fire', spr: 's_fire', name: 'Hỏa Cầu Nổ', lv: 1, cd: 4.0, color: '#f77622', rarity: 'border-rose-400/60' },
+  { id: 'heal', spr: 's_heal', name: 'Hồi Phục', lv: 1, cd: 8.0, color: '#63c74d', rarity: 'border-emerald-400/60' }
+];
+
+export { HEROES, WEAPONS, SKILLS };

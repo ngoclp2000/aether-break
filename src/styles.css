@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+    body { background: #05060A; color: #F8FAFC; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .no-scroll::-webkit-scrollbar { display: none; }
+    .glass { background: rgba(19, 24, 38, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); }
