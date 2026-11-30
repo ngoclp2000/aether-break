@@ -4,7 +4,7 @@ import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
 import {
   VIEW, createArena, cameraFor, inView,
-  moveInWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal,
+  moveInWorld, canStand, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal,
 } from './arena.js';
 import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec } from './combat.js';
 
@@ -335,6 +335,7 @@ function startBattle(startStage = 1) {
 
   };
   populateCamps();
+  populateQuestGuards();
   drawCombat();
   updateCombatHUD();
   raf = requestAnimationFrame(loop);
@@ -350,21 +351,37 @@ function stopBattle() {
   releaseInputs();
 }
 
-function spawnGroup(formation, site, camp = null) {
-  formation.forEach((kind, index) => {
-    const info = FOES[kind];
-    const angle = index * Math.PI * 2 / formation.length;
-    const gap = formation.length === 1 ? 0 : 44;
-    const x = site.x + Math.cos(angle) * gap, y = site.y + Math.sin(angle) * gap;
-    const tier = st.chapter - 1;
-    const health = Math.round(info.hp * (1 + tier * .055));
-    const damage = Math.round(info.damage * (1 + tier * .034));
-    st.enemies.push({ ...info, kind, boss: Boolean(info.name), hp: health, maxHp: health, damage,
-      x, y, homeX: x, homeY: y, camp, awake: false,
-      cd: 25 + index * 13, side: index % 2 ? -1 : 1, healsLeft: 3, flash: 0, facing: Math.PI / 2, attack: null,
-    });
+function spawnEnemy(kind, { x, y }, camp, index) {
+  const info = FOES[kind];
+  const tier = st.chapter - 1;
+  const health = Math.round(info.hp * (1 + tier * .055));
+  const damage = Math.round(info.damage * (1 + tier * .034));
+  st.enemies.push({ ...info, kind, boss: Boolean(info.name), hp: health, maxHp: health, damage,
+    x, y, homeX: x, homeY: y, camp, awake: false,
+    cd: 25 + index * 13, side: index % 2 ? -1 : 1, healsLeft: 3, flash: 0, facing: Math.PI / 2, attack: null,
   });
 }
+function spawnGroup(formation, site, camp = null) {
+  formation.forEach((kind, index) => {
+    const angle = index * Math.PI * 2 / formation.length;
+    const gap = formation.length === 1 ? 0 : 44;
+    spawnEnemy(kind, { x: site.x + Math.cos(angle) * gap, y: site.y + Math.sin(angle) * gap }, camp, index);
+  });
+}
+function populateQuestGuards() {
+  const { quest, arena } = st;
+  for (const point of [...quest.objectives, quest.rescue]) {
+    if (point.done) continue;
+    const slots = [[-44, 37], [43, 35], [0, 76], [-65, 5], [65, 8], [0, 39]]
+      .map(([dx, dy]) => ({ x: point.x + dx, y: point.y + dy }))
+      .filter(slot => canStand(slot.x, slot.y, arena.props));
+    point.formation.forEach((kind, i) => spawnEnemy(kind, slots[i] ?? point, point.squad, i));
+  }
+}
+function guardsAt(point) {
+  return point.squad ? st.enemies.filter(enemy => enemy.camp === point.squad && enemy.hp > 0).length : 0;
+}
+
 function populateCamps() {
   const [intro, main] = CHAPTERS[st.chapter - 1].waves;
   const groups = [
@@ -455,6 +472,11 @@ function interactQuest() {
   if (!hit) return;
   const q = st.quest;
   if (hit.kind === 'portal') return travelPortal(hit.point);
+  const guards = guardsAt(hit.point);
+  if (guards) {
+    toast(`Hạ ${guards} địch canh trước khi tương tác.`);
+    return;
+  }
   if (hit.kind === 'objective') {
     hit.point.done = true;
     if (q.objectives.every(point => point.done)) q.phase = 'return';
@@ -1109,9 +1131,18 @@ function stepBattle() {
   st.enemies = st.enemies.filter(e => e.hp > 0);
   st.slashes = st.slashes.filter(s => --s.life > 0);
   st.texts = st.texts.filter(t => { t.y -= .65; return --t.life > 0; });
+  if (p.hp <= 0) {
+    if (st.won) {
+      goScreen('lobby');
+      toast('Đã rút về sảnh. Kết quả vượt ải được giữ lại.');
+    } else finishBattle(false);
+    return;
+  }
   if (st.won) return;
-  if (p.hp <= 0) { finishBattle(false); return; }
-  if (st.bossReady && st.enemies.length === 0) { finishBattle(true); return; }
+  if (st.bossReady && !st.enemies.some(enemy => enemy.camp !== st.quest.rescue.squad)) {
+    finishBattle(true);
+    return;
+  }
   checkCamps();
   if (st.xp >= st.goal) {
     st.xp -= st.goal;
@@ -1149,10 +1180,10 @@ function drawCombat() {
   const portals = availablePortals();
   for (const portal of portals) if (inView(portal, camera)) drawPortal(ctx, portal, motion.matches ? 0 : st.tick);
   for (const point of q.objectives) {
-    if (inView(point, camera)) drawLandmark(ctx, point, q.phase === 'active' && !point.done);
+    if (inView(point, camera)) drawLandmark(ctx, point, q.phase === 'active' && !point.done, guardsAt(point));
   }
   drawQuestActor(q.guide, q.npc, q.sprite, q.phase === 'reported' ? '' : '!', camera);
-  if (!q.rescue.done) drawQuestActor(q.rescue, q.rescue.name, 'h_iona', q.rescue.following ? '' : '+', camera);
+  if (!q.rescue.done) drawQuestActor(q.rescue, q.rescue.name, 'h_iona', q.rescue.following ? '' : guardsAt(q.rescue) ? '!' : '+', camera);
   for (const enemy of st.enemies) {
     if (!enemy.attack || !inView(enemy, camera, 330)) continue;
     const { angle, end, time, style, reach, duration, rage, target } = enemy.attack;
@@ -1287,7 +1318,7 @@ function drawCombat() {
   ctx.font = 'bold 13px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
   st.texts.forEach(t => { ctx.fillStyle = t.c; ctx.fillText(t.txt, t.x, t.y); });
   ctx.restore();
-  drawMap(ctx, camera, st.p, st.camps, st.bossReady, st.quest, st.arena.region, portals);
+  drawMap(ctx, camera, st.p, st.camps, st.bossReady, st.quest, st.arena.region, portals, guardsAt);
   ctx.restore();
 }
 
@@ -1333,7 +1364,10 @@ function updateCombatHUD() {
   const interact = document.getElementById('quest-interact');
   const nearby = playable() ? nearbyInteraction() : null;
   interact.hidden = !nearby;
-  if (nearby) interact.textContent = 'X · ' + nearby.label;
+  if (nearby) {
+    const guards = guardsAt(nearby.point);
+    interact.textContent = guards ? `Còn ${guards} địch canh` : 'X · ' + nearby.label;
+  }
   const ub = document.getElementById('c-ult-btn');
   const special = SIGNATURES[p.hero.id];
   ub.setAttribute('aria-label', special.title);

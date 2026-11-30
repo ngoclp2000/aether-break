@@ -45,13 +45,24 @@ const chapterQuests = [
   },
 ];
 
+// Each encounter is anchored to its own objective and alerts only its own squad.
+const patrols = [
+  [['guard', 'slime'], ['guard', 'caster'], ['guard', 'hound']],
+  [['guard', 'hound'], ['guard', 'sniper', 'caster'], ['guard', 'hound']],
+  [['spore', 'hound', 'guard'], ['guard', 'spore', 'mender'], ['hound', 'spore']],
+  [['guard', 'sniper', 'caster'], ['guard', 'guard', 'mender'], ['guard', 'sniper']],
+  [['guard', 'sniper', 'hound'], ['guard', 'spore', 'sniper'], ['guard', 'hound', 'sniper']],
+  [['guard', 'spore', 'mender'], ['guard', 'sniper', 'hound'], ['guard', 'caster', 'hound']],
+];
+
 export function makeQuest(chapter) {
   const data = chapterQuests[chapter - 1];
   const [name, line] = data.rescue;
   const region = regionFor(chapter - 1);
+  const teams = patrols[chapter - 1];
   return {
     ...data, phase: 'offer', guide: region.guide,
-    objectives: data.locations.map(([name, action, kind], index) => ({ ...region.objectives[index], name, action, kind, done: false })),
-    rescue: { ...region.rescue, name, line, done: false, reported: false },
+    objectives: data.locations.map(([name, action, kind], index) => ({ ...region.objectives[index], name, action, kind, done: false, squad: `quest-${index}`, formation: teams[index] })),
+    rescue: { ...region.rescue, name, line, done: false, reported: false, squad: 'rescue', formation: teams[2] },
   };
 }

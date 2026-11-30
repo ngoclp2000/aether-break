@@ -240,19 +240,23 @@ export function inView(point, camera, margin = 145) {
     point.y >= camera.y - margin && point.y <= camera.y + VIEW.height + margin;
 }
 
-export function moveInWorld(actor, dx, dy, props, radius = 10, record = null) {
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 9));
-  const clear = (x, y) => !props.some(prop => {
+export function canStand(x, y, props, radius = 10) {
+  if (x < WORLD.edge || x > WORLD.width - WORLD.edge || y < WORLD.edge || y > WORLD.height - WORLD.edge) return false;
+  return !props.some(prop => {
     if (prop.width) return x + radius > prop.x && x - radius < prop.x + prop.width &&
       y + radius > prop.y && y - radius < prop.y + prop.height;
     const dx = prop.x - x, dy = prop.y - y;
     return dx * dx + dy * dy < (prop.radius + radius) ** 2;
   });
+}
+
+export function moveInWorld(actor, dx, dy, props, radius = 10, record = null) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 9));
   for (let step = 0; step < steps; step++) {
     const x = clamp(actor.x + dx / steps, WORLD.edge, WORLD.width - WORLD.edge);
     const y = clamp(actor.y + dy / steps, WORLD.edge, WORLD.height - WORLD.edge);
-    if (clear(x, actor.y)) actor.x = x;
-    if (clear(actor.x, y)) actor.y = y;
+    if (canStand(x, actor.y, props, radius)) actor.x = x;
+    if (canStand(actor.x, y, props, radius)) actor.y = y;
     if (record) record(actor.x, actor.y);
   }
 }
@@ -306,7 +310,7 @@ export function drawFauna(ctx, fauna, camera, tick) {
   }
 }
 
-export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, portals) {
+export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, portals, guardsAt) {
   ctx.save();
   const rect = pixels(ctx);
   rect(306, 113, 84, 92, '#0d1722d9');
@@ -327,19 +331,19 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
   if (quest.phase !== 'reported') {
     rect(x(quest.guide.x) - 2, y(quest.guide.y) - 2, 4, 4, '#f8dc8b');
     if (quest.phase === 'active') for (const point of quest.objectives) {
-      if (!point.done) rect(x(point.x) - 2, y(point.y) - 2, 4, 4, '#f8dc8b');
+      if (!point.done) rect(x(point.x) - 2, y(point.y) - 2, 4, 4, guardsAt(point) ? '#ff8d73' : '#f8dc8b');
     }
   }
-  if (!quest.rescue.done) rect(x(quest.rescue.x), y(quest.rescue.y), 3, 3, '#8ae7bd');
+  if (!quest.rescue.done) rect(x(quest.rescue.x), y(quest.rescue.y), 3, 3, guardsAt(quest.rescue) ? '#ff8d73' : '#8ae7bd');
   for (const portal of portals) rect(x(portal.x) - 2, y(portal.y) - 3, 5, 6, '#cea0ff');
   rect(x(actor.x) - 2, y(actor.y) - 2, 5, 5, '#94f5ff');
   ctx.restore();
 }
 
-export function drawLandmark(ctx, point, active) {
+export function drawLandmark(ctx, point, active, guarded) {
   const p = pixels(ctx);
   const { x, y, kind } = point;
-  const accent = active ? '#f6cc7e' : '#79c7ab';
+  const accent = guarded ? '#fc8e7a' : active ? '#f6cc7e' : '#79c7ab';
   p(x - 75, y - 28, 150, 36, '#0d17248c');
   p(x - 57, y - 31, 114, 25, '#354856');
   p(x - 52, y - 9, 104, 4, '#72878a');
