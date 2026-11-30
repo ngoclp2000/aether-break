@@ -1873,19 +1873,19 @@ function drawCombat() {
   // Render the locked attack direction or the next direction while aiming.
   const p = st.p;
   const action = p.action?.age < p.action?.windup ? p.action : null;
-  if (action?.aimTarget?.hp > 0) {
-    drawAimMark(action.type === 'bolt' ? { ...action.center, size: action.aimTarget.size } : action.aimTarget);
-  }
+  if (action?.aimTarget?.hp > 0 && action.type !== 'bolt') drawAimMark(action.aimTarget);
   const preview = aimPress?.preview;
   if (preview && (aimPress.drag || !action)) {
     const { angle, target } = aimSolution(p, preview.aimRange, aimPress.drag?.angle);
     const reach = preview.ground && target ? Math.hypot(target.x - p.x, target.y - p.y) : preview.reach;
-    drawPlayerDirection(ctx, p, angle, Math.max(30, reach), '#d6ffdd', preview.arc);
+    drawPlayerDirection(ctx, p, angle, reach, preview);
   } else if (action) {
     const reach = action.range ?? DIRECTIONAL_REACH[action.type];
     const boltRange = action.type === 'bolt' ? Math.hypot(action.center.x - p.x, action.center.y - p.y) : null;
     const angle = boltRange ? Math.atan2(action.center.y - p.y, action.center.x - p.x) : action.angle;
-    if (reach) drawPlayerDirection(ctx, p, angle, Math.max(30, boltRange ?? reach), '#d6ffdd', action.arc);
+    if (reach) drawPlayerDirection(ctx, p, angle, boltRange ?? reach, {
+      arc: action.arc, ground: action.type === 'bolt',
+    });
   }
   if (action?.radius && !['barrage', 'fire', 'chain'].includes(action.type)) {
     const travel = ['blink', 'shadow'].includes(action.type) ? DIRECTIONAL_REACH[action.type] : 0;
@@ -1939,16 +1939,17 @@ function drawCombat() {
 }
 
 function drawAimMark(target) {
-  const r = target.size / 2 + 5;
+  const r = target.size / 2 + 3;
   ctx.save();
   ctx.translate(Math.round(target.x), Math.round(target.y));
-  ctx.strokeStyle = '#d5ffdf';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#e5fae6';
+  ctx.lineWidth = 1.25;
+  ctx.globalAlpha = .82;
   ctx.beginPath();
   for (const x of [-1, 1]) for (const y of [-1, 1]) {
-    ctx.moveTo(x * (r - 7), y * r);
+    ctx.moveTo(x * (r - 4), y * r);
     ctx.lineTo(x * r, y * r);
-    ctx.lineTo(x * r, y * (r - 7));
+    ctx.lineTo(x * r, y * (r - 4));
   }
   ctx.stroke();
   ctx.restore();
