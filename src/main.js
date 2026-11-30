@@ -14,11 +14,12 @@ import { ACTS, ROUTES, campaignEnding } from './campaign.js';
 import { STAGES, STAGES_PER_ACT, choiceStage, stageScene } from './stages.js';
 import { regionFor } from './regions.js';
 import { makeQuest } from './quests.js';
+import { guideLines, fieldHint } from './quest-dialogue.js';
 import { EXPEDITIONS, COURIER_RESCUE, COURIER_RETURN, missionOutcome, stageDevices, waterZones } from './expedition.js';
 import { PUMP_STATION, PIPE_JUNCTION, DEEP_SLUICE, PUMP_ROUTES, FORGE_PLANS, pumpField } from './pump-route.js';
-import { draggedAim, targetInCone } from './touch-aim.js';
+import { draggedAim, easeAim, targetInCone } from './touch-aim.js';
 import { DIRECTIONAL_REACH, drawPlayerDirection } from './player-cues.js';
-import { STARTER_WEAPONS, BLESSINGS, draftChoices } from './progression.js';
+import { STARTER_WEAPONS, BLESSINGS, DRAFT_SUMMARIES, draftChoices } from './progression.js';
 import { SIGNATURES, burstParticles } from './hero-skills.js';
 
 const storyHeroes = ['kael', 'vex', 'lyra'];
@@ -735,13 +736,56 @@ function nearbyInteraction() {
     .filter(entry => entry.distance <= 66)
     .sort((a, b) => a.distance - b.distance)[0];
 }
-function showQuestDialog(speaker, line) {
+function showQuestDialog(speaker, line, { sprite, context = '', topics = [], primary, primaryLabel = 'Tiếp tục' } = {}) {
   st.paused = st.questDialog = true;
   releaseInputs();
   document.getElementById('quest-speaker').textContent = speaker;
-  document.getElementById('quest-dialog-text').textContent = line;
+  document.getElementById('quest-context').textContent = context;
+  const portrait = document.getElementById('quest-portrait');
+  portrait.hidden = !sprite;
+  if (sprite) portrait.src = DATA_URLS[sprite];
+  const body = document.getElementById('quest-dialog-text');
+  body.textContent = line;
+  const options = document.getElementById('quest-topics');
+  options.hidden = !topics.length;
+  const buttons = topics.map(([label, answer]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = () => {
+      for (const topic of buttons) topic.setAttribute('aria-pressed', String(topic === button));
+      body.textContent = answer;
+    };
+    return button;
+  });
+  options.replaceChildren(...buttons);
+  const action = document.getElementById('quest-primary');
+  action.textContent = primaryLabel;
+  action.onclick = primary ?? closeQuestDialog;
+  document.getElementById('quest-leave').hidden = !primary;
   openOverlay('quest-dialog');
   document.getElementById('quest-interact').hidden = true;
+}
+function talkToGuide(quest, line, offer = false) {
+  const stage = STAGES[st.chapter - 1];
+  const [opening, history] = guideLines(st.chapter, stage);
+  const routeHint = quest.expedition && (offer || quest.phase === 'active') ? quest.brief : fieldHint(quest);
+  const topics = [['Việc cần làm', routeHint], ['Chuyện ở đây', history]];
+  const contract = quest.contract;
+  const rewards = [];
+  if (st.chapter === PUMP_STATION) rewards.push('Đưa Định về đây. Anh ấy giữ bản vẽ Lõi Dội Va cho búa của Soren.');
+  if (st.chapter === PIPE_JUNCTION) rewards.push('Nếu thông được Lối kho tời, tôi sẽ giao bản vẽ Dây Cung Xuyên Tuyến cho Iona.');
+  if (contract && !contract.claimed) rewards.push(`${contract.objective}, rồi đem về đây. Tôi sẽ đưa bạn ${itemFor(contract.item).name}.`);
+  if (rewards.length) topics.splice(1, 0, ['Phần thưởng', rewards.join(' ')]);
+  showQuestDialog(quest.npc, line || opening, {
+    sprite: quest.sprite, context: quest.title, topics,
+    primaryLabel: offer ? 'Nhận nhiệm vụ' : 'Quay lại',
+    primary: offer ? () => {
+      quest.phase = 'active';
+      closeQuestDialog();
+    } : null,
+  });
 }
 function closeQuestDialog() {
   if (!st?.questDialog) return;
@@ -756,7 +800,12 @@ function interactQuest() {
   if (hit.kind === 'portal') return travelPortal(hit.point);
   if (hit.kind === 'device') return useDevice(hit.point);
   if (hit.kind === 'courier') return sendCourier();
-  if (hit.kind === 'mechanic') return showQuestDialog(st.mechanic.name, st.mechanic.line);
+  if (hit.kind === 'mechanic') return showQuestDialog(st.mechanic.name, st.mechanic.line, {
+    sprite: 'h_soren', context: 'Thang hàng', topics: [
+      ['Thang đi đâu?', 'Thang đưa bạn tới sát kho tời. Dùng thang bên kho để quay về đây.'],
+      ['Có gì trong kho?', 'Lính khiên che cho Trụ Khiên trong lối hẹp. Nếu thấy sợi sáng nối hai con, đánh vào con ở đầu bên kia.'],
+    ],
+  });
   if (hit.kind === 'extract') {
     if (q.rescue.following) return toast('Đưa người đang đi cùng về trạm trước.');
     q.extracted = true;
@@ -785,19 +834,26 @@ function interactQuest() {
     return;
   }
   if (hit.kind === 'rescue') {
-    q.rescue.following = true;
-    q.rescue.trail = [{ x: st.p.x, y: st.p.y }];
-    q.rescue.cursor = 0;
-    showQuestDialog(q.rescue.name, q.rescue.line + ' Tôi sẽ theo bạn tới ' + q.npc + '.');
+    showQuestDialog(q.rescue.name, q.rescue.line, {
+      sprite: q.rescue.sprite, context: 'Hộ tống', topics: [
+        ['Đi bằng lối nào?', `Dẫn tôi về chỗ ${q.npc}. Tôi sẽ bám đường bạn đi, kể cả khi phải vòng qua chốt gác.`],
+      ],
+      primaryLabel: 'Đi theo tôi',
+      primary: () => {
+        q.rescue.following = true;
+        q.rescue.trail = [{ x: st.p.x, y: st.p.y }];
+        q.rescue.cursor = 0;
+        closeQuestDialog();
+      },
+    });
     return;
   }
+  if (q.phase === 'offer') return talkToGuide(q, '', true);
   const lines = [];
-  if (q.phase === 'offer') {
-    q.phase = 'active';
-    lines.push(q.brief);
-    if (q.contract && !q.contract.claimed) lines.push(`Tôi còn việc “${q.contract.title}”. ${q.contract.objective}, rồi quay lại nhận ${itemFor(q.contract.item).name}.`);
+  if (q.phase === 'active') {
+    const remaining = q.objectives.filter(point => !point.done).length;
+    if (remaining) lines.push(`Còn ${remaining} điểm trên bản đồ. Tôi sẽ đợi ở đây.`);
   }
-  else if (q.phase === 'active') lines.push(q.brief);
   else if (q.phase === 'return' && q.expedition?.goal === 'rescue' && !q.rescue.done) {
     lines.push(`Lối đã mở. Tìm ${q.rescue.name} trên bản đồ rồi dẫn về đây.`);
   }
@@ -834,7 +890,7 @@ function interactQuest() {
     saveProfile();
     lines.push('Cảm ơn đã dẫn người về. Nhận 36 vàng và 1 mảnh Aether.');
   }
-  showQuestDialog(q.npc, lines.join(' ') || 'Theo dấu trên bản đồ. Tôi sẽ đợi ở đây.');
+  talkToGuide(q, lines.join(' ') || 'Theo dấu trên bản đồ. Tôi sẽ đợi ở đây.');
 }
 
 function finishObjective(point) {
@@ -933,9 +989,14 @@ function resumeGame() {
 function showDraft() {
   st.paused = st.draft = true;
   st.draftOptions = draftChoices(st.blessings, st.level, Boolean(loadout.s1 || loadout.s2));
+  document.getElementById('draft-title').textContent = `Lên cấp ${st.level}`;
   document.getElementById('draft-choices').innerHTML = st.draftOptions.map(id => {
     const [name, effect] = BLESSINGS[id];
-    return `<button onclick="pickBuff('${id}')" class="draft-choice"><strong>${name}</strong><span>${effect}</span></button>`;
+    const summary = DRAFT_SUMMARIES[id];
+    const text = (curW().type === 'ranged' && summary.ranged) || summary.text;
+    return `<button onclick="pickBuff('${id}')" class="draft-choice" title="${effect}">
+      <img src="${DATA_URLS[summary.icon]}" class="pixel" alt="">
+      <span><strong>${name}</strong><small>${text}</small></span></button>`;
   }).join('');
   releaseInputs();
   openOverlay('ov-draft');
@@ -1669,9 +1730,10 @@ function stepBattle() {
   if (!p.chainTime) p.chain = 0;
   st.shake *= .82;
   if (st.comboT > 0) st.comboT--; else st.combo = 0;
+  if (aimPress?.drag) applyAimAngle(easeAim(aimPress.angle, aimPress.drag.angle));
   if (aimPress?.attack && !atkHold && st.tick >= aimPress.readyAt) atkHold = true;
   if (!p.action && (atkHold || keys.KeyJ || p.buffer > 0)) {
-    const angle = aimPress?.attack ? aimPress.drag?.angle : p.buffer > 0 ? p.bufferAngle : null;
+    const angle = aimPress?.attack ? aimPress.angle : p.buffer > 0 ? p.bufferAngle : null;
     triggerAtk(angle);
     if (p.action) {
       p.buffer = 0;
@@ -1691,7 +1753,7 @@ function stepBattle() {
     const wading = st.water.some(zone => zone.current && Math.hypot(p.x - zone.x, p.y - zone.y) <= zone.radius);
     const speed = p.spd * (wading ? .8 : 1) * (p.action || p.guard > 0 ? .36 : 1);
     movePlayer(direction.x * speed / Math.max(1, length), direction.y * speed / Math.max(1, length));
-    if (!p.action) face(p, aimPress?.drag?.angle ?? Math.atan2(direction.y, direction.x));
+    if (!p.action) face(p, aimPress?.angle ?? Math.atan2(direction.y, direction.x));
   }
   p.moveX = p.x - before.x;
   p.moveY = p.y - before.y;
@@ -1876,7 +1938,7 @@ function drawCombat() {
   if (action?.aimTarget?.hp > 0 && action.type !== 'bolt') drawAimMark(action.aimTarget);
   const preview = aimPress?.preview;
   if (preview && (aimPress.drag || !action)) {
-    const { angle, target } = aimSolution(p, preview.aimRange, aimPress.drag?.angle);
+    const { angle, target } = aimSolution(p, preview.aimRange, aimPress.angle);
     const reach = preview.ground && target ? Math.hypot(target.x - p.x, target.y - p.y) : preview.reach;
     drawPlayerDirection(ctx, p, angle, reach, preview);
   } else if (action) {
@@ -2110,13 +2172,17 @@ function moveAim(event) {
   press.button.classList.add('is-aiming');
   press.button.style.setProperty('--aim-x', `${drag.x}px`);
   press.button.style.setProperty('--aim-y', `${drag.y}px`);
-  press.button.style.setProperty('--aim-angle', `${drag.angle}rad`);
+  if (press.angle === undefined) applyAimAngle(drag.angle);
+}
+function applyAimAngle(angle) {
+  aimPress.angle = angle;
+  aimPress.button.style.setProperty('--aim-angle', `${angle}rad`);
   const p = st.p;
-  if (press.attack && p.action?.weapon && p.action.age < p.action.windup) {
-    p.action.angle = drag.angle;
+  if (aimPress.attack && p.action?.weapon && p.action.age < p.action.windup) {
+    p.action.angle = angle;
     p.action.aimTarget = null;
-    face(p, drag.angle);
-  } else if (!p.action) face(p, drag.angle);
+    face(p, angle);
+  } else if (!p.action) face(p, angle);
 }
 function clearAim() {
   const press = aimPress;
@@ -2130,7 +2196,7 @@ function finishAim(event, cast) {
   const press = aimPress;
   if (press?.pointer !== event.pointerId) return;
   if (cast) moveAim(event);
-  const angle = press.drag?.angle ?? null;
+  const angle = press.angle ?? null;
   clearAim();
   if (!cast || !playable()) return;
   if (angle !== null) st.p.touchFacing = angle;

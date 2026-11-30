@@ -24,3 +24,9 @@ export function draggedAim(startX, startY, x, y) {
   const scale = Math.min(1, 13 / distance);
   return { angle: Math.atan2(dy, dx), x: dx * scale, y: dy * scale };
 }
+
+export function easeAim(current, desired) {
+  const offset = Math.atan2(Math.sin(desired - current), Math.cos(desired - current));
+  if (Math.abs(offset) < .015) return desired;
+  return current + Math.max(-.42, Math.min(.42, offset * .35));
+}

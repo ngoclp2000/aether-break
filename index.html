@@ -172,11 +172,18 @@
         <canvas id="minimap" width="84" height="92" aria-label="Bản đồ nhỏ"></canvas>
       </div>
       <button id="quest-interact" onclick="interactQuest()" hidden class="quiet-button"></button>
-      <div id="quest-dialog" class="hidden absolute inset-0 z-40 flex flex-col overflow-auto bg-slate-950/70 p-4">
-        <div class="my-auto rounded-2xl border border-amber-300/50 bg-[#182034] p-5 space-y-3">
-          <p id="quest-speaker" class="font-pixel text-xl text-amber-200"></p>
-          <p id="quest-dialog-text" class="text-sm leading-relaxed text-slate-200"></p>
-          <button onclick="closeQuestDialog()" class="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-bold">Tiếp tục</button>
+      <div id="quest-dialog" class="hidden" aria-describedby="quest-dialog-text">
+        <div class="dialogue-sheet">
+          <header class="dialogue-speaker">
+            <img id="quest-portrait" class="pixel" alt="" hidden>
+            <div><h2 id="quest-speaker"></h2><p id="quest-context"></p></div>
+          </header>
+          <p id="quest-dialog-text" aria-live="polite"></p>
+          <div id="quest-topics" role="group" aria-label="Chủ đề đối thoại" hidden></div>
+          <div class="dialogue-actions">
+            <button id="quest-leave" type="button" class="quiet-button" onclick="closeQuestDialog()" hidden>Để sau</button>
+            <button id="quest-primary" type="button" class="primary-button">Tiếp tục</button>
+          </div>
         </div>
       </div>
       <!-- JOYSTICK LEFT -->
@@ -211,12 +218,14 @@
       </div>
 
       <!-- [07] DRAFT BUFF OVERLAY (CHỌN BUFF GIỮA ẢI) -->
-      <div id="ov-draft" class="hidden absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex flex-col p-4 gap-3">
-        <div class="text-center">
-
-          <h2 id="draft-title" class="font-pixel text-2xl font-bold">Chọn một nâng cấp</h2>
+      <div id="ov-draft" class="hidden" aria-describedby="draft-instruction">
+        <div class="draft-sheet">
+          <header class="draft-heading">
+            <h2 id="draft-title"></h2>
+            <p id="draft-instruction">Chọn 1 hiệu ứng cho ải này</p>
+          </header>
+          <div id="draft-choices"></div>
         </div>
-        <div id="draft-choices" class="space-y-2.5"></div>
       </div>
 
       <!-- [08] PAUSE OVERLAY -->
