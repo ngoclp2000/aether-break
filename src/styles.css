@@ -14,8 +14,18 @@
   outline-offset: 3px;
 }
 
-#scr-combat button {
+#game-canvas,
+#combat-hud button,
+#combat-actions button {
   touch-action: none;
+}
+
+html:has(#scr-combat:not(.hidden)) {
+  overscroll-behavior: none;
+}
+
+#scr-combat img {
+  -webkit-user-drag: none;
 }
 
 #c-hp-bar, #c-boss-bar, #run-xp {

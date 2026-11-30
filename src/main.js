@@ -320,7 +320,7 @@ function stopBattle() {
   cancelAnimationFrame(raf);
   lastFrame = null;
   accumulated = 0;
-  atkHold = false;
+  releaseInputs();
 }
 
 function spawnWave(n) {
@@ -351,6 +351,7 @@ function swapWeapon() {
 function openPause() {
   if (!playable()) return;
   st.paused = st.pauseMenu = true;
+  releaseInputs();
   document.getElementById('ov-pause').classList.remove('hidden');
 }
 function resumeGame() {
@@ -360,6 +361,7 @@ function resumeGame() {
 }
 function showDraft() {
   st.paused = st.draft = true;
+  releaseInputs();
   document.getElementById('ov-draft').classList.remove('hidden');
 }
 function pickBuff(type) {
@@ -969,37 +971,85 @@ function updateCombatHUD() {
 
 // ==================== 6. INPUTS ====================
 const jz = document.getElementById('joy-zone'), jk = document.getElementById('joy-knob');
-jz.addEventListener('pointerdown', e => {
-  jz.setPointerCapture(e.pointerId);
-  const r = document.getElementById('joy-base').getBoundingClientRect();
-  joy.active = true; joy.sx = r.left + r.width/2; joy.sy = r.top + r.height/2;
-  moveJ(e.clientX, e.clientY);
+const ab = document.getElementById('btn-atk');
+let joyPointer = null, attackPointer = null;
+
+jz.addEventListener('pointerdown', event => {
+  if (!playable() || joyPointer !== null || event.button !== 0) return;
+  joyPointer = event.pointerId;
+  jz.setPointerCapture(joyPointer);
+  const bounds = document.getElementById('joy-base').getBoundingClientRect();
+  joy.active = true;
+  joy.sx = bounds.left + bounds.width / 2;
+  joy.sy = bounds.top + bounds.height / 2;
+  moveJ(event);
 });
-jz.addEventListener('pointermove', e => { if (joy.active) moveJ(e.clientX, e.clientY); });
+jz.addEventListener('pointermove', event => {
+  if (event.pointerId === joyPointer) moveJ(event);
+});
+
 function resetJoystick() {
+  const pointer = joyPointer;
+  joyPointer = null;
+  if (pointer !== null && jz.hasPointerCapture(pointer)) jz.releasePointerCapture(pointer);
   joy.active = false;
   joy.vx = 0;
   joy.vy = 0;
-  jk.style.transform = 'translate(0,0)';
+  jk.style.transform = '';
 }
-jz.addEventListener('lostpointercapture', resetJoystick);
-function moveJ(cx, cy) {
-  let dx = cx - joy.sx, dy = cy - joy.sy, d = Math.hypot(dx, dy);
-  if (d > 36) { dx = (dx/d)*36; dy = (dy/d)*36; }
-  jk.style.transform = `translate(${dx}px,${dy}px)`;
-  joy.vx = dx/36; joy.vy = dy/36;
+function moveJ(event) {
+  const dx = event.clientX - joy.sx, dy = event.clientY - joy.sy;
+  const scale = Math.max(36, Math.hypot(dx, dy));
+  joy.vx = dx / scale;
+  joy.vy = dy / scale;
+  jk.style.transform = `translate(${joy.vx * 36}px,${joy.vy * 36}px)`;
 }
-const ab = document.getElementById('btn-atk');
+function resetAttack() {
+  const pointer = attackPointer;
+  attackPointer = null;
+  if (pointer !== null && ab.hasPointerCapture(pointer)) ab.releasePointerCapture(pointer);
+  atkHold = false;
+}
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  jz.addEventListener(type, event => {
+    if (event.pointerId === joyPointer) resetJoystick();
+  });
+  ab.addEventListener(type, event => {
+    if (event.pointerId === attackPointer) resetAttack();
+  });
+}
 ab.addEventListener('pointerdown', event => {
-  ab.setPointerCapture(event.pointerId);
+  if (!playable() || attackPointer !== null || event.button !== 0) return;
+  attackPointer = event.pointerId;
+  ab.setPointerCapture(attackPointer);
   atkHold = true;
   triggerAtk();
 });
-ab.addEventListener('lostpointercapture', () => atkHold = false);
 ab.addEventListener('click', event => { if (!event.detail) triggerAtk(); });
-ab.addEventListener('pointerup', () => atkHold = false);
-ab.addEventListener('pointerleave', () => atkHold = false);
-ab.addEventListener('pointercancel', () => atkHold = false);
+
+function releaseInputs() {
+  for (const code of Object.keys(keys)) delete keys[code];
+  resetAttack();
+  resetJoystick();
+}
+
+const combatScreen = document.getElementById('scr-combat');
+const gameKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'Space', 'KeyE', 'KeyR', 'KeyQ', 'KeyF']);
+const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
+const zoomKeys = new Set(['+', '=', '-', '0', 'Add', 'Subtract']);
+const zoomCodes = new Set(['Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0']);
+
+// Safari emits gesture events, while Chromium reports trackpad pinch as Ctrl+wheel.
+for (const type of ['wheel', 'gesturestart', 'gesturechange', 'gestureend']) {
+  window.addEventListener(type, event => {
+    if (playable()) event.preventDefault();
+  }, { passive: false });
+}
+for (const type of ['dblclick', 'contextmenu', 'dragstart', 'auxclick']) {
+  combatScreen.addEventListener(type, event => {
+    if (playable()) event.preventDefault();
+  });
+}
 
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && !document.getElementById('chapter-intro').classList.contains('hidden')) {
@@ -1011,10 +1061,25 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (!st?.run) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) {
+    if (playable() && (e.ctrlKey || e.metaKey) && (zoomKeys.has(e.key) || zoomCodes.has(e.code))) {
+      e.preventDefault();
+    }
+    return;
+  }
+  if (e.code === 'Escape' && !e.repeat) {
+    st.pauseMenu ? resumeGame() : openPause();
+    return;
+  }
+  if (!playable()) return;
+  if (scrollKeys.has(e.code)) {
+    e.preventDefault();
+    return;
+  }
+  if (!gameKeys.has(e.code)) return;
+  e.preventDefault();
   keys[e.code] = true;
-  if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
-  if (e.code === 'Escape') st.pauseMenu ? resumeGame() : openPause();
   if (e.code === 'Space') triggerDash();
   if (e.code === 'KeyE') triggerSkill(1);
   if (e.code === 'KeyR') triggerSkill(2);
@@ -1022,10 +1087,9 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyF') triggerUlt();
 });
 window.addEventListener('keyup', e => keys[e.code] = false);
-window.addEventListener('blur', () => {
-  for (const code of Object.keys(keys)) delete keys[code];
-  atkHold = false;
-  resetJoystick();
+window.addEventListener('blur', releaseInputs);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseInputs();
 });
 
 // Handlers shared by the template and its dynamically rendered controls.
