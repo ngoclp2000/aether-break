@@ -56,7 +56,9 @@
         <!-- Hero Showcase -->
         <div class="flex-1 flex flex-col items-center justify-center relative z-10">
           <span id="lb-role" class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/10 text-sky-300">VANGUARD</span>
+          <p id="hero-progression" class="text-[10px] text-cyan-300"></p>
           <h1 id="lb-name" class="font-pixel text-4xl font-bold tracking-wider mt-0.5">KAEL</h1>
+          <button id="kael-stance" onclick="cycleStance()" class="mt-1 rounded-lg border border-cyan-400/50 bg-slate-950/80 px-2 py-1.5 text-xs text-cyan-200">Kael · Xung kích ⇄</button>
 
           <div class="w-full flex items-center justify-between px-2 my-2">
             <button onclick="cycleHero(-1)" class="w-10 h-10 rounded-full bg-[#131826] border border-white/10 active:scale-90 flex items-center justify-center text-lg cursor-pointer">‹</button>
@@ -106,7 +108,7 @@
               <span id="lb-stage-num" class="font-pixel text-lg font-bold text-indigo-400 leading-none">1-3</span>
             </button>
             <button onclick="goScreen('combat')" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500 active:scale-[0.98] shadow-lg shadow-rose-500/25 flex items-center justify-center gap-3 cursor-pointer">
-              <span class="font-pixel text-2xl tracking-wider font-bold">PLAY</span>
+              <span class="font-pixel text-2xl tracking-wider font-bold">VÀO ẢI</span>
               <span class="text-base">▶</span>
             </button>
           </div>
@@ -290,23 +292,24 @@
       <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
         <div class="flex-1 max-w-[175px] glass p-2 rounded-2xl space-y-1">
           <div class="flex justify-between font-mono text-[10px] font-bold">
-            <span id="c-name">KAEL</span>
+            <span id="c-name">KAEL</span> <span id="run-level" class="text-cyan-300">Cấp trận 1</span>
             <span id="c-hp-txt" class="text-emerald-400 tabular">160/160</span>
           </div>
           <div class="h-2 bg-slate-900 rounded-full overflow-hidden"><div id="c-hp-bar" class="h-full bg-emerald-400" style="width:100%"></div></div>
+          <div class="h-1 rounded-full bg-slate-900 overflow-hidden"><div id="run-xp" class="h-full bg-cyan-400" style="width:0%"></div></div>
           <div class="h-1 bg-slate-900 rounded-full overflow-hidden"><div id="c-ult-bar" class="h-full bg-amber-400" style="width:0%"></div></div>
         </div>
         <div class="flex items-center gap-1.5">
           <div id="c-combo" class="hidden px-2 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 font-pixel text-sm text-amber-300 tabular">0x</div>
           <div class="px-2.5 py-1.5 rounded-xl glass font-mono text-[11px] font-bold text-indigo-400" id="c-stage">1/3</div>
-          <button onclick="openPause()" class="pointer-events-auto w-8 h-8 rounded-xl glass flex items-center justify-center font-mono text-xs font-bold cursor-pointer">||</button>
+          <button onclick="openPause()" aria-label="Tạm dừng" class="pointer-events-auto w-8 h-8 rounded-xl glass flex items-center justify-center font-mono text-xs font-bold cursor-pointer">||</button>
         </div>
       </div>
 
       <!-- BOSS BAR -->
       <div id="c-boss-hud" class="hidden absolute top-16 left-4 right-4 glass px-3 py-1.5 rounded-xl border-rose-500/30 pointer-events-none">
         <div class="flex justify-between font-mono text-[10px] font-bold text-rose-400 mb-1">
-          <span>BOSS MA VƯƠNG</span><span id="c-boss-txt" class="tabular">550</span>
+          <span>HỘ VỆ TRẠM PHONG ẤN</span><span id="c-boss-txt" class="tabular">550</span>
         </div>
         <div class="h-2 bg-slate-950 rounded-full overflow-hidden"><div id="c-boss-bar" class="h-full bg-gradient-to-r from-rose-600 to-amber-500" style="width:100%"></div></div>
       </div>
@@ -320,24 +323,24 @@
 
       <!-- ARC ACTION CLUSTER RIGHT (PIXEL SPRITES!) -->
       <div class="absolute bottom-5 right-4 w-48 h-48 pointer-events-none">
-        <button onclick="swapWeapon()" class="pointer-events-auto absolute top-0 right-1 w-11 h-11 rounded-full glass border-cyan-400/50 active:scale-90 flex flex-col items-center justify-center cursor-pointer">
+        <button onclick="swapWeapon()" aria-label="Đổi vũ khí" class="pointer-events-auto absolute top-0 right-1 w-11 h-11 rounded-full glass border-cyan-400/50 active:scale-90 flex flex-col items-center justify-center cursor-pointer">
           <img id="c-w-img" class="pixel w-6 h-6" />
           <span class="text-[8px] font-mono text-cyan-300 leading-none">⇄</span>
         </button>
-        <button id="c-ult-btn" onclick="triggerUlt()" class="pointer-events-auto absolute top-3 left-11 w-12 h-12 rounded-full glass border-amber-400/40 active:scale-90 flex items-center justify-center font-pixel text-sm text-amber-300 opacity-45 cursor-pointer">ULT</button>
-        <button onclick="triggerSkill(2)" class="pointer-events-auto absolute top-14 left-1 w-12 h-12 rounded-full glass border-rose-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
+        <button id="c-ult-btn" onclick="triggerUlt()" aria-label="Tuyệt kỹ" class="pointer-events-auto absolute top-3 left-11 w-12 h-12 rounded-full glass border-amber-400/40 active:scale-90 flex items-center justify-center font-pixel text-sm text-amber-300 opacity-45 cursor-pointer">ULT</button>
+        <button onclick="triggerSkill(2)" aria-label="Kỹ năng 2" class="pointer-events-auto absolute top-14 left-1 w-12 h-12 rounded-full glass border-rose-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
           <img id="c-s2-img" class="pixel w-8 h-8 rounded-lg" />
           <div id="cd-s2" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold">0</div>
         </button>
-        <button onclick="triggerSkill(1)" class="pointer-events-auto absolute bottom-12 left-0 w-12 h-12 rounded-full glass border-indigo-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
+        <button onclick="triggerSkill(1)" aria-label="Kỹ năng 1" class="pointer-events-auto absolute bottom-12 left-0 w-12 h-12 rounded-full glass border-indigo-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
           <img id="c-s1-img" class="pixel w-8 h-8 rounded-lg" />
           <div id="cd-s1" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold">0</div>
         </button>
-        <button onclick="triggerDash()" class="pointer-events-auto absolute bottom-0 left-10 w-12 h-12 rounded-full glass border-white/25 active:scale-90 flex items-center justify-center font-mono text-[10px] font-bold text-cyan-300 overflow-hidden cursor-pointer">
-          DASH
+        <button onclick="triggerDash()" aria-label="Lướt hoặc đỡ" class="pointer-events-auto absolute bottom-0 left-10 w-12 h-12 rounded-full glass border-white/25 active:scale-90 flex items-center justify-center font-mono text-[10px] font-bold text-cyan-300 overflow-hidden cursor-pointer">
+          <span id="dash-label">LƯỚT</span>
           <div id="cd-dash" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold text-white">0</div>
         </button>
-        <button id="btn-atk" class="pointer-events-auto absolute bottom-1 right-1 w-20 h-20 rounded-full bg-gradient-to-br from-rose-500/80 to-amber-500/80 border-2 border-white/40 active:scale-90 shadow-lg flex items-center justify-center cursor-pointer">
+        <button id="btn-atk" aria-label="Tấn công" class="pointer-events-auto absolute bottom-1 right-1 w-20 h-20 rounded-full bg-gradient-to-br from-rose-500/80 to-amber-500/80 border-2 border-white/40 active:scale-90 shadow-lg flex items-center justify-center cursor-pointer">
           <img id="c-atk-img" class="pixel w-10 h-10" />
         </button>
       </div>
@@ -351,15 +354,15 @@
         <div class="space-y-2.5">
           <button onclick="pickBuff('atk')" class="w-full p-3.5 rounded-2xl bg-[#131826] border-2 border-rose-500/40 active:scale-98 flex items-center gap-3 text-left cursor-pointer">
             <img data-sprite="w_sword" class="pixel w-10 h-10 bg-black/30 rounded-xl p-1" />
-            <div><div class="text-sm font-bold text-rose-300">Cuồng Nộ +30% ATK</div><div class="text-[11px] font-mono text-slate-400">Tăng sát thương mọi đòn đánh</div></div>
+            <div><div class="text-sm font-bold text-rose-300">Cuồng Nộ · +17% sát thương</div><div class="text-[11px] font-mono text-slate-400">Tăng sát thương mọi đòn đánh</div></div>
           </button>
           <button onclick="pickBuff('spd')" class="w-full p-3.5 rounded-2xl bg-[#131826] border-2 border-cyan-500/40 active:scale-98 flex items-center gap-3 text-left cursor-pointer">
             <img data-sprite="s_spin" class="pixel w-10 h-10 rounded-xl" />
-            <div><div class="text-sm font-bold text-cyan-300">Siêu Tốc +25% Speed</div><div class="text-[11px] font-mono text-slate-400">Chém nhanh hơn & chạy nhanh hơn</div></div>
+            <div><div class="text-sm font-bold text-cyan-300">Nhịp Thép · Hồi thế nhanh</div><div class="text-[11px] font-mono text-slate-400">Giảm hồi chiêu Lướt / Đỡ. Lướt qua địch mạnh hơn.</div></div>
           </button>
           <button onclick="pickBuff('heal')" class="w-full p-3.5 rounded-2xl bg-[#131826] border-2 border-emerald-500/40 active:scale-98 flex items-center gap-3 text-left cursor-pointer">
             <img data-sprite="s_heal" class="pixel w-10 h-10 rounded-xl" />
-            <div><div class="text-sm font-bold text-emerald-300">Hồi Phục +60 HP</div><div class="text-[11px] font-mono text-slate-400">Hồi máu ngay lập tức</div></div>
+            <div><div class="text-sm font-bold text-emerald-300">Hồi Phục +60 HP</div><div class="text-[11px] font-mono text-slate-400">Hồi 60 máu và tăng 15 máu tối đa</div></div>
           </button>
         </div>
       </div>
@@ -385,12 +388,7 @@
           <div>
             <span id="res-sub" class="text-[10px] font-mono uppercase text-emerald-400">STAGE CLEARED</span>
             <h2 id="res-title" class="font-pixel text-3xl font-bold text-white">CHIẾN THẮNG!</h2>
-          </div>
-          <!-- Loot Row -->
-          <div class="p-3 rounded-2xl bg-black/35 border border-white/[0.06] flex justify-center gap-4 font-mono text-xs">
-            <div class="flex flex-col items-center gap-1"><div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 font-bold">+180</div><span class="text-[10px] text-slate-400">Vàng</span></div>
-            <div class="flex flex-col items-center gap-1"><div class="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center text-cyan-400 font-bold">+5</div><span class="text-[10px] text-slate-400">Ngọc</span></div>
-            <div class="flex flex-col items-center gap-1"><img data-sprite="w_daggers" class="pixel w-10 h-10 bg-purple-500/20 rounded-xl p-1"/><span class="text-[10px] text-purple-300">Mảnh</span></div>
+            <p id="res-reward" class="mt-2 text-xs text-cyan-200"></p>
           </div>
           <div class="flex gap-2.5">
             <button onclick="goScreen('combat')" class="flex-1 py-3 rounded-xl bg-indigo-500 font-bold text-sm cursor-pointer">↻ Chơi lại</button>

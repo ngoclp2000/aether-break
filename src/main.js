@@ -2,8 +2,49 @@ import './styles.css';
 import { SPRITES, DATA_URLS } from './sprites.js';
 import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
-let gold = 1450, gem = 45, heroIdx = 0, selectedStage = 1;
+import { createArena } from './arena.js';
+import { COMBO, FOES, WAVES, inArc, segmentDistance } from './combat.js';
+
+const profileKey = 'aether-break.profile.v1';
+let profile = {};
+try { profile = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch {}
+let gold = Number.isFinite(profile.gold) ? profile.gold : 1450, gem = 45, heroIdx = 0, selectedStage = 1;
 const loadout = { w1: 'sword', w2: 'gun', s1: 'spin', s2: 'bolt' };
+for (const slot of Object.keys(loadout)) {
+  const items = slot.startsWith('w') ? WEAPONS : SKILLS;
+  if (items.some(item => item.id === profile.loadout?.[slot])) loadout[slot] = profile.loadout[slot];
+}
+const EQUIPMENT_NOTES = {
+  sword: 'Phản đòn chuẩn bằng đại kiếm gây gấp đôi sát thương.',
+  daggers: 'Xung kích xuyên trúng quái giảm hồi chiêu lướt.',
+  gun: 'Bắn thẳng theo hướng ngắm. Đạn dừng khi trúng mục tiêu.',
+  spear: 'Tầm đánh xa nhất trong các vũ khí cận chiến.',
+  spin: 'Quét quanh người và xuyên thế thủ.',
+  bolt: 'Đánh vào vị trí đã khóa sau một nhịp báo trước.',
+  fire: 'Hỏa cầu nổ khi chạm mục tiêu hoặc bay hết tầm.',
+  heal: 'Hoàn thành niệm chiêu để hồi máu.',
+};
+let stance = profile.stance === 'guard' ? 'guard' : 'rush';
+let heroXp = Number.isFinite(profile.heroXp) ? profile.heroXp : 0;
+for (const item of [...WEAPONS, ...SKILLS]) {
+  const level = profile.levels?.[item.id];
+  if (!Number.isInteger(level) || level < 1 || level > 10) continue;
+  item.lv = level;
+  if (item.dmg) item.dmg += (level - 1) * 5;
+}
+function saveProfile() {
+  try {
+    localStorage.setItem(profileKey, JSON.stringify({
+      gold, heroXp, stance, loadout, levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
+    }));
+  } catch {}
+}
+function cycleStance() {
+  stance = stance === 'rush' ? 'guard' : 'rush';
+  saveProfile();
+  renderLobby();
+}
+
 let armoryTab = 'w', inspectedId = 'sword', qsSlot = null;
 
 // ==================== 3. SCREEN NAVIGATION ====================
@@ -29,10 +70,11 @@ function goScreen(scr) {
   if (isCombatGroup) {
     document.getElementById('scr-combat').classList.remove('hidden');
     startBattle(scr === 'draft' ? 1 : selectedStage);
-    if (scr === 'draft') { st.paused = true; document.getElementById('ov-draft').classList.remove('hidden'); }
-    if (scr === 'pause') { st.paused = true; document.getElementById('ov-pause').classList.remove('hidden'); }
+    if (scr === 'draft') { showDraft(); }
+    if (scr === 'pause') { openPause(); }
     if (scr === 'result') {
       stopBattle();
+      document.getElementById('res-reward').textContent = 'Xem trước kết quả';
       document.getElementById('res-sub').textContent = 'STAGE CLEARED';
       document.getElementById('res-sub').className = 'text-[10px] font-mono uppercase text-emerald-400';
       document.getElementById('res-title').textContent = 'CHIẾN THẮNG!';
@@ -64,6 +106,9 @@ function hydrateStaticSprites() {
 
 // ==================== 4. LOBBY, STAGES, ARMORY, SHOP ====================
 function renderLobby() {
+  document.getElementById('kael-stance').hidden = HEROES[heroIdx].id !== 'kael';
+  document.getElementById('kael-stance').textContent = stance === 'rush' ? 'Kael · Xung kích ⇄' : 'Kael · Phản công ⇄';
+  document.getElementById('hero-progression').textContent = `Cấp hành trình ${1 + Math.floor(heroXp / 100)}`;
   const h = HEROES[heroIdx];
   document.getElementById('lb-role').textContent = h.role;
   document.getElementById('lb-name').textContent = h.name;
@@ -99,7 +144,7 @@ function openQuickEquip(slot) {
   document.getElementById('quick-sheet').classList.remove('hidden');
 }
 function closeQuickSheet() { document.getElementById('quick-sheet').classList.add('hidden'); }
-function pickQuick(id) { loadout[qsSlot] = id; closeQuickSheet(); renderLobby(); }
+function pickQuick(id) { loadout[qsSlot] = id; saveProfile(); closeQuickSheet(); renderLobby(); }
 
 function setArmoryTab(t) {
   armoryTab = t;
@@ -120,21 +165,25 @@ function renderArmory() {
   document.getElementById('insp-img').src = DATA_URLS[cur.spr];
   document.getElementById('insp-name').textContent = cur.name;
   document.getElementById('insp-lv').textContent = `LV.${cur.lv}`;
-  document.getElementById('insp-stat').textContent = armoryTab==='w' ? `DMG ${cur.dmg} • Range ${cur.range}` : `Cooldown ${cur.cd}s`;
+  const stats = armoryTab === 'w' ? `Sát thương ${cur.dmg} · Tầm ${cur.range}` : `Hồi chiêu ${cur.cd}s`;
+  document.getElementById('insp-stat').textContent = `${stats}. ${EQUIPMENT_NOTES[cur.id]}`;
 }
 function inspectItem(id) { inspectedId = id; renderArmory(); }
 function equipInspected(slot) {
   const key = (armoryTab === 'w' ? 'w' : 's') + slot;
   loadout[key] = inspectedId;
+  saveProfile();
   toast(`Đã lắp vào Ô ${slot}!`);
 }
 function upgradeInspected() {
   if (gold < 200) return toast('Không đủ Vàng!');
-  gold -= 200;
   const list = armoryTab === 'w' ? WEAPONS : SKILLS;
   const item = list.find(x => x.id === inspectedId);
+  if (item.lv >= 10) return toast('Đã đạt cấp tối đa!');
+  gold -= 200;
   item.lv++;
   if (item.dmg) item.dmg += 5;
+  saveProfile();
   hydrateStaticSprites();
   renderArmory();
   toast(`${item.name} lên LV.${item.lv}!`);
@@ -153,7 +202,7 @@ function renderShop() {
     </div>`).join('');
 }
 function openChest(type) {
-  if (type === 'gold' && gold >= 300) { gold -= 300; hydrateStaticSprites(); toast('Nhận: Song Đao Bóng Đêm!'); }
+  if (type === 'gold' && gold >= 300) { gold -= 300; saveProfile(); hydrateStaticSprites(); toast('Nhận: Song Đao Bóng Đêm!'); }
   else if (type === 'gem' && gem >= 15) { gem -= 15; hydrateStaticSprites(); toast('Nhận: Đại Kiếm Mythic!'); }
   else toast('Không đủ tài nguyên!');
 }
@@ -167,181 +216,446 @@ function toast(msg) {
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
+const arena = createArena();
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let st = null, raf = null, atkHold = false;
 const keys = {}, joy = { active: false, vx: 0, vy: 0, sx: 0, sy: 0 };
 
 function startBattle(startStage = 1) {
   stopBattle();
   const h = HEROES[heroIdx];
+  const maxHp = h.hp + Math.min(50, 5 * Math.floor(heroXp / 100));
   st = {
     run: true, paused: false, stage: startStage, shake: 0, combo: 0, comboT: 0,
-    p: { x: 200, y: 540, hp: h.hp, maxHp: h.hp, spd: h.spd, atkMult: h.atk, hero: h, slot: 1, atkCd: 0, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: 1, fy: -1 },
-    enemies: [], proj: [], slashes: [], texts: []
+    p: { x: 200, y: 540, hp: maxHp, maxHp, spd: h.spd, atkMult: h.atk, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: 1, fy: -1 },
+    enemies: [], proj: [], slashes: [], texts: [],
+    xp: 0, level: 1, goal: 32, kills: 0, draft: false, frozen: 0, clearTimer: 0,
+    stance: h.id === 'kael' ? stance : null,
+    buffs: { atk: 0, spd: 0 }, pauseMenu: false,
+
   };
   spawnWave(startStage);
-  loop();
+  drawCombat();
+  updateCombatHUD();
+  raf = requestAnimationFrame(loop);
 }
-function stopBattle() { if (st) st.run = false; if (raf) cancelAnimationFrame(raf); }
+const tickMs = 1000 / 60;
+let lastFrame = null, accumulated = 0;
+
+function stopBattle() {
+  if (st) st.run = false;
+  cancelAnimationFrame(raf);
+  lastFrame = null;
+  accumulated = 0;
+  atkHold = false;
+}
 
 function spawnWave(n) {
-  st.stage = n; st.enemies = [];
+  st.stage = n;
+  st.clearTimer = 0;
+  st.proj = [];
+  st.enemies = WAVES[n - 1].map((kind, i) => ({
+    ...FOES[kind], kind, boss: kind === 'boss', maxHp: FOES[kind].hp,
+    x: kind === 'boss' ? 200 : 65 + (i % 3) * 135,
+    y: 170 + Math.floor(i / 3) * 115,
+    cd: 20 + i * 12, flash: 0, facing: Math.PI / 2, attack: null,
+  }));
   document.getElementById('c-boss-hud').classList.toggle('hidden', n !== 3);
-  if (n < 3) {
-    for (let i = 0; i < 3 + n * 2; i++) {
-      const skel = n === 2 || i % 2 === 1;
-      st.enemies.push({ x: 55+Math.random()*290, y: 110+Math.random()*180, size: 32, spr: skel?'m_skel':'m_slime', hp: skel?85:55, maxHp: skel?85:55, spd: skel?1.6:1.9, dmg: 12, flash: 0, cd: 0, boss: false });
-    }
-  } else {
-    st.enemies.push({ x: 200, y: 170, size: 72, spr: 'm_boss', hp: 550, maxHp: 550, spd: 1.65, dmg: 24, flash: 0, cd: 30, boss: true });
-  }
 }
 
-function curW() { return WEAPONS.find(w => w.id === (st.p.slot === 1 ? loadout.w1 : loadout.w2)); }
-function swapWeapon() { if (st) st.p.slot = st.p.slot === 1 ? 2 : 1; }
-function openPause() { if (st) { st.paused = true; document.getElementById('ov-pause').classList.remove('hidden'); } }
-function resumeGame() { if (st) { st.paused = false; document.getElementById('ov-pause').classList.add('hidden'); } }
+function curW() { return WEAPONS.find(w => w.id === loadout['w' + st.p.slot]); }
+function playable() { return st?.run && !st.paused; }
+function swapWeapon() {
+  if (!playable() || st.p.action) return;
+  st.p.slot = 3 - st.p.slot;
+  st.p.chain = 0;
+}
+function openPause() {
+  if (!playable()) return;
+  st.paused = st.pauseMenu = true;
+  document.getElementById('ov-pause').classList.remove('hidden');
+}
+function resumeGame() {
+  if (!st?.pauseMenu) return;
+  st.paused = st.pauseMenu = false;
+  document.getElementById('ov-pause').classList.add('hidden');
+}
+function showDraft() {
+  st.paused = st.draft = true;
+  document.getElementById('ov-draft').classList.remove('hidden');
+}
 function pickBuff(type) {
-  if (!st) return;
-  if (type === 'atk') st.p.atkMult += 0.3;
-  if (type === 'spd') st.p.spd += 1.0;
-  if (type === 'heal') st.p.hp = Math.min(st.p.maxHp, st.p.hp + 60);
+  if (!st?.draft) return;
+  if (type === 'atk') st.buffs.atk++;
+  if (type === 'spd') st.buffs.spd++;
+  if (type === 'heal') {
+    st.p.maxHp += 15;
+    st.p.hp = Math.min(st.p.maxHp, st.p.hp + 60);
+  }
+  st.paused = st.draft = false;
   document.getElementById('ov-draft').classList.add('hidden');
-  st.paused = false;
-  spawnWave(st.stage + 1);
 }
 
-function nearestAng() {
-  const p = st.p; if (!st.enemies.length) return Math.atan2(p.fy, p.fx);
-  let b = st.enemies[0], min = 9e9;
-  st.enemies.forEach(e => { const d = Math.hypot(e.x-p.x, e.y-p.y); if (d < min) { min = d; b = e; } });
-  return Math.atan2(b.y - p.y, b.x - p.x);
+function movement() {
+  return joy.active ? { x: joy.vx, y: joy.vy } : {
+    x: Number(!!keys.KeyD) - Number(!!keys.KeyA),
+    y: Number(!!keys.KeyS) - Number(!!keys.KeyW),
+  };
 }
-
+function nearestTarget(origin) {
+  let target = null, distance = Infinity;
+  for (const enemy of st.enemies) {
+    const d = Math.hypot(enemy.x - origin.x, enemy.y - origin.y);
+    if (enemy.hp > 0 && d < distance) { target = enemy; distance = d; }
+  }
+  return target;
+}
+function aim(p, maxDistance) {
+  const direction = movement();
+  if (Math.hypot(direction.x, direction.y) > 0.2) return Math.atan2(direction.y, direction.x);
+  const target = nearestTarget(p);
+  if (target && Math.hypot(target.x - p.x, target.y - p.y) <= maxDistance) {
+    return Math.atan2(target.y - p.y, target.x - p.x);
+  }
+  return Math.atan2(p.fy, p.fx);
+}
+function beginAction(p, action) {
+  p.action = { age: 0, targets: new Set(), ...action };
+  p.fx = Math.cos(action.angle);
+  p.fy = Math.sin(action.angle);
+}
 function triggerAtk() {
-  if (!st || !st.run || st.paused || st.p.atkCd > 0) return;
-  const p = st.p, w = curW(); p.atkCd = w.cd;
-  const ang = nearestAng();
-  if (w.type === 'ranged') {
-    st.proj.push({ x: p.x, y: p.y, vx: Math.cos(ang)*11, vy: Math.sin(ang)*11, dmg: w.dmg*p.atkMult, color: w.color, life: 45 });
-  } else {
-    st.slashes.push({ x: p.x, y: p.y, ang, range: w.range, color: w.color, life: 10, max: 10 });
-    st.enemies.forEach(e => { if (Math.hypot(e.x-p.x, e.y-p.y) <= w.range + e.size/2) hitE(e, w.dmg*p.atkMult, Math.cos(ang)*8, Math.sin(ang)*8); });
+  if (!playable()) return;
+  const p = st.p, w = curW();
+  if (p.guard > 0 && !p.riposte) return;
+  if (p.action) {
+    if (p.action.age >= p.action.total - 6) p.buffer = 8;
+    return;
   }
+  if (p.dashT > 0) return;
+  const combo = p.chain || 0;
+  const timing = w.type === 'ranged'
+    ? { windup: 5, active: 1, recovery: 11, arc: 0, power: 1, knockback: 0 }
+    : COMBO[combo];
+  const recovery = Math.max(5, timing.recovery + Math.round((w.cd - 22) / 2));
+  const riposte = p.riposte > 0 && w.type === 'melee';
+  beginAction(p, {
+    ...timing, type: w.type, angle: aim(p, w.range + 36), range: w.range,
+    total: timing.windup + timing.active + recovery,
+    damage: w.dmg * p.atkMult * timing.power * (riposte ? (w.id === 'sword' ? 2 : 1.8) : 1),
+    pierce: riposte || combo === 2, color: riposte ? '#7df9ff' : w.color,
+  });
+  if (riposte) { p.riposte = 0; p.guard = 0; }
+  p.chain = w.type === 'melee' ? (combo + 1) % COMBO.length : 0;
+  p.chainTime = 55;
 }
-
 function triggerSkill(slot) {
-  if (!st || !st.run || st.paused) return;
-  const p = st.p, id = slot === 1 ? loadout.s1 : loadout.s2, sk = SKILLS.find(s => s.id === id);
-  if ((slot===1 && p.s1Cd>0) || (slot===2 && p.s2Cd>0)) return;
-  if (slot===1) p.s1Cd = sk.cd*60; else p.s2Cd = sk.cd*60;
-  if (id === 'heal') { p.hp = Math.min(p.maxHp, p.hp + 40); st.slashes.push({ x: p.x, y: p.y, range: 90, color: sk.color, life: 14, max: 14, full: true }); }
-  else {
-    const cx = id==='bolt' && st.enemies[0] ? st.enemies[0].x : p.x, cy = id==='bolt' && st.enemies[0] ? st.enemies[0].y : p.y;
-    st.slashes.push({ x: cx, y: cy, range: 120, color: sk.color, life: 16, max: 16, full: true });
-    st.enemies.forEach(e => { if (Math.hypot(e.x-cx, e.y-cy) < 130) hitE(e, 80*p.atkMult, 0, 0); });
-  }
+  if (!playable()) return;
+  const p = st.p, key = slot === 1 ? 's1Cd' : 's2Cd';
+  if (p[key] > 0 || p.guard > 0 || p.action || p.dashT > 0) return;
+  const sk = SKILLS.find(item => item.id === loadout['s' + slot]);
+  const target = nearestTarget(p);
+  const angle = aim(p, 260);
+  const targeted = sk.id === 'bolt' && target && Math.hypot(target.x - p.x, target.y - p.y) <= 240;
+  const windup = { spin: 9, bolt: 16, fire: 12, heal: 20 }[sk.id];
+  p[key] = Math.round(sk.cd * 60);
+  beginAction(p, {
+    type: sk.id, angle, windup, active: 1, total: windup + 13,
+    radius: sk.id === 'spin' ? 101 : 64,
+    center: targeted ? { x: target.x, y: target.y } : { x: p.x + Math.cos(angle) * 115, y: p.y + Math.sin(angle) * 115 },
+    damage: (sk.id === 'spin' ? 68 : 79) * p.atkMult * (1 + (sk.lv - 1) * .12),
+    heal: 38 + (sk.lv - 1) * 6, pierce: true, color: sk.color,
+  });
 }
 function triggerDash() {
-  if (!st || !st.run || st.paused || st.p.dashCd > 0) return;
-  const p = st.p; p.dashCd = 45; p.dashT = 8; p.inv = 14;
-  let dx = joy.vx || ((keys['KeyD']?1:0)-(keys['KeyA']?1:0)), dy = joy.vy || ((keys['KeyS']?1:0)-(keys['KeyW']?1:0));
-  if (!dx && !dy) { dx = p.fx; dy = p.fy; }
-  const l = Math.hypot(dx, dy) || 1; p.dvx = (dx/l)*13; p.dvy = (dy/l)*13;
+  if (!playable() || st.p.dashCd > 0) return;
+  const p = st.p;
+  if (p.action && p.action.age < p.action.windup + p.action.active) return;
+  p.action = null;
+  p.buffer = 0;
+  if (st.stance === 'guard') {
+    p.guard = 17;
+    p.dashCd = Math.max(35, 65 - st.buffs.spd * 10);
+    return;
+  }
+  const direction = movement();
+  const angle = Math.hypot(direction.x, direction.y) > .1
+    ? Math.atan2(direction.y, direction.x) : Math.atan2(p.fy, p.fx);
+  p.dashCd = Math.max(24, 49 - st.buffs.spd * 8);
+  p.dashT = 9;
+  p.inv = Math.max(p.inv, 10);
+  p.dvx = Math.cos(angle) * 12;
+  p.dvy = Math.sin(angle) * 12;
+  p.dashHits = new Set();
 }
 function triggerUlt() {
-  if (!st || !st.run || st.paused || st.p.ult < 100) return;
-  st.p.ult = 0; st.shake = 14;
-  st.slashes.push({ x: st.p.x, y: st.p.y, range: 260, color: '#e43b44', life: 22, max: 22, full: true });
-  st.enemies.forEach(e => hitE(e, 160*st.p.atkMult, 0, 0));
+  if (!playable() || st.p.ult < 100 || st.p.guard > 0 || st.p.action || st.p.dashT > 0) return;
+  const p = st.p;
+  p.ult = 0;
+  beginAction(p, { type: 'ult', angle: aim(p, 180), windup: 20, active: 1, total: 42,
+    radius: 174, damage: 155 * p.atkMult, pierce: true, color: '#ff9b65' });
 }
-function hitE(e, raw, kx, ky) {
-  const crit = Math.random() < 0.2, dmg = Math.round(raw * (crit ? 1.8 : 1));
-  e.hp -= dmg; e.flash = 5;
-  e.x = Math.max(25, Math.min(375, e.x+kx)); e.y = Math.max(85, Math.min(620, e.y+ky));
-  st.combo++; st.comboT = 130; st.shake = Math.max(st.shake, crit?6:3);
-  st.p.ult = Math.min(100, st.p.ult + 12);
-  st.texts.push({ x: e.x, y: e.y-18, txt: crit?`${dmg}!`:`${dmg}`, c: crit?'#fee761':'#fff', life: 24 });
+function spawnShot(origin, angle, speed, damage, color, life, extra = {}) {
+  st.proj.push({ x: origin.x, y: origin.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+    damage, color, life, ...extra });
 }
-
-function loop() {
-  if (!st || !st.run) return;
-  if (!st.paused) {
-    const p = st.p;
-    if (p.atkCd>0) p.atkCd--; if (p.dashCd>0) p.dashCd--; if (p.s1Cd>0) p.s1Cd--; if (p.s2Cd>0) p.s2Cd--; if (p.inv>0) p.inv--;
-    if (st.shake>0) st.shake *= 0.85; if (st.comboT>0) st.comboT--; else st.combo = 0;
-    if (atkHold || keys['KeyJ']) triggerAtk();
-
-    if (p.dashT>0) { p.x += p.dvx; p.y += p.dvy; p.dashT--; }
-    else {
-      let dx = joy.active ? joy.vx : ((keys['KeyD']?1:0)-(keys['KeyA']?1:0));
-      let dy = joy.active ? joy.vy : ((keys['KeyS']?1:0)-(keys['KeyW']?1:0));
-      const l = Math.hypot(dx, dy);
-      if (l > 0.1) { p.x += (dx/Math.max(1,l))*p.spd; p.y += (dy/Math.max(1,l))*p.spd; p.fx = dx/l; p.fy = dy/l; }
+function ring(origin, range, color) {
+  st.slashes.push({ x: origin.x, y: origin.y, range, color, life: 18, max: 18, full: true });
+}
+function areaHit(origin, area, radius) {
+  ring(origin, radius, area.color);
+  for (const enemy of st.enemies) {
+    if (Math.hypot(enemy.x - origin.x, enemy.y - origin.y) <= radius + enemy.size / 2) {
+      hitEnemy(enemy, area.damage, origin, 10, area.pierce, area.type !== 'ult');
     }
-    p.x = Math.max(20, Math.min(380, p.x)); p.y = Math.max(80, Math.min(620, p.y));
-
-    for (let i=st.proj.length-1; i>=0; i--) {
-      const pr = st.proj[i]; pr.x += pr.vx; pr.y += pr.vy; pr.life--;
-      let hit = false;
-      for (const e of st.enemies) { if (Math.hypot(e.x-pr.x, e.y-pr.y) < e.size/2 + 6) { hitE(e, pr.dmg, pr.vx*0.3, pr.vy*0.3); hit = true; break; } }
-      if (hit || pr.life <= 0) st.proj.splice(i, 1);
-    }
-
-    for (let i=st.enemies.length-1; i>=0; i--) {
-      const e = st.enemies[i]; if (e.hp <= 0) { st.enemies.splice(i, 1); continue; }
-      if (e.flash>0) e.flash--; if (e.cd>0) e.cd--;
-      const a = Math.atan2(p.y-e.y, p.x-e.x), d = Math.hypot(p.x-e.x, p.y-e.y);
-      if (d > 24) { e.x += Math.cos(a)*e.spd; e.y += Math.sin(a)*e.spd; }
-      if (d < e.size/2+14 && e.cd<=0 && p.inv<=0) {
-        p.hp -= e.dmg; p.inv = 32; e.cd = 50; st.shake = 8;
-        if (p.hp <= 0) {
-          p.hp = 0; st.run = false;
-          document.getElementById('res-sub').textContent = 'DEFEATED';
-          document.getElementById('res-sub').className = 'text-[10px] font-mono uppercase text-rose-400';
-          document.getElementById('res-title').textContent = 'THẤT BẠI!';
-          document.getElementById('ov-result').classList.remove('hidden');
-        }
-      }
-    }
-
-    if (st.enemies.length === 0 && st.run) {
-      if (st.stage < 3) { st.paused = true; document.getElementById('ov-draft').classList.remove('hidden'); }
-      else {
-        st.run = false;
-        document.getElementById('res-sub').textContent = 'STAGE CLEARED';
-        document.getElementById('res-sub').className = 'text-[10px] font-mono uppercase text-emerald-400';
-        document.getElementById('res-title').textContent = 'CHIẾN THẮNG!';
-        document.getElementById('ov-result').classList.remove('hidden');
-      }
-    }
-    st.slashes = st.slashes.filter(s => --s.life > 0);
-    st.texts = st.texts.filter(t => { t.y -= 0.7; return --t.life > 0; });
   }
-  drawCombat(); updateCombatHUD();
-  raf = requestAnimationFrame(loop);
+}
+function stepAction(p) {
+  const a = p.action;
+  if (!a) return;
+  a.age++;
+  if (a.age === a.windup) {
+    if (a.type === 'melee') st.slashes.push({ x: p.x, y: p.y, ang: a.angle, arc: a.arc,
+      range: a.range, color: a.color, life: 9, max: 9 });
+    if (a.type === 'ranged') spawnShot(p, a.angle, 11, a.damage, a.color, Math.ceil(a.range / 11));
+    if (a.type === 'bolt') areaHit(a.center, a, a.radius);
+    if (['spin', 'ult'].includes(a.type)) areaHit(p, a, a.radius);
+    if (a.type === 'fire') spawnShot(p, a.angle, 8, a.damage, a.color, 27, { blast: true, pierce: true });
+    if (a.type === 'heal') {
+      p.hp = Math.min(p.maxHp, p.hp + a.heal);
+      ring(p, 60, a.color);
+    }
+  }
+  if (a.type === 'melee' && a.age >= a.windup && a.age < a.windup + a.active) {
+    for (const enemy of st.enemies) {
+      if (a.targets.has(enemy) || !inArc(p, enemy, a.angle, a.range, a.arc, enemy.size / 2)) continue;
+      a.targets.add(enemy);
+      hitEnemy(enemy, a.damage, p, a.knockback, a.pierce);
+    }
+  }
+  if (a.age >= a.total) p.action = null;
+}
+function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true) {
+  if (enemy.hp <= 0) return;
+  const shield = enemy.kind === 'guard' && !enemy.attack && enemy.cd <= 12 &&
+    inArc(enemy, origin, enemy.facing, Infinity, 1);
+  const damage = Math.round(raw * (1 + st.buffs.atk * .17) * (shield && !pierce ? .32 : 1));
+  const direction = Math.atan2(enemy.y - origin.y, enemy.x - origin.x);
+  enemy.hp -= damage;
+  enemy.flash = 5;
+  enemy.x = Math.max(25, Math.min(375, enemy.x + Math.cos(direction) * force));
+  enemy.y = Math.max(95, Math.min(601, enemy.y + Math.sin(direction) * force));
+  st.combo++;
+  st.comboT = 100;
+  st.shake = Math.max(st.shake, force > 10 ? 5 : 2);
+  if (force > 10) st.frozen = 3;
+  if (charge) st.p.ult = Math.min(100, st.p.ult + 9);
+  st.texts.push({ x: enemy.x, y: enemy.y - 22, txt: shield && !pierce ? `Đỡ ${damage}` : damage,
+    c: shield && !pierce ? '#98bdd4' : '#fff1cc', life: 32 });
+}
+function hurtPlayer(damage) {
+  const p = st.p;
+  if (p.inv || p.hp <= 0) return;
+  if (p.guard > 0) {
+    if (p.guard >= 10) {
+      p.riposte = 125;
+      p.inv = 12;
+      p.dashCd = Math.min(p.dashCd, Math.max(15, 35 - st.buffs.spd * 5));
+      st.frozen = 4;
+      ring(p, 45, '#79ecf9');
+      st.texts.push({ x: p.x, y: p.y - 30, txt: 'PHẢN ĐÒN', c: '#79ecf9', life: 40 });
+      return;
+    }
+    damage = Math.ceil(damage * .35);
+  }
+  if (p.action?.type === 'heal' && p.action.age < p.action.windup) {
+    p.action = null;
+    p.buffer = 0;
+  }
+  p.hp = Math.max(0, p.hp - damage);
+  p.inv = 25;
+  st.shake = 6;
+}
+function stepEnemy(e, p) {
+  e.flash = Math.max(0, e.flash - 1);
+  if (e.cd > 0) e.cd--;
+  const distance = Math.hypot(p.x - e.x, p.y - e.y);
+  if (e.attack) {
+    const attack = e.attack;
+    if (--attack.time > 0) return;
+    e.attack = null;
+    e.cd = e.recovery;
+    if (e.kind === 'caster') {
+      spawnShot(e, attack.angle, 5, e.damage, '#c299ff', 75, { hostile: true });
+    } else if (e.boss) {
+      if (segmentDistance(p, e, attack.end) <= 29) hurtPlayer(e.damage);
+      e.x = attack.end.x;
+      e.y = attack.end.y;
+    } else if (inArc(e, p, attack.angle, e.reach, .82, 13)) hurtPlayer(e.damage);
+    return;
+  }
+  e.facing = Math.atan2(p.y - e.y, p.x - e.x);
+  if (!e.cd && distance <= e.reach) {
+    e.attack = { angle: e.facing, time: e.windup,
+      end: { x: Math.max(28, Math.min(372, e.x + Math.cos(e.facing) * 180)),
+        y: Math.max(96, Math.min(595, e.y + Math.sin(e.facing) * 180)) } };
+    return;
+  }
+  if (e.cd > e.recovery / 2) return;
+  const approach = e.kind === 'caster' ? (distance < 118 ? -1 : distance > 205 ? 1 : 0) : Number(distance > 30);
+  e.x = Math.max(25, Math.min(375, e.x + Math.cos(e.facing) * e.speed * approach));
+  e.y = Math.max(95, Math.min(601, e.y + Math.sin(e.facing) * e.speed * approach));
+}
+function stepProjectiles(p) {
+  st.proj = st.proj.filter(shot => {
+    const before = { x: shot.x, y: shot.y };
+    shot.x += shot.vx;
+    shot.y += shot.vy;
+    shot.life--;
+    if (shot.hostile) {
+      if (segmentDistance(p, before, shot) > 16) return shot.life > 0;
+      hurtPlayer(shot.damage);
+      return false;
+    }
+    const target = st.enemies.find(e => e.hp > 0 && segmentDistance(e, before, shot) <= e.size / 2 + 4);
+    if (shot.blast && (target || shot.life <= 0)) {
+      areaHit(shot, shot, 69);
+      return false;
+    }
+    if (target) hitEnemy(target, shot.damage, before, 5);
+    return !target && shot.life > 0;
+  });
+}
+function finishBattle(win) {
+  st.run = false;
+  const reward = st.kills * 9 + (win ? 120 : 0);
+  gold += reward;
+  heroXp += st.kills * 8 + (win ? 50 : 0);
+  saveProfile();
+  const subtitle = document.getElementById('res-sub');
+  subtitle.textContent = win ? 'TRẠM PHONG ẤN' : 'RÚT KHỎI TRẠM';
+  subtitle.className = win ? 'text-xs text-emerald-400' : 'text-xs text-rose-400';
+  document.getElementById('res-title').textContent = win ? 'CHIẾN THẮNG!' : 'THẤT BẠI!';
+  document.getElementById('res-reward').textContent =
+    win && st.p.hero.id === 'kael' ? `+${reward} vàng · Sau cửa sắt: hai nhịp ngắn, một nhịp dài.` : `+${reward} vàng · ${st.kills} quái hạ gục`;
+  document.getElementById('ov-result').classList.remove('hidden');
+}
+function stepBattle() {
+  if (st.frozen > 0) { st.frozen--; return; }
+  const p = st.p;
+  for (const key of ['dashCd', 's1Cd', 's2Cd', 'inv', 'guard', 'riposte', 'chainTime', 'buffer']) {
+    if (p[key] > 0) p[key]--;
+  }
+  if (!p.chainTime) p.chain = 0;
+  st.shake *= .82;
+  if (st.comboT > 0) st.comboT--; else st.combo = 0;
+  if (!p.action && (atkHold || keys.KeyJ || p.buffer > 0)) {
+    triggerAtk();
+    if (p.action) p.buffer = 0;
+  }
+  const before = { x: p.x, y: p.y };
+  const direction = movement();
+  const length = Math.hypot(direction.x, direction.y);
+  const dashing = p.dashT > 0;
+  if (dashing) { p.x += p.dvx; p.y += p.dvy; p.dashT--; }
+  else if (length > .1) {
+    const speed = p.spd * (p.action || p.guard > 0 ? .36 : 1);
+    p.x += direction.x * speed / Math.max(1, length);
+    p.y += direction.y * speed / Math.max(1, length);
+    if (!p.action) { p.fx = direction.x / length; p.fy = direction.y / length; }
+  }
+  p.x = Math.max(22, Math.min(378, p.x));
+  p.y = Math.max(110, Math.min(606, p.y));
+  if (dashing && st.stance === 'rush') {
+    if (p.dashT % 3 === 0) ring(p, 21, '#62d9eb');
+    for (const enemy of st.enemies) {
+      if (p.dashHits.has(enemy) || segmentDistance(enemy, before, p) > enemy.size / 2 + 14) continue;
+      p.dashHits.add(enemy);
+      hitEnemy(enemy, 22 + st.buffs.spd * 8, before, 5, true);
+      if (curW().id === 'daggers') p.dashCd = Math.max(15, p.dashCd - 6);
+    }
+  }
+  stepAction(p);
+  stepProjectiles(p);
+  for (const enemy of st.enemies) {
+    if (enemy.hp > 0) stepEnemy(enemy, p);
+    else { st.kills++; st.xp += enemy.xp; }
+  }
+  st.enemies = st.enemies.filter(e => e.hp > 0);
+  st.slashes = st.slashes.filter(s => --s.life > 0);
+  st.texts = st.texts.filter(t => { t.y -= .65; return --t.life > 0; });
+  if (p.hp <= 0) { finishBattle(false); return; }
+  if (st.enemies.length === 0 && st.stage === 3) { finishBattle(true); return; }
+  if (st.xp >= st.goal) {
+    st.xp -= st.goal;
+    st.level++;
+    st.goal += 15;
+    showDraft();
+  } else if (!st.enemies.length && ++st.clearTimer >= 48) {
+    spawnWave(st.stage + 1);
+  }
+}
+function loop(now) {
+  if (!st?.run) return;
+  accumulated += Math.min(100, now - (lastFrame ?? now));
+  lastFrame = now;
+  while (accumulated >= tickMs) {
+    accumulated -= tickMs;
+    if (playable()) stepBattle();
+  }
+  drawCombat();
+  updateCombatHUD();
+  if (st.run) raf = requestAnimationFrame(loop);
 }
 
 function drawCombat() {
   ctx.save(); ctx.imageSmoothingEnabled = false;
-  if (st.shake > 0.4) ctx.translate((Math.random()-0.5)*st.shake, (Math.random()-0.5)*st.shake);
-  ctx.fillStyle = '#0D101B'; ctx.fillRect(0, 0, 400, 760);
-  ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 2;
-  for (let x=0; x<400; x+=40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,760); ctx.stroke(); }
-  for (let y=0; y<760; y+=40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(400,y); ctx.stroke(); }
+  if (!motion.matches && st.shake > 0.4) ctx.translate((Math.random()-0.5)*st.shake, (Math.random()-0.5)*st.shake);
+  ctx.drawImage(arena, 0, 0);
+  for (const enemy of st.enemies) {
+    if (!enemy.attack) continue;
+    const { angle, end, time } = enemy.attack;
+    ctx.save();
+    ctx.globalAlpha = .23 + .36 * (1 - time / enemy.windup);
+    ctx.fillStyle = ctx.strokeStyle = enemy.kind === 'caster' ? '#c299ff' : '#ff725e';
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, enemy.y);
+    if (enemy.boss || enemy.kind === 'caster') {
+      ctx.lineWidth = enemy.boss ? 58 : 5;
+      ctx.lineTo(enemy.boss ? end.x : enemy.x + Math.cos(angle) * enemy.reach,
+        enemy.boss ? end.y : enemy.y + Math.sin(angle) * enemy.reach);
+      ctx.stroke();
+    } else {
+      ctx.arc(enemy.x, enemy.y, enemy.reach, angle - .82, angle + .82);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 
   st.slashes.forEach(s => {
     ctx.save(); ctx.globalAlpha = s.life/s.max; ctx.strokeStyle = s.color; ctx.lineWidth = s.full ? 5 : 10;
     ctx.beginPath();
     if (s.full) ctx.arc(s.x, s.y, s.range*(1-s.life/s.max*0.3), 0, Math.PI*2);
-    else ctx.arc(s.x, s.y, s.range, s.ang-1.1, s.ang+1.1);
+    else ctx.arc(s.x, s.y, s.range, s.ang-s.arc, s.ang+s.arc);
     ctx.stroke(); ctx.restore();
   });
 
   // Render Pixel Monsters
   st.enemies.forEach(e => {
     ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(e.x-e.size/2, e.y+e.size/2-4, e.size, 6);
-    if (e.flash > 0) { ctx.fillStyle = '#FFF'; ctx.fillRect(e.x-e.size/2, e.y-e.size/2, e.size, e.size); }
-    else ctx.drawImage(SPRITES[e.spr], e.x-e.size/2, e.y-e.size/2, e.size, e.size);
+    ctx.save();
+    if (e.flash > 0) ctx.filter = 'brightness(2.2)';
+    else if (e.kind === 'caster') ctx.filter = 'hue-rotate(100deg) saturate(1.5)';
+    ctx.drawImage(SPRITES[e.spr], Math.round(e.x-e.size/2), Math.round(e.y-e.size/2), e.size, e.size);
+    ctx.restore();
+    if (e.kind === 'guard' && !e.attack && e.cd <= 12) {
+      ctx.strokeStyle = '#86b5cb';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.size / 2 + 3, e.facing - 1, e.facing + 1);
+      ctx.stroke();
+    }
     if (!e.boss) {
       ctx.fillStyle = '#181425'; ctx.fillRect(e.x-14, e.y-e.size/2-7, 28, 4);
       ctx.fillStyle = '#e43b44'; ctx.fillRect(e.x-14, e.y-e.size/2-7, 28*(e.hp/e.maxHp), 4);
@@ -350,10 +664,31 @@ function drawCombat() {
 
   // Render Pixel Hero + Held Weapon
   const p = st.p;
-  if (p.inv % 4 < 2) {
+  if (p.action && p.action.age < p.action.windup) {
+    const action = p.action;
+    const center = action.type === 'bolt' ? action.center : p;
+    ctx.strokeStyle = action.color;
+    ctx.globalAlpha = .35 + .45 * action.age / action.windup;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (action.radius) ctx.arc(center.x, center.y, action.radius, 0, Math.PI * 2);
+    else ctx.arc(p.x, p.y, 26, action.angle - .35, action.angle + .35);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  if (p.guard > 0 || p.riposte > 0) {
+    ctx.strokeStyle = '#80eee8';
+    ctx.lineWidth = p.guard >= 10 ? 4 : 2;
+    ctx.strokeRect(p.x - 20, p.y - 21, 40, 42);
+  }
+  if (p.inv % 4 < 2 || p.dashT > 0) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(p.x-14, p.y+12, 28, 6);
     ctx.drawImage(SPRITES[p.hero.spr], p.x-18, p.y-18, 36, 36);
-    ctx.drawImage(SPRITES[curW().spr], p.x+4, p.y-12, 22, 22);
+    ctx.save();
+    ctx.translate(Math.round(p.x), Math.round(p.y));
+    ctx.rotate(p.action?.angle ?? Math.atan2(p.fy, p.fx));
+    ctx.drawImage(SPRITES[curW().spr], 9, -11, 22, 22);
+    ctx.restore();
   }
 
   st.proj.forEach(pr => { ctx.fillStyle = pr.color; ctx.fillRect(pr.x-4, pr.y-4, 8, 8); });
@@ -364,6 +699,9 @@ function drawCombat() {
 
 function updateCombatHUD() {
   const p = st.p, w = curW();
+  document.getElementById('run-xp').style.width = `${Math.min(1, st.xp / st.goal) * 100}%`;
+  document.getElementById('run-level').textContent = `Cấp trận ${st.level}`;
+  document.getElementById('dash-label').textContent = st.stance === 'guard' ? 'ĐỠ' : 'LƯỚT';
   document.getElementById('c-name').textContent = p.hero.name;
   document.getElementById('c-hp-txt').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
   document.getElementById('c-hp-bar').style.width = `${(p.hp/p.maxHp)*100}%`;
@@ -415,13 +753,23 @@ function moveJ(cx, cy) {
   joy.vx = dx/36; joy.vy = dy/36;
 }
 const ab = document.getElementById('btn-atk');
-ab.addEventListener('pointerdown', () => { atkHold = true; triggerAtk(); });
+ab.addEventListener('pointerdown', event => {
+  ab.setPointerCapture(event.pointerId);
+  atkHold = true;
+  triggerAtk();
+});
+ab.addEventListener('lostpointercapture', () => atkHold = false);
+ab.addEventListener('click', event => { if (!event.detail) triggerAtk(); });
 ab.addEventListener('pointerup', () => atkHold = false);
 ab.addEventListener('pointerleave', () => atkHold = false);
 ab.addEventListener('pointercancel', () => atkHold = false);
 
 window.addEventListener('keydown', e => {
+  if (!st?.run) return;
   keys[e.code] = true;
+  if (e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'Escape') st.pauseMenu ? resumeGame() : openPause();
   if (e.code === 'Space') triggerDash();
   if (e.code === 'KeyE') triggerSkill(1);
   if (e.code === 'KeyR') triggerSkill(2);
@@ -439,6 +787,7 @@ window.addEventListener('blur', () => {
 Object.assign(window, {
   closeQuickSheet,
   cycleHero,
+  cycleStance,
   equipInspected,
   goScreen,
   inspectItem,

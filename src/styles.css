@@ -7,3 +7,27 @@
     .tabular { font-variant-numeric: tabular-nums; }
     .no-scroll::-webkit-scrollbar { display: none; }
     .glass { background: rgba(19, 24, 38, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); }
+
+#scr-combat button:focus-visible,
+#kael-stance:focus-visible {
+  outline: 2px solid #80eee8;
+  outline-offset: 3px;
+}
+
+#scr-combat button {
+  touch-action: none;
+}
+
+#c-hp-bar, #c-boss-bar, #run-xp {
+  transition: width 140ms ease-out;
+}
+
+@media (max-width: 360px) {
+  #joy-zone { width: 124px; }
+  #joy-base { width: 92px; height: 92px; }
+  #btn-atk { width: 66px; height: 66px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #c-hp-bar, #c-boss-bar, #run-xp { transition: none; }
+}
