@@ -1,6 +1,6 @@
 # AETHER BREAK
 
-Game hành động RPG pixel 2D chạy trên trình duyệt. Chiến dịch **Bí mật bị chôn** kể lại đêm phong ấn sắp vỡ qua Kael, Vex và Lyra.
+Game hành động RPG pixel 2D chạy trên trình duyệt. Chiến dịch **Bí mật bị chôn** kể lại đêm phong ấn sắp vỡ qua Kael, Vex và Lyra. Nera, Iona và Soren có các tuyến phụ chơi được ngay tại sảnh.
 
 ## Chạy game
 
@@ -15,9 +15,9 @@ Chạy `npm run build` để dựng bản phát hành, rồi `npm run preview` �
 
 ## Chiến dịch
 
-Chọn nhân vật ở sảnh hoặc vào Bản đồ để chọn ải. Mỗi tuyến có sáu ải, lời dẫn trước và sau trận, cùng một quyết định làm thay đổi đoạn kết của nhân vật. Nhật ký lưu ba đoạn kết và hiển thị kết cục chung khi hoàn thành cả ba tuyến. Các tuyến dùng chung địa điểm và kho đồ, còn tiến độ mở ải được lưu riêng.
+Chọn nhân vật ở sảnh hoặc vào Bản đồ để chọn ải. Mỗi tuyến có sáu ải, lời dẫn trước và sau trận, cùng một quyết định làm thay đổi đoạn kết của nhân vật. Nhật ký lưu các đoạn kết và hiển thị kết cục chung khi hoàn thành ba tuyến chính. Các tuyến dùng chung địa điểm và kho đồ, còn tiến độ mở ải được lưu riêng.
 
-Mỗi ải là một khu 1440 × 1560 với camera bám nhân vật, năm cụm địch tự do chọn thứ tự, minimap và một điểm boss. Dẹp xong một cụm hồi 24% máu tối đa. Quái phát hiện nhân vật ở gần và có thể bỏ đuổi. Các khu có vật cản và động vật nhỏ di chuyển riêng.
+Mỗi ải là một khu 1440 × 1560 với camera bám nhân vật, năm cụm địch tự do chọn thứ tự, minimap và một điểm boss. NPC ở đầu khu giao hai mục tiêu gắn với địa danh. Hoàn thành, quay lại báo NPC và dẹp các cụm địch để mở boss. Có thể hộ tống thêm một NPC về trạm để lấy vàng và mảnh Aether. Dẹp xong một cụm hồi 24% máu tối đa. Quái phát hiện nhân vật ở gần và có thể bỏ đuổi. Các khu có vật cản và động vật nhỏ di chuyển riêng.
 
 Địch trong cùng cụm báo động cho nhau. Lính khiên chặn đòn chính diện, để lộ sơ hở khi hồi đòn và có thể bị phá thế. Quái lao vòng sang bên, còn xạ thủ giữ khoảng cách và ngắm đón hướng di chuyển. Quái hỗ trợ nhắm một đồng đội bị thương, tối đa ba lần hồi máu, và người chơi có thể ngắt chiêu bằng đòn mạnh hoặc đòn xuyên khiên. Boss có bộ đòn riêng, đổi nhịp ở 45% máu và luôn báo vùng nguy hiểm trước khi đánh. Các ải sau tăng máu và sát thương của địch.
 
@@ -30,7 +30,8 @@ Mỗi ải là một khu 1440 × 1560 với camera bám nhân vật, năm cụm 
 | Lướt hoặc đỡ | Space |
 | Đổi vũ khí | Q |
 | Hai kỹ năng | E, R |
-| Tuyệt kỹ | F |
+| Tuyệt kỹ riêng | F |
+| Tương tác NPC hoặc vật thể | X |
 | Tạm dừng | Esc |
 
 Trên cảm ứng, dùng joystick và các nút trong trận. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.

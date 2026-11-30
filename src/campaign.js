@@ -62,6 +62,46 @@ export const ROUTES = {
     choices: ['Chờ xác nhận cả cầu và hầm đã trống', 'Mở cửa ngay trước khi lính khóa lại'],
     endings: ['Sinh vật chờ người cuối cùng rời trạm rồi đi theo lòng sông. Cây cầu và khu ven sông chìm. Phố cao vẫn đứng.', 'Sinh vật ra được lòng sông, nhưng cầu lún khi đoàn sơ tán chưa qua hết. Phố cao tiếp nhận người sống sót trong đêm.'],
   },
+  nera: {
+    title: 'Những phòng bên cạnh',
+    scenes: [
+      ['Nera mượn đèn của người trực và đánh dấu những phòng chưa mở.', 'Cô kiểm tra từng phòng, rồi gửi người đã ra được về giếng kiểm áp.'],
+      ['Nera tìm hồ sơ của nhóm từng trực cùng mình.', 'Những người biến đổi tự đọc lại tên mình cho cô ghi.'],
+      ['Nera nghe cảnh báo về cầu thang phía tây và mở lối khác.', 'Cô đưa cả nhóm qua đường ống phía đông.'],
+      ['Nera cần một người chuyển tín hiệu từ trạm lên tháp.', 'Cô nhờ Yến giữ một đài hiệu sáng đến khi có người báo đã qua cầu.'],
+      ['Còn người đang đợi ở bến cũ khi mặt cầu bắt đầu rung.', 'Nera dừng lại đối chiếu tên trong đoàn với danh sách ở bến.'],
+      ['Cơ cấu khóa lại chuyển động. Nera dẫn những người cuối rời buồng tời.', 'Trên phố cao, một người hỏi Nera họ sẽ ngủ ở đâu tối nay.'],
+    ],
+    choiceAt: 5, choices: ['Cùng nhóm sửa nhà trọ', 'Lập điểm đón ngoài cổng'],
+    endings: ['Nera dựng lại nhà trọ cùng nhóm từng bị giam.', 'Nera lập điểm đón người trở về và cùng họ tìm chỗ ở trên phố cao.'],
+  },
+  iona: {
+    title: 'Người đưa tin',
+    scenes: [
+      ['Iona xuống trạm nhận túi thư chưa gửi.', 'Cô chép lại tên người gửi để sau này tìm được gia đình họ.'],
+      ['Con đường qua kho là lối ngắn nhất để đưa hồ sơ lên phố.', 'Iona tách hồ sơ thành hai túi để một bản vẫn đến nơi nếu bị chặn.'],
+      ['Một trạm bảo trì có đường dây nối sang bờ đông.', 'Iona học tín hiệu của thợ trạm và thử gửi một lượt.'],
+      ['Dưới tháp chuông, cô gặp những gia đình đã đợi nhiều năm.', 'Tín hiệu từ tháp tới được cả hai đầu cầu.'],
+      ['Iona nhận chìa khóa buồng tời và một lá thư của nhóm cuối.', 'Tại chân cầu, cô phải chọn thứ cần đưa đến trước.'],
+      ['Iona tìm đến lối chuyển thư dưới buồng tời.', 'Sau khi cuộc sơ tán kết thúc, cô quay lại quảng trường tìm người nhận.'],
+    ],
+    choiceAt: 4, choices: ['Đưa chìa khóa xuống trước', 'Gửi tín hiệu báo đường cho nhóm cuối'],
+    endings: ['Chìa khóa tới kịp ca trực cuối. Iona mang thư tới quảng trường vào sáng hôm sau.', 'Tín hiệu giúp nhóm cuối đổi đường. Iona chuyển chìa khóa qua người gác bên bờ đông.'],
+  },
+  soren: {
+    title: 'Chiếc khóa cuối',
+    scenes: [
+      ['Soren từng giữ chìa lối phụ. Đêm nay bản lệnh bảo ông khóa nốt đường đó.', 'Ông gài cửa mở đủ lâu để người trực trạm rời đi.'],
+      ['Soren quay lại kho lấy bản lệnh mình từng nhận.', 'Ông tìm được chữ ký của chính mình dưới lệnh khóa đầu tiên.'],
+      ['Soren theo đường ống tới gặp thợ bảo trì.', 'Hai van xả mở. Lính đổi ca nhận ra ông ở cổng phụ.'],
+      ['Chỉ huy ca trực yêu cầu Soren bàn giao chùm chìa khóa.', 'Soren nghe người dưới quảng trường đọc các tên trong hồ sơ.'],
+      ['Soren đứng cùng đoàn sơ tán ở chân cầu.', 'Ông đặt chìa khóa phụ vào tay một người từng bị ông chặn đường.'],
+      ['Tại buồng tời, Soren nhận lệnh khóa lần cuối.', 'Lệnh đóng cửa vẫn còn trong túi ông khi người cuối rời trạm.'],
+    ],
+    choiceAt: 5, choices: ['Nộp cả lệnh có chữ ký của mình', 'Mang chìa khóa lên điểm đón người trở về'],
+    endings: ['Soren đưa bản lệnh cho người ghi sổ và ở lại trả lời từng gia đình.', 'Soren dùng chìa khóa mở kho chứa chăn và nước trên phố cao.'],
+  },
+
 };
 
 export function campaignEnding(choices) {

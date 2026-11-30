@@ -96,6 +96,22 @@ const MATRICES = {
 };
 
 Object.assign(MATRICES, {
+  h_nera: [
+    '....kkkk....','...keecek...','..keeeeck...','..kewewck...',
+    '...kcckk....','..kktaakk...','.kttaaaadk..','.ktaeaeedk..',
+    '...ktttk....','...ktttk....','..kkk.kkk...','............',
+  ],
+  h_iona: [
+    '....kkkk....','...koook....','..koooook...','..kkcwcwk...',
+    '...kccck....','..kknookk...','.knkooooknk.','.knknnooknk.',
+    '..kknnnnkk..','...knknk....','...kk.kk....','............',
+  ],
+  h_soren: [
+    '...kkkkk....','..kgsssgk...','..ksswssk...','..kgsgsgk...',
+    '...kgsgk....','..kkzzakk...','.kskzzaksk..','.kskzazksk..',
+    '..kkzzzkk...','...kzkzk....','..kkk.kkk...','............',
+  ],
+
   m_hound: [
     '............','..k......k..','..kkr..rk...','.krrrkkrrk..',
     '.kryyryrrk..','..krrrrrrk..','.kkkrrrkknk.','knkrrrrnk.nk',

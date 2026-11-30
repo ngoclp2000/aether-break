@@ -52,6 +52,8 @@
             <button onclick="cycleHero(1)" class="w-10 h-10 rounded-full bg-[#131826] border border-white/10 active:scale-90 flex items-center justify-center text-lg cursor-pointer">›</button>
           </div>
 
+          <div id="hero-roster" class="mb-2 flex flex-wrap justify-center gap-1.5" aria-label="Chọn nhân vật"></div>
+
           <!-- Compact Stats -->
           <div class="flex items-center gap-2 font-mono text-[11px] font-bold">
             <span class="px-2.5 py-1 rounded-lg bg-[#131826] border border-white/[0.07] text-emerald-400">HP <span id="lb-hp">160</span></span>
@@ -204,6 +206,15 @@
         <div class="h-2 bg-slate-950 rounded-full overflow-hidden"><div id="c-boss-bar" class="h-full bg-gradient-to-r from-rose-600 to-amber-500" style="width:100%"></div></div>
       </div>
 
+      <div id="quest-hud" class="absolute left-3 top-[7.3rem] max-w-[57%] rounded-lg bg-slate-950/85 px-2 py-1.5 text-[11px] text-amber-100 pointer-events-none"></div>
+      <button id="quest-interact" onclick="interactQuest()" hidden class="absolute bottom-[12.75rem] left-1/2 -translate-x-1/2 rounded-xl border border-amber-300/60 bg-slate-950/95 px-3 py-2 text-xs text-amber-100 shadow-lg"></button>
+      <div id="quest-dialog" class="hidden absolute inset-0 z-40 flex flex-col overflow-auto bg-slate-950/70 p-4">
+        <div class="my-auto rounded-2xl border border-amber-300/50 bg-[#182034] p-5 space-y-3">
+          <p id="quest-speaker" class="font-pixel text-xl text-amber-200"></p>
+          <p id="quest-dialog-text" class="text-sm leading-relaxed text-slate-200"></p>
+          <button onclick="closeQuestDialog()" class="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-bold">Tiếp tục</button>
+        </div>
+      </div>
       <!-- JOYSTICK LEFT -->
       <div id="joy-zone" class="absolute bottom-4 left-2 w-40 h-44 flex items-center justify-center">
         <div id="joy-base" class="w-28 h-28 rounded-full border-2 border-white/15 bg-white/[0.04] flex items-center justify-center pointer-events-none">
@@ -295,7 +306,7 @@
         <p id="intro-route" class="text-xs text-cyan-300"></p>
         <h2 id="intro-title" class="font-pixel text-2xl"></h2>
         <p id="intro-story" class="text-sm leading-relaxed text-slate-200"></p>
-        <p class="text-xs text-cyan-200">Theo minimap để dẹp 5 cụm quái theo thứ tự bạn chọn. Dẹp hết để mở điểm boss.</p>
+        <p class="text-xs text-cyan-200">Gặp người giao nhiệm vụ gần chỗ xuất phát. Dùng X hoặc nút tương tác. Hoàn thành nhiệm vụ và dẹp các cụm địch để mở điểm boss.</p>
         <div class="flex gap-2">
           <button onclick="closeChapter()" class="flex-1 rounded-xl bg-white/10 py-3 text-sm">Quay lại</button>
           <button onclick="beginChapter()" class="flex-1 rounded-xl bg-indigo-600 py-3 text-sm font-bold">Bắt đầu</button>

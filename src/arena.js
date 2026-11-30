@@ -78,7 +78,7 @@ function drawProp(rect, prop, accent) {
   }
 }
 
-export function createArena(chapter) {
+export function createArena(chapter, landmarks = []) {
   const theme = THEMES[chapter];
   const offsets = [[0,0], [0,-72], [65,35], [-52,45], [78,-44], [-52,-55]];
   const [offsetX, offsetY] = offsets[chapter];
@@ -121,7 +121,7 @@ export function createArena(chapter) {
     for (const x of [658, 779]) rect(x, 306, 4, 920, '#c29868');
   }
   const props = [];
-  const occupied = [...camps, START, BOSS_SITE];
+  const occupied = [...camps, START, BOSS_SITE, ...landmarks];
   for (let i = 0; i < 114; i++) {
     const x = 68 + Math.floor(random() * 1304);
     const y = 130 + Math.floor(random() * 1336);
@@ -129,6 +129,10 @@ export function createArena(chapter) {
         occupied.some(point => Math.hypot(point.x - x, point.y - y) < 110) ||
         props.some(point => Math.hypot(point.x - x, point.y - y) < 66)) continue;
     props.push({ x, y, kind: theme.prop, radius: ['shelf', 'winch'].includes(theme.prop) ? 20 : 13 });
+  }
+  for (const point of landmarks) {
+    if (!point.kind) continue;
+    props.push({ x: point.x, y: point.y - 61, radius: 28, landmark: true });
   }
   for (const camp of [...camps, BOSS_SITE]) {
     const r = camp === BOSS_SITE ? 82 : 47;
@@ -229,7 +233,7 @@ export function drawFauna(ctx, fauna, camera, tick) {
   }
 }
 
-export function drawMap(ctx, camera, actor, camps, bossReady) {
+export function drawMap(ctx, camera, actor, camps, bossReady, quest) {
   ctx.save();
   const rect = pixels(ctx);
   rect(306, 113, 84, 92, '#0d1722d9');
@@ -241,6 +245,67 @@ export function drawMap(ctx, camera, actor, camps, bossReady) {
   ctx.strokeRect(x(camera.x), y(camera.y), VIEW.width / WORLD.width * 80, VIEW.height / WORLD.height * 88);
   for (const camp of camps) rect(x(camp.x) - 2, y(camp.y) - 2, 4, 4, camp.clear ? '#678a81' : '#f99a71');
   rect(x(BOSS_SITE.x) - 3, y(BOSS_SITE.y) - 3, 6, 6, bossReady ? '#f5cc7e' : '#708090');
+  if (quest.phase !== 'reported') {
+    rect(x(quest.guide.x) - 2, y(quest.guide.y) - 2, 4, 4, '#f8dc8b');
+    if (quest.phase === 'active') for (const point of quest.objectives) {
+      if (!point.done) rect(x(point.x) - 2, y(point.y) - 2, 4, 4, '#f8dc8b');
+    }
+  }
+  if (!quest.rescue.done) rect(x(quest.rescue.x), y(quest.rescue.y), 3, 3, '#8ae7bd');
   rect(x(actor.x) - 2, y(actor.y) - 2, 5, 5, '#94f5ff');
   ctx.restore();
+}
+
+export function drawLandmark(ctx, point, active) {
+  const p = pixels(ctx);
+  const { x, y, kind } = point;
+  const accent = active ? '#f6cc7e' : '#79c7ab';
+  p(x - 75, y - 28, 150, 36, '#0d17248c');
+  p(x - 57, y - 31, 114, 25, '#354856');
+  p(x - 52, y - 9, 104, 4, '#72878a');
+  if (kind === 'well') {
+    for (const [dx, dy, width, height, color] of [
+      [-50,-81,100,46,'#5b6c6f'],[-45,-78,90,36,'#293a49'],
+      [-36,-73,72,25,'#23585d'],[-31,-65,61,4,'#73bbc0'],
+      [-7,-80,13,48,'#aa8662'],[-24,-45,48,9,'#80654f'],
+    ]) p(x + dx, y + dy, width, height, color);
+  } else if (kind === 'tower') {
+    p(x - 36, y - 121, 72, 87, '#525562');
+    for (let i = 0; i < 6; i++) {
+      p(x - 37, y - 120 - i * 5, 74 - i * 7, 5, i % 2 ? '#835957' : '#5d404d');
+    }
+    p(x - 38, y - 123, 76, 7, '#bd8067');
+    p(x - 23, y - 110, 46, 40, '#1e2937');
+    p(x - 12, y - 104, 24, 18, '#d09453');
+    p(x - 17, y - 88, 34, 7, '#ffbd78');
+    p(x - 11, y - 63, 22, 28, '#27323c');
+    p(x - 7, y - 60, 14, 6, accent);
+  } else if (kind === 'archive') {
+    p(x - 54, y - 88, 108, 55, '#3c3545');
+    p(x - 56, y - 91, 112, 9, '#9a7064');
+    for (const dx of [-48, -14, 20]) {
+      p(x + dx, y - 77, 27, 21, '#211d29');
+      for (let i = 0; i < 5; i++) p(x + dx + i * 5 + 1, y - 75 + i % 3, 4, 17 - i % 3, ['#bc8069','#8e96c7','#caa275'][i % 3]);
+      p(x + dx - 2, y - 57, 30, 3, '#b2826b');
+    }
+    p(x - 18, y - 47, 36, 7, accent);
+  } else if (kind === 'dock') {
+    p(x - 69, y - 76, 138, 38, '#23515c');
+    for (let i = 0; i < 6; i++) p(x - 65 + i * 22, y - 70 + i % 2 * 10, 13, 2, '#6baab0');
+    for (let i = 0; i < 8; i++) p(x - 32 + 8 * i, y - 70, 7, 42, i % 2 ? '#8f6e50' : '#a6875b');
+    for (const dx of [-37, 32]) {
+      p(x + dx, y - 72, 5, 43, '#594233');
+      p(x + dx - 3, y - 83, 10, 12, accent);
+    }
+  } else {
+    p(x - 57, y - 84, 114, 51, '#444951');
+    p(x - 61, y - 86, 122, 7, '#80959a');
+    for (const dx of [-34, 25]) {
+      p(x + dx - 10, y - 74, 24, 31, '#1f2b34');
+      p(x + dx - 7, y - 67, 18, 13, '#b38353');
+      p(x + dx, y - 65, 5, 15, '#373032');
+    }
+    p(x - 13, y - 66, 25, 8, accent);
+  }
+  p(x - 17, y - 18, 34, 4, accent);
 }

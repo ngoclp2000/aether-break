@@ -179,3 +179,14 @@ body {
   #joy-zone { block-size: 100px; }
   #joy-base { inline-size: 78px; block-size: 78px; }
 }
+
+#quest-interact {
+  touch-action: none;
+  bottom: calc(12.75rem + var(--safe-bottom));
+}
+#quest-hud {
+  top: calc(7.3rem + var(--safe-top));
+}
+@media (max-height: 560px) {
+  #quest-interact { bottom: calc(8.5rem + var(--safe-bottom)); }
+}

@@ -1,7 +1,10 @@
 const HEROES = [
   { id: 'kael', spr: 'h_kael', name: 'KAEL', role: 'VANGUARD', hp: 160, spd: 4.2, atk: 1.15, glow: '#38BDF8' },
   { id: 'vex', spr: 'h_vex', name: 'VEX', role: 'PHANTOM', hp: 115, spd: 5.2, atk: 1.05, glow: '#A855F7' },
-  { id: 'lyra', spr: 'h_lyra', name: 'LYRA', role: 'ARCANIST', hp: 130, spd: 4.5, atk: 1.0, glow: '#FACC15' }
+  { id: 'lyra', spr: 'h_lyra', name: 'LYRA', role: 'ARCANIST', hp: 130, spd: 4.5, atk: 1.0, glow: '#FACC15' },
+  { id: 'nera', spr: 'h_nera', name: 'NERA', role: 'WAVEKEEPER', hp: 143, spd: 4.6, atk: 1.03, glow: '#5ef2cb' },
+  { id: 'iona', spr: 'h_iona', name: 'IONA', role: 'PATHFINDER', hp: 122, spd: 5, atk: 1.07, glow: '#ffbd73' },
+  { id: 'soren', spr: 'h_soren', name: 'SOREN', role: 'GATEKEEPER', hp: 176, spd: 3.9, atk: 1.03, glow: '#a9bbff' }
 ];
 const WEAPONS = [
   { id: 'sword', spr: 'w_sword', name: 'Đại Kiếm Hỏa Ngục', lv: 1, dmg: 38, range: 82, cd: 22, type: 'melee', color: '#f77622', rarity: 'border-amber-400/60' },
