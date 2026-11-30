@@ -1,3 +1,5 @@
+import { PUMP_STATION, PIPE_JUNCTION, DEEP_SLUICE } from './pump-route.js';
+
 export const EXPEDITIONS = {
   1: { goal: 'report', status: 'Mở đường khỏi trạm', briefing: 'Mở van phía tây rồi báo lại cho Tâm. Lối ra sẽ mở.' },
   2: { goal: 'rescue', status: 'Đưa Vệ về trạm', briefing: 'Đối chiếu tên và mở chốt buồng, sau đó đưa Vệ về chỗ Huyền. Có thể đi vòng các trại lính.' },
@@ -7,6 +9,9 @@ export const EXPEDITIONS = {
   6: { goal: 'report', terrain: 'wet', status: 'Giữ cửa thoát hiểm', briefing: 'Gỡ niêm phong rồi giữ cửa qua một đợt tiếp viện. Vũng nước giúp Vòng Băng đóng băng quái thường.' },
   7: { goal: 'report', terrain: 'shortcut', status: 'Mở thang hoặc khởi động tời', briefing: 'Chọn mở thang kiểm tra hoặc bật tời. Chỉ cần một lối thông là có thể quay lại báo.' },
   8: { goal: 'boss', terrain: 'conduit', status: 'Hạ Hộ Vệ', briefing: 'Bật đài tín hiệu và mở cổng kiểm soát để gọi Hộ Vệ. Khi nó đứng trong vùng phong ấn, bật cột để làm nó lộ sơ hở.' },
+  [PUMP_STATION]: { goal: 'rescue', status: 'Cứu thợ máy Định', briefing: 'Khởi động mô-tơ, nối ống với bể phụ và đưa Định về trạm. Định có bản vẽ Lõi Dội Va cho búa Soren và có thể sửa thang hàng ở ải sau.' },
+  [PIPE_JUNCTION]: { goal: 'report', status: 'Chọn một đường qua trạm', briefing: 'Chọn giữ nhánh xả trong Đường ống ngập hoặc hạ Trụ Khiên ở Lối kho tời. Giữ nhánh xả mở hộc nước ở ải sau. Chọn kho tời nhận bản vẽ Dây Cung Xuyên Tuyến cho Iona.' },
+  [DEEP_SLUICE]: { goal: 'boss', status: 'Hạ Khối Đá ở Cửa Xả', briefing: 'Mở hai chốt rồi báo lại để đánh Khối Đá Thức Giấc. Nếu đã thông đường ống, dùng hộc xả để ghìm boss. Nếu đi kho tời, tìm và hạ Trụ Khiên bảo vệ boss.' },
 };
 
 export const COURIER_RESCUE = 25;

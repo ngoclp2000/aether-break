@@ -95,6 +95,12 @@
             </div>
             <button id="upgrade-cost" onclick="upgradeInspected()" class="primary-button"></button>
             <p id="upgrade-status" class="small-detail"></p>
+            <section id="forge-panel" class="forge-panel" hidden>
+              <h3 id="forge-name"></h3>
+              <p id="forge-effect"></p>
+              <p id="forge-source"></p>
+              <button id="forge-toggle" type="button" class="quiet-button"></button>
+            </section>
             <button class="quiet-button inventory-back" id="inventory-back">Về danh sách</button>
           </div>
         </div>
@@ -225,6 +231,9 @@
             <div><dt>Kỹ năng và tuyệt kỹ</dt><dd><kbd>E</kbd> <kbd>R</kbd> <kbd>F</kbd></dd></div>
             <div><dt>Tương tác</dt><dd><kbd>X</kbd></dd></div>
           </dl>
+          <label class="touch-setting">
+            <input id="touch-aim" type="checkbox"> <span>Hỗ trợ ngắm trên điện thoại</span>
+          </label>
           <div class="flex flex-col gap-2 pt-1">
             <button onclick="resumeGame()" class="w-full py-3 rounded-xl bg-indigo-500 font-bold text-sm cursor-pointer">Tiếp tục</button>
             <button onclick="goScreen('lobby')" class="w-full py-3 rounded-xl bg-white/10 font-bold text-sm text-rose-300 cursor-pointer">Thoát về Sảnh</button>

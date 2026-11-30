@@ -497,3 +497,24 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
 .draft-choice strong { color: var(--mint); }
 .draft-choice span { color: var(--ink); font-size: .84rem; }
 .draft-choice:hover { border-color: var(--mint); }
+
+.forge-panel, .world-note {
+  padding: .75rem;
+  background: #1a302c;
+  border: 1px solid #4c7267;
+  border-radius: 6px;
+}
+.forge-panel h3, .world-note strong { color: var(--mint); font-weight: 800; }
+.forge-panel p { margin: .35rem 0; font-size: .82rem; }
+.forge-panel #forge-source { color: var(--muted); }
+.forge-panel button { margin-top: .35rem; }
+.world-note { margin-top: .6rem; font-size: .86rem; }
+.touch-setting {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .65rem;
+  min-height: 44px;
+  font-size: .86rem;
+}
+.touch-setting input { width: 18px; height: 18px; accent-color: var(--mint); }

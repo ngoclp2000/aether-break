@@ -1,4 +1,5 @@
 import { regionFor } from './regions.js';
+import { PUMP_STATION, PIPE_JUNCTION, PUMP_ROUTES } from './pump-route.js';
 import { STAGES } from './stages.js';
 import { EXPEDITIONS } from './expedition.js';
 import { STAGE_LAYOUTS } from './stage-layouts.js';
@@ -43,6 +44,12 @@ export function makeQuest(chapter) {
     defense: mode === 'defend' && defenseIndex === index, hold: 0, hunt: mode === 'hunt',
     squad: `quest-${index}`, formation: teams[mode === 'hunt' ? 2 : index],
   }));
+  if (chapter === PIPE_JUNCTION) {
+    Object.entries(PUMP_ROUTES).forEach(([id, route], index) => {
+      Object.assign(objectives[index], { route: id, name: route.title, action: route.task,
+        formation: route.guards, defense: id === 'water', kind: id === 'water' ? 'pipes' : 'gate' });
+    });
+  }
   const contract = stage.contract ? {
     ...stage.contract, ...region.contract, name: stage.contract.title, action: stage.contract.objective,
     kind: 'archive', done: false, claimed: false, squad: 'contract', formation: teams[1],
@@ -55,11 +62,15 @@ export function makeQuest(chapter) {
     relay: 'Từ lúc kích hoạt điểm đầu, bạn có 35 giây để tới bật điểm còn lại.',
     defend: 'Dẹp đội canh trước. Khi bắt đầu giữ điểm, đứng lại đánh tiếp viện rồi chờ cơ cấu ổn định.',
   }[mode];
+  const mechanic = chapter === PUMP_STATION;
   return {
-    npc, sprite: portraits[(stage.act + stage.leg * 5) % portraits.length], tint: (stage.index * 39) % 360, mode,
+    npc, sprite: portraits[(stage.act + stage.leg * 5) % portraits.length], tint: (stage.index * 39) % 360, mode: chapter === PIPE_JUNCTION ? 'simple' : mode,
     expedition, title: stage.mission, phase: 'offer', guide: region.guide, objectives, contract,
     brief: expedition?.briefing ?? (chapter === 1 ? `Van buồng phía tây bị khóa. ${steps}. ${instruction}` : `${steps}. ${instruction}`),
     report: stage.leg === 0 && mode !== 'simple' ? reports[stage.act] : `Việc ở ${stage.name} đã xong. Khi khu vực an toàn, cổng dịch chuyển sẽ thông.`,
-    rescue: { ...region.rescue, name: escort, sprite: portraits[(stage.index + 3) % portraits.length], tint: (stage.index * 29 + 64) % 360, line: fieldLines[mode], done: false, reported: false, squad: 'rescue', formation: teams[2] },
+    rescue: { ...region.rescue, name: mechanic ? 'Định' : escort,
+      sprite: mechanic ? 'h_soren' : portraits[(stage.index + 3) % portraits.length],
+      tint: mechanic ? 26 : (stage.index * 29 + 64) % 360,
+      line: mechanic ? 'Tôi có bản vẽ trong túi. Đưa tôi về trạm, tôi sẽ sửa thang hàng cho cả nhóm.' : fieldLines[mode], done: false, reported: false, squad: 'rescue', formation: teams[2] },
   };
 }

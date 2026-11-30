@@ -404,7 +404,9 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
     const exit = quest.expedition?.goal === 'extraction' && quest.phase === 'return';
     rect(x(region.boss.x) - 3, y(region.boss.y) - 3, 6, 6, exit || bossReady ? '#f5cc7e' : '#708090');
   }
-  for (const device of field.devices) rect(x(device.x) - 2, y(device.y) - 2, 4, 4, '#a5e6f5');
+  for (const device of field.devices) {
+    if (device.kind !== 'rack') rect(x(device.x) - 2, y(device.y) - 2, 4, 4, '#a5e6f5');
+  }
   if (field.courier && !field.courier.used) rect(x(field.courier.x) - 2, y(field.courier.y) - 2, 4, 4, '#85efad');
   if (quest.phase !== 'reported') {
     rect(x(quest.guide.x) - 2, y(quest.guide.y) - 2, 4, 4, '#f8dc8b');
@@ -528,23 +530,46 @@ export function drawExpedition(ctx, camera, devices, water, tick, ready) {
   for (const zone of water) {
     if (!inView(zone, camera)) continue;
     ctx.save();
+    if (zone.dry) ctx.setLineDash([8, 6]);
     ctx.fillStyle = '#2e799158';
     ctx.strokeStyle = '#80d9e19e';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
-    ctx.fill();
+    if (!zone.dry) ctx.fill();
     ctx.stroke();
     ctx.clip();
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; !zone.dry && i < 8; i++) {
       const shift = (tick / 4 + i * 27) % (zone.radius * 2);
-      rect(zone.x - zone.radius + shift, zone.y - 53 + i * 14, 18, 2, '#abeaf57d');
+      rect(zone.x - zone.radius + shift, zone.y + (i / 4 - .875) * zone.radius, 18, 2, '#abeaf57d');
     }
     ctx.restore();
   }
   for (const device of devices) {
     if (!inView(device, camera)) continue;
     const { x, y, kind, used } = device;
+    if (kind === 'rack') {
+      const { x: left, y: top, width, height } = device.barrier;
+      rect(left - 3, top - 4, width + 6, height + 8, '#192728');
+      for (let row = 0; row < height; row += 32) {
+        rect(left, top + row, width, 30, '#706755');
+        rect(left + 3, top + row + 3, width - 6, 21, '#89785c');
+        rect(left + 3, top + row + 11, width - 6, 3, '#5b5345');
+        rect(left + 4, top + row + 3, 4, 20, '#97a199');
+        rect(left + width - 8, top + row + 3, 4, 20, '#97a199');
+      }
+      continue;
+    }
+    if (kind === 'lift') {
+      rect(x - 32, y - 14, 64, 23, '#203939');
+      rect(x - 29, y - 53, 7, 55, '#a3b4ac');
+      rect(x + 22, y - 53, 7, 55, '#a3b4ac');
+      rect(x - 29, y - 57, 58, 6, '#a3b4ac');
+      rect(x - 21, y - 34, 42, 27, '#515f50');
+      for (let dx = -17; dx <= 17; dx += 8) rect(x + dx, y - 28, 3, 18, '#b1b898');
+      rect(x - 6, y - 62, 12, 5, '#adf2bc');
+      continue;
+    }
     if (kind === 'gate') {
       rect(x - 80, y - 21, 14, 38, '#706c63');
       rect(x + 67, y - 21, 14, 38, '#706c63');

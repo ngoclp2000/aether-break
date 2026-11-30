@@ -21,6 +21,8 @@ Mỗi ải là một khu 2560 × 2720 với camera bám nhân vật, ba đến n
 
 Tám ải đầu có điều kiện vượt màn riêng. Trạm Phong Ấn mở đường sau khi báo NPC, Dãy Xà Lim yêu cầu đưa Vệ về trạm, Hành Lang Câm cho phép dụ lính rời chốt rồi lấy sơ đồ và thoát, còn Sân Hộ Vệ có cột choáng dùng một lần. Các trại địch trong hồi đầu có thể đi vòng để đổi đường. Nước làm quái ướt để Vòng Băng đóng băng quái thường. Song Đao gây thêm sát thương lên địch vừa vỡ khiên. Hộ tống Vân ở ải 25 mở lối đò tắt ở ải 33.
 
+Ở ải 22, đưa thợ máy Định về Trạm Bơm Cũ để nhận Lõi Dội Va cho búa Soren và mở thang hàng ở ải 23. Trong Đường Ống Đông, giữ nhánh xả hoặc dẹp Lối kho tời. Nhánh xả cho phép dùng nước ngắt đòn của Khối Đá ở ải 24. Lối kho tời thưởng Dây Cung Xuyên Tuyến cho Iona và thêm một Trụ Khiên hộ vệ boss. Có thể chơi lại ải 23 để đổi lối của nhân vật đang chơi. Bản vẽ đã nhận dùng chung, có thể lắp hoặc tháo ở Túi đồ.
+
 Địch trong cùng cụm báo động cho nhau và chia lượt tấn công. Lính Móc dùng đường kéo có báo trước. Mọt Đá tránh phần lớn sát thương trong lúc chui đất nhưng hở sau khi trồi lên. Thợ Mìn đánh vào vị trí đã đánh dấu. Trụ Khiên truyền hộ thuẫn qua một đường nối. Đòn xuyên có thể phá hộ thuẫn, còn đòn mạnh ngắt niệm hỗ trợ.
 
 Sáu boss có ba pha ở các ngưỡng 65% và 30% máu. Đòn vòng cho phép né vào tâm hoặc ra ngoài, đòn theo làn có khoảng trống ở giữa, còn đòn dội có các điểm nổ trễ. Thanh vàng trên quái báo thời gian sơ hở sau đòn nặng. Các vùng báo của kỹ năng mới dùng cùng hình học với phần tính trúng đòn.
@@ -38,7 +40,7 @@ Sáu boss có ba pha ở các ngưỡng 65% và 30% máu. Đòn vòng cho phép 
 | Tương tác NPC hoặc vật thể | X |
 | Tạm dừng | Esc |
 
-Trên cảm ứng, dùng joystick và các nút trong trận. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.
+Trên cảm ứng, dùng joystick và các nút trong trận. Hỗ trợ ngắm ưu tiên mục tiêu gần hướng đang đẩy joystick. Khi thả joystick, chiêu giữ hướng cuối. Có thể tắt hỗ trợ trong bảng tạm dừng. Kael đổi thế Xung kích hoặc Phản công tại sảnh. Vex gây thêm sát thương từ sau lưng và khi đặt bẫy. Lyra gây thêm sát thương với các chiêu băng, sét và Aether.
 
 ## Tiến trình và trang bị
 
