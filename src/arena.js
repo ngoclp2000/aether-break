@@ -385,11 +385,12 @@ export function drawFauna(ctx, fauna, camera, tick) {
 export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, portals, guardsAt) {
   ctx.save();
   const rect = pixels(ctx);
-  rect(306, 113, 84, 92, '#0d1722d9');
+  ctx.clearRect(0, 0, 84, 92);
+  rect(0, 0, 84, 92, '#111c22ee');
   ctx.strokeStyle = '#9fb4be80';
-  ctx.strokeRect(306, 113, 84, 92);
-  const x = value => 308 + value / WORLD.width * 80;
-  const y = value => 115 + value / WORLD.height * 88;
+  ctx.strokeRect(.5, .5, 83, 91);
+  const x = value => 2 + value / WORLD.width * 80;
+  const y = value => 2 + value / WORLD.height * 88;
   ctx.strokeStyle = '#405764';
   for (const path of region.paths) {
     ctx.beginPath();

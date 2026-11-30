@@ -1,5 +1,6 @@
 import './styles.css';
 import { SPRITES, DATA_URLS } from './sprites.js';
+import { openOverlay, closeOverlay, closeActiveOverlay } from './overlays.js';
 import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
 import {
@@ -89,14 +90,15 @@ let armoryTab = 'w', inspectedId = 'training', qsSlot = null;
 
 // ==================== 3. SCREEN NAVIGATION ====================
 function goScreen(scr) {
-  closeQuickSheet();
-  closeChapter();
+  const previous = document.activeElement;
+  closeActiveOverlay();
   for (const id of ['scr-combat', 'ov-draft', 'ov-pause', 'ov-result', 'quest-dialog', 'toast']) {
     document.getElementById(id).classList.add('hidden');
   }
   stopBattle();
 
   const isCombatGroup = scr === 'combat';
+  document.getElementById('phone-frame').classList.toggle('is-combat', isCombatGroup);
   document.getElementById('global-header').classList.toggle('hidden', isCombatGroup);
   document.getElementById('global-nav').classList.toggle('hidden', isCombatGroup);
   document.getElementById('app-body').classList.toggle('hidden', isCombatGroup);
@@ -104,6 +106,7 @@ function goScreen(scr) {
   if (isCombatGroup) {
     document.getElementById('scr-combat').classList.remove('hidden');
     startBattle(selectedStage);
+    canvas.focus({ preventScroll: true });
   } else {
     ['lobby', 'stages', 'armory', 'shop', 'rank'].forEach(id => {
       document.getElementById(`scr-${id}`).classList.toggle('hidden', id !== scr);
@@ -117,6 +120,7 @@ function goScreen(scr) {
     if (scr === 'armory') renderArmory();
     if (scr === 'stages') renderCampaign();
     if (scr === 'rank') renderJournal();
+    if (previous !== document.body) document.querySelector(`#scr-${scr} h1`)?.focus({ preventScroll: true });
   }
   hydrateStaticSprites();
 }
@@ -129,6 +133,8 @@ function hydrateStaticSprites() {
   document.getElementById('hdr-avatar').src = DATA_URLS[HEROES[heroIdx].spr];
   document.getElementById('ui-gold').textContent = gold;
   document.getElementById('ui-gem').textContent = materials;
+  document.getElementById('buy-materials').disabled = gold < 150;
+  document.getElementById('shop-status').textContent = gold < 150 ? `Cần thêm ${150 - gold} vàng.` : 'Có thể đổi ngay.';
 }
 
 // ==================== 4. LOBBY, STAGES, ARMORY, SHOP ====================
@@ -138,7 +144,9 @@ function renderLobby() {
   document.getElementById('kael-stance').hidden = HEROES[heroIdx].id !== 'kael';
   document.getElementById('kael-stance').textContent = stance === 'rush' ? 'Kael · Xung kích ⇄' : 'Kael · Phản công ⇄';
   const h = HEROES[heroIdx];
-  document.getElementById('lb-role').textContent = h.role;
+  document.getElementById('lb-role').textContent = {
+    kael: 'Tiên phong', vex: 'Sát thủ', lyra: 'Pháp sư', nera: 'Điều khiển thủy triều', iona: 'Xạ thủ', soren: 'Hộ vệ',
+  }[h.id];
   document.getElementById('hero-perk').textContent = {
     kael: 'Chọn thế Xung kích hoặc Phản công.',
     vex: 'Đánh sau lưng và dùng bẫy gây thêm sát thương.',
@@ -152,8 +160,8 @@ function renderLobby() {
   document.getElementById('lb-name').textContent = h.name;
   document.getElementById('hero-roster').innerHTML = HEROES.map((hero, index) =>
     `<button onclick="selectHero(${index})" aria-label="${hero.name}" aria-pressed="${index === heroIdx}"
-      class="rounded-md border p-1 ${index === heroIdx ? 'border-cyan-300 bg-cyan-950' : 'border-white/15 bg-slate-950/60'}">
-      <img class="pixel h-6 w-6" src="${DATA_URLS[hero.spr]}" alt="">
+      class="roster-button">
+      <img class="pixel" src="${DATA_URLS[hero.spr]}" alt=""><span>${hero.name}</span>
     </button>`).join('');
   document.getElementById('lb-hero-img').src = DATA_URLS[h.spr];
   document.getElementById('lobby-glow').style.background = h.glow;
@@ -161,11 +169,16 @@ function renderLobby() {
   document.getElementById('lb-atk').textContent = `+${Math.round((h.atk-1)*100)}%`;
   document.getElementById('lb-spd').textContent = h.spd;
   document.getElementById('lb-stage-num').textContent = String(selectedStage);
+  document.getElementById('lb-stage-name').textContent = STAGES[selectedStage - 1].name;
 
   for (const [slot, id] of Object.entries(loadout)) {
     const item = itemFor(id);
     setItemImage('lb-' + slot + '-img', item);
-    document.getElementById('lb-' + slot + '-val').textContent = item ? (slot.startsWith('w') ? item.dmg : item.cd + 's') : 'Trống';
+    const button = document.querySelector(`[data-slot="${slot}"]`);
+    button.dataset.empty = String(!item);
+    const value = item ? (slot.startsWith('w') ? item.dmg : item.cd + 's') : 'Trống';
+    button.title = item?.name ?? 'Chọn trang bị';
+    document.getElementById('lb-' + slot + '-val').textContent = value;
   }
 }
 
@@ -174,11 +187,13 @@ function cycleHero(d) {
 }
 function selectHero(index) {
   if (!HEROES[index]) return;
+  const refocus = document.activeElement?.closest('#hero-roster');
   heroIdx = index;
   selectedStage = Math.min(STAGES.length, records[HEROES[heroIdx].id].cleared + 1);
   saveProfile();
   renderLobby();
   hydrateStaticSprites();
+  if (refocus) document.querySelector('#hero-roster [aria-pressed=true]')?.focus({ preventScroll: true });
 }
 function itemFor(id) {
   return WEAPONS.find(item => item.id === id) ?? SKILLS.find(item => item.id === id);
@@ -210,20 +225,22 @@ function renderCampaign() {
   const furthest = Math.min(record.cleared + 1, decisionGate);
   document.getElementById('route-name').textContent = `${hero.name} · ${route.title} · ${record.cleared}/${STAGES.length} ải`;
   document.getElementById('chapter-list').innerHTML = ACTS.map((act, actIndex) => {
-    const group = STAGES.slice(actIndex * STAGES_PER_ACT, (actIndex + 1) * STAGES_PER_ACT);
-    return `<details class="space-y-2 rounded-xl border border-white/10 bg-slate-900/55 p-2" ${group.some(stage => stage.index + 1 === furthest) ? 'open' : ''}>
-      <summary class="cursor-pointer p-2 text-sm font-bold text-cyan-200">Hồi ${actIndex + 1} · ${act.name}</summary>
-      ${group.map(stage => {
+    const start = actIndex * STAGES_PER_ACT;
+    const group = STAGES.slice(start, start + STAGES_PER_ACT);
+    const count = Math.max(0, Math.min(STAGES_PER_ACT, record.cleared - start));
+    return `<details class="chapter-group" ${group.some(stage => stage.index + 1 === furthest) ? 'open' : ''}>
+      <summary><span class="chapter-index">Hồi ${actIndex + 1}</span><span>${act.name}</span><span class="chapter-count">${count}/${STAGES_PER_ACT}</span></summary>
+      <div class="stage-list">${group.map(stage => {
         const number = stage.index + 1, available = number <= furthest;
         const contract = stage.contract;
-        const status = number <= record.cleared ? 'Đã qua' : available ? 'Sẵn sàng' : 'Chưa mở';
-        return `<button ${available ? `onclick="selectStage(${number})"` : 'disabled'} class="block w-full rounded-xl border border-white/10 bg-[#131826] p-3 text-left disabled:opacity-55">
-          <span class="block text-xs text-cyan-300">Ải ${number} · ${status}</span>
-          <strong class="mt-1 block text-sm">${stage.name}</strong>
-          <span class="mt-1 block text-xs text-slate-300">${stage.mission}</span>
-          ${contract ? `<span class="mt-1 block text-xs text-emerald-200">Nhiệm vụ ${unlocked.has(contract.item) ? 'đã nhận thưởng' : 'kiếm ' + itemFor(contract.item).name}</span>` : ''}
+        const state = number <= record.cleared ? 'done' : available ? 'next' : 'locked';
+        return `<button ${available ? `onclick="selectStage(${number})"` : 'disabled'} data-state="${state}" class="stage-entry">
+          <span class="stage-num">${String(number).padStart(2, '0')}</span>
+          <span class="stage-text"><strong>${stage.name}</strong><small>${stage.mission}</small>
+          ${contract && !unlocked.has(contract.item) ? `<small class="stage-prize">Thưởng ${itemFor(contract.item).name}</small>` : ''}</span>
+          <span class="stage-state">${state === 'done' ? 'Đã qua' : state === 'next' ? 'Vào ải' : 'Chưa mở'}</span>
         </button>`;
-      }).join('')}
+      }).join('')}</div>
     </details>`;
   }).join('');
 }
@@ -246,76 +263,111 @@ function openChapter() {
   document.getElementById('intro-route').textContent = `${hero.name} · ${route.title} · ${chapter.area}`;
   document.getElementById('intro-title').textContent = chapter.name;
   document.getElementById('intro-story').textContent = chapterOpening(hero.id, selectedStage);
-  document.getElementById('chapter-intro').classList.remove('hidden');
+  openOverlay('chapter-intro');
 }
-function closeChapter() { document.getElementById('chapter-intro').classList.add('hidden'); }
+function closeChapter() { closeOverlay('chapter-intro'); }
 function beginChapter() { goScreen('combat'); }
 function renderJournal() {
   const complete = storyHeroes.every(id => records[id].cleared === STAGES.length && records[id].choice !== null);
   const log = HEROES.map(hero => {
     const record = records[hero.id], route = ROUTES[hero.id];
-    return `<article class="rounded-xl border border-white/10 bg-[#131826] p-3">
-      <h3 class="text-sm text-cyan-200">${hero.name} · ${route.title}</h3>
-      <p class="mt-1 text-xs text-slate-300">${record.cleared}/${STAGES.length} ải</p>
-      ${record.choice === null ? '' : `<p class="mt-2 text-sm">${route.endings[record.choice]}</p>`}</article>`;
+    return `<article class="journal-entry"><img class="pixel" src="${DATA_URLS[hero.spr]}" alt="">
+      <div><h2>${route.title}</h2><p>${hero.name}</p></div>
+      <span class="journal-progress">${record.cleared}/${STAGES.length} ải</span>
+      ${record.choice === null ? '' : `<p class="journal-ending">${route.endings[record.choice]}</p>`}</article>`;
   });
-  if (complete) log.push(`<p class="rounded-xl bg-cyan-950 p-3 text-sm">${campaignEnding(Object.fromEntries(HEROES.map(hero => [hero.id, records[hero.id].choice])))}</p>`);
-  log.push(`<p class="rounded-xl bg-emerald-950 p-3 text-sm">Người đã giúp về trạm: ${rescues.size}/${STAGES.length}</p>`);
+  if (complete) log.push(`<p class="empty-inventory">${campaignEnding(Object.fromEntries(HEROES.map(hero => [hero.id, records[hero.id].choice])))}</p>`);
+  document.getElementById('journal-rescues').textContent = `Đã hộ tống ${rescues.size}/${STAGES.length} người về trạm.`;
   document.getElementById('route-log').innerHTML = log.join('');
 }
 
 function openQuickEquip(slot) {
   qsSlot = slot;
+  document.getElementById('quick-title').textContent = (slot.startsWith('w') ? 'Vũ khí ' : 'Kỹ năng ') + slot[1];
   const isW = slot.startsWith('w');
   const list = (isW ? WEAPONS : SKILLS).filter(item => unlocked.has(item.id));
   document.getElementById('qs-grid').innerHTML = !list.length ? '<p class="col-span-2 text-sm text-slate-300">Chưa có kỹ năng. Nhận Lốc Kiếm từ nhiệm vụ ở ải 1.</p>' : list.map(x => `
-    <button onclick="pickQuick('${x.id}')" class="p-3 rounded-2xl bg-[#0B0E17] border-2 ${loadout[slot]===x.id ? 'border-indigo-400' : 'border-white/10'} flex items-center gap-3 text-left cursor-pointer">
-      <img src="${DATA_URLS[x.spr]}" class="pixel w-9 h-9 rounded-lg" />
-      <div><div class="text-xs font-bold">${x.name}</div><div class="text-[10px] font-mono text-slate-400">${isW ? 'DMG '+x.dmg : 'CD '+x.cd+'s'}</div></div>
+    <button onclick="pickQuick('${x.id}')" aria-pressed="${loadout[slot] === x.id}" class="item-row">
+      <img src="${DATA_URLS[x.spr]}" class="pixel" alt=""><strong>${x.name}</strong>
+      <span>${isW ? x.dmg + ' sát thương' : x.cd + ' giây'}</span>
     </button>`).join('');
-  document.getElementById('quick-sheet').classList.remove('hidden');
+  openOverlay('quick-sheet');
 }
-function closeQuickSheet() { document.getElementById('quick-sheet').classList.add('hidden'); }
+function closeQuickSheet() { closeOverlay('quick-sheet'); }
 function pickQuick(id) {
   if (!qsSlot || !unlocked.has(id) || !(qsSlot.startsWith('w') ? WEAPONS : SKILLS).some(item => item.id === id)) return;
   if (!equipInSlot(qsSlot, id)) return toast('Cần vũ khí thứ hai để đổi ô.');
   closeQuickSheet();
   renderLobby();
+  document.querySelector(`[data-slot="${qsSlot}"]`)?.focus({ preventScroll: true });
 }
 
-function setArmoryTab(t) {
-  armoryTab = t;
-  inspectedId = t === 'w' ? WEAPONS[0].id : SKILLS[0].id;
-  document.getElementById('tab-arm-w').className = `px-3 py-1 rounded-lg cursor-pointer ${t==='w' ? 'bg-indigo-500 text-white' : 'text-slate-400'}`;
-  document.getElementById('tab-arm-s').className = `px-3 py-1 rounded-lg cursor-pointer ${t==='s' ? 'bg-indigo-500 text-white' : 'text-slate-400'}`;
+function setArmoryTab(tab) {
+  armoryTab = tab;
+  inspectedId = null;
+  for (const type of ['w', 's']) document.getElementById('tab-arm-' + type).setAttribute('aria-pressed', String(type === tab));
   renderArmory();
 }
 
 function renderArmory() {
-  const list = armoryTab === 'w' ? WEAPONS : SKILLS;
-  document.getElementById('armory-grid').innerHTML = list.map(x => `
-    <button onclick="inspectItem('${x.id}')" class="aspect-square rounded-2xl bg-[#131826] border-2 ${inspectedId===x.id ? 'border-white' : x.rarity} flex flex-col items-center justify-center relative cursor-pointer">
-      <img src="${DATA_URLS[x.spr]}" class="pixel w-10 h-10 rounded-lg" />
-      <span class="text-[9px] font-mono font-bold text-slate-300 mt-0.5">${unlocked.has(x.id) ? 'LV.' + x.lv : 'Khóa'}</span>
-    </button>`).join('');
-  const cur = list.find(x => x.id === inspectedId) || list[0];
+  const weaponTab = armoryTab === 'w';
+  const catalog = document.getElementById('show-locked').checked;
+  const all = weaponTab ? WEAPONS : SKILLS;
+  const list = all.filter(item => catalog || unlocked.has(item.id));
+  const cur = list.find(item => item.id === inspectedId) ?? list[0];
+  inspectedId = cur?.id;
+  const grid = document.getElementById('armory-grid');
+  const detail = document.getElementById('armory-inspector');
+  detail.hidden = !cur;
+  if (!cur) {
+    for (const id of ['equip-first', 'equip-second', 'upgrade-cost']) document.getElementById(id).disabled = true;
+    grid.innerHTML = `<p class="empty-inventory">Chưa có kỹ năng. Nhận Lốc Kiếm ở Trạm Phong Ấn để lắp vào ô đầu tiên.</p><button onclick="goScreen('stages')" class="quiet-button justify-self-start">Mở bản đồ</button>`;
+    return;
+  }
+  grid.innerHTML = list.map(item => {
+    const owned = unlocked.has(item.id);
+    const slot = [1, 2].find(number => loadout[armoryTab + number] === item.id);
+    const label = !owned ? 'Chưa có' : slot ? `Ô ${slot}` : `Cấp ${item.lv}`;
+    return `<button data-item="${item.id}" data-locked="${!owned}" aria-controls="armory-inspector" aria-pressed="${cur.id === item.id}" onclick="inspectItem('${item.id}')" class="item-row">
+      <img src="${DATA_URLS[item.spr]}" class="pixel" alt=""><strong>${item.name}</strong><span>${label}</span></button>`;
+  }).join('');
+  const owned = unlocked.has(cur.id);
   document.getElementById('insp-img').src = DATA_URLS[cur.spr];
   document.getElementById('insp-name').textContent = cur.name;
-  document.getElementById('insp-lv').textContent = unlocked.has(cur.id) ? `LV.${cur.lv}` : 'Chưa có';
-  const stats = armoryTab === 'w' ? `Sát thương ${cur.dmg} · Tầm ${cur.range}` : `Hồi chiêu ${cur.cd}s`;
-  const chapter = STAGES.findIndex(entry => entry.contract?.item === cur.id);
-  document.getElementById('insp-stat').textContent = `${stats}. ${EQUIPMENT_NOTES[cur.id]}${unlocked.has(cur.id) ? '' : ` Nhận qua nhiệm vụ “${STAGES[chapter].contract.title}” ở ải ${chapter + 1}.`}`;
-  for (const id of ['equip-first', 'equip-second', 'upgrade-cost']) {
-    document.getElementById(id).disabled = !unlocked.has(cur.id);
+  document.getElementById('insp-lv').textContent = owned ? `Cấp ${cur.lv}` : 'Chưa sở hữu';
+  const stats = weaponTab ? `Sát thương ${cur.dmg} · Tầm đánh ${cur.range}` : `Hồi chiêu ${cur.cd} giây`;
+  document.getElementById('insp-stat').textContent = `${stats}. ${EQUIPMENT_NOTES[cur.id]}`;
+  const stage = STAGES.find(entry => entry.contract?.item === cur.id);
+  document.getElementById('insp-source').hidden = owned || !stage;
+  if (stage) document.getElementById('insp-source').textContent = `Nhận qua nhiệm vụ “${stage.contract.title}” ở ải ${stage.index + 1}.`;
+  for (const [index, id] of ['equip-first', 'equip-second'].entries()) {
+    const button = document.getElementById(id);
+    const slot = index + 1, equipped = loadout[armoryTab + slot] === cur.id;
+    button.disabled = !owned;
+    button.textContent = equipped ? `Đang lắp ô ${slot}` : `Lắp ô ${slot}`;
+    button.setAttribute('aria-pressed', String(equipped));
   }
-  document.getElementById('upgrade-cost').textContent = `Nâng · ${upgradeGold(cur)} vàng + ${cur.lv} mảnh`;
+  const upgrade = document.getElementById('upgrade-cost');
+  const status = document.getElementById('upgrade-status');
+  const lacks = gold < upgradeGold(cur) || materials < cur.lv;
+  upgrade.hidden = !owned;
+  upgrade.disabled = lacks || cur.lv >= 10;
+  upgrade.textContent = cur.lv >= 10 ? 'Đã đạt cấp tối đa' : `Nâng cấp · ${upgradeGold(cur)} vàng + ${cur.lv} mảnh`;
+  status.hidden = !owned || !lacks || cur.lv >= 10;
+  if (!status.hidden) status.textContent = 'Thu thêm vàng hoặc mảnh Aether để nâng cấp.';
 }
-function inspectItem(id) { inspectedId = id; renderArmory(); }
+function inspectItem(id) {
+  inspectedId = id;
+  renderArmory();
+  if (matchMedia('(max-width: 679px)').matches) document.getElementById('insp-name').focus();
+  else document.querySelector(`[data-item="${id}"]`)?.focus({ preventScroll: true });
+}
 function equipInspected(slot) {
   if (!unlocked.has(inspectedId)) return toast('Trang bị chưa mở khóa.');
   const key = (armoryTab === 'w' ? 'w' : 's') + slot;
   if (!equipInSlot(key, inspectedId)) return toast('Cần vũ khí thứ hai để đổi ô.');
-  toast(`Đã lắp vào Ô ${slot}!`);
+  renderArmory();
+  toast(`Đã lắp vào ô ${slot}.`);
 }
 function upgradeGold(item) { return 65 + 35 * item.lv; }
 function upgradeInspected() {
@@ -352,6 +404,7 @@ function toast(msg) {
 // ==================== 5. COMBAT ENGINE WITH REAL PIXEL SPRITES ====================
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
+const minimap = document.getElementById('minimap').getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let st = null, raf = null, atkHold = false;
@@ -509,13 +562,13 @@ function showQuestDialog(speaker, line) {
   releaseInputs();
   document.getElementById('quest-speaker').textContent = speaker;
   document.getElementById('quest-dialog-text').textContent = line;
-  document.getElementById('quest-dialog').classList.remove('hidden');
+  openOverlay('quest-dialog');
   document.getElementById('quest-interact').hidden = true;
 }
 function closeQuestDialog() {
   if (!st?.questDialog) return;
   st.paused = st.questDialog = false;
-  document.getElementById('quest-dialog').classList.add('hidden');
+  closeOverlay('quest-dialog');
 }
 function interactQuest() {
   if (!playable()) return;
@@ -662,17 +715,17 @@ function openPause() {
   if (!playable()) return;
   st.paused = st.pauseMenu = true;
   releaseInputs();
-  document.getElementById('ov-pause').classList.remove('hidden');
+  openOverlay('ov-pause');
 }
 function resumeGame() {
   if (!st?.pauseMenu) return;
   st.paused = st.pauseMenu = false;
-  document.getElementById('ov-pause').classList.add('hidden');
+  closeOverlay('ov-pause');
 }
 function showDraft() {
   st.paused = st.draft = true;
   releaseInputs();
-  document.getElementById('ov-draft').classList.remove('hidden');
+  openOverlay('ov-draft');
 }
 function pickBuff(type) {
   if (!st?.draft) return;
@@ -683,7 +736,7 @@ function pickBuff(type) {
     st.p.hp = Math.min(st.p.maxHp, st.p.hp + 60);
   }
   st.paused = st.draft = false;
-  document.getElementById('ov-draft').classList.add('hidden');
+  closeOverlay('ov-draft');
 }
 
 function movement() {
@@ -1251,7 +1304,7 @@ function finishBattle(win) {
   document.getElementById('story-choices').innerHTML = choice
     ? route.choices.map((label, i) => `<button class="rounded-lg bg-indigo-600 px-3 py-2 text-sm" onclick="chooseStory(${i})">${label}</button>`).join('')
     : '';
-  document.getElementById('ov-result').classList.remove('hidden');
+  openOverlay('ov-result');
 }
 function chooseStory(index) {
   if (!st?.won || st.choiceResolved || ![0, 1].includes(index)) return;
@@ -1269,7 +1322,7 @@ function chooseStory(index) {
 function advanceChapter() {
   if (st.won) {
     if (choiceStage(ROUTES[st.p.hero.id]) === st.chapter && !st.choiceResolved) return;
-    document.getElementById('ov-result').classList.add('hidden');
+    closeOverlay('ov-result');
     st.run = true;
     st.proj = [];
     st.fields = [];
@@ -1586,7 +1639,7 @@ function drawCombat() {
   ctx.font = 'bold 13px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
   st.texts.forEach(t => { ctx.fillStyle = t.c; ctx.fillText(t.txt, t.x, t.y); });
   ctx.restore();
-  drawMap(ctx, camera, st.p, st.camps, st.bossReady, st.quest, st.arena.region, portals, guardsAt);
+  drawMap(minimap, camera, st.p, st.camps, st.bossReady, st.quest, st.arena.region, portals, guardsAt);
   ctx.restore();
 }
 
@@ -1646,13 +1699,14 @@ function updateCombatHUD() {
   const interact = document.getElementById('quest-interact');
   const nearby = playable() ? nearbyInteraction() : null;
   interact.hidden = !nearby;
+  if (!nearby && document.activeElement === interact) canvas.focus({ preventScroll: true });
   if (nearby) {
     const guards = guardsAt(nearby.point);
     interact.textContent = guards ? `Còn ${guards} địch canh` : 'X · ' + nearby.label;
   }
   const ub = document.getElementById('c-ult-btn');
   const special = SIGNATURES[p.hero.id];
-  ub.setAttribute('aria-label', special.title);
+  ub.setAttribute('aria-label', 'Tuyệt kỹ · ' + special.title);
   ub.title = special.hint;
   ub.disabled = !signatures.has(p.hero.id);
   ub.classList.toggle('opacity-45', ub.disabled || p.ult < 100);
@@ -1839,4 +1893,8 @@ Object.assign(window, {
   upgradeInspected,
 });
 
+document.getElementById('inventory-back').addEventListener('click', () => {
+  document.querySelector('#armory-grid [aria-pressed=true]')?.focus();
+});
+document.getElementById('show-locked').addEventListener('change', renderArmory);
 goScreen('lobby');

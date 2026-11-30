@@ -1,214 +1,171 @@
 <!DOCTYPE html>
-<html lang="vi" class="dark">
+<html lang="vi" class="dark" data-type="software">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AETHER BREAK</title>
+  <meta name="theme-color" content="#101a21" />
+  <meta name="site-kind" content="gaming" />
+  <meta name="page-type" content="software" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Pixelify+Sans:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
-  <main id="phone-frame" aria-label="AETHER BREAK" class="relative overflow-hidden flex flex-col">
-    <!-- GLOBAL TOP HEADER (Hiện ở các màn Lobby / Armory / Shop / Rank / Stages) -->
-    <header id="global-header" class="px-4 pt-3.5 pb-2 flex items-center justify-between z-20 shrink-0">
-      <div class="flex items-center gap-2 bg-[#131826] border border-white/[0.08] rounded-full pl-1 pr-3 py-1">
-        <img id="hdr-avatar" class="w-7 h-7 rounded-full bg-indigo-500/20 pixel p-0.5" />
-        <div class="leading-none">
-          <div class="font-pixel text-sm font-bold text-white">AETHER BREAK</div>
-          <div id="profile-level" class="mt-0.5 text-[10px] font-mono text-cyan-300"></div>
-        </div>
+  <a class="skip-link" href="#app-body">Đến nội dung game</a>
+  <main id="phone-frame" aria-label="AETHER BREAK">
+    <header id="global-header" class="game-header">
+      <div class="game-brand">
+        <i class="aether-mark" aria-hidden="true"></i>
+        <div><span>AETHER BREAK</span><small id="profile-level"></small></div>
+        <img id="hdr-avatar" hidden alt="">
       </div>
-      <div class="flex items-center gap-1.5 font-mono text-[11px] font-bold">
-        <div class="px-2.5 py-1 rounded-full bg-[#131826] border border-white/[0.08] text-amber-400 flex items-center gap-1">
-          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
-          <span id="ui-gold" class="tabular">1450</span>
-        </div>
-        <div class="px-2.5 py-1 rounded-full bg-[#131826] border border-white/[0.08] text-cyan-400 flex items-center gap-1">
-          <span class="w-2.5 h-2.5 rotate-45 bg-cyan-400 inline-block"></span>
-          <span id="ui-gem" class="tabular">0</span><span>Mảnh</span>
-        </div>
-      </div>
+      <dl class="wallet">
+        <div><dt><i class="coin" aria-hidden="true"></i> Vàng</dt><dd id="ui-gold"></dd></div>
+        <div><dt><i class="shard" aria-hidden="true"></i> Mảnh</dt><dd id="ui-gem"></dd></div>
+      </dl>
     </header>
 
-    <!-- MAIN CONTENT CONTAINER -->
-    <div id="app-body" class="min-h-0 flex-1 relative overflow-y-auto">
-
-      <!-- [01] LOBBY SCREEN -->
-      <section id="scr-lobby" class="flex-1 flex flex-col justify-between px-4 pb-3 relative">
-        <div id="lobby-glow" class="absolute top-12 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full blur-3xl opacity-25 pointer-events-none bg-sky-500"></div>
-
-        <!-- Hero Showcase -->
-        <div class="flex-1 flex flex-col items-center justify-center relative z-10">
-          <span id="lb-role" class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/10 text-sky-300">VANGUARD</span>
-          <h1 id="lb-name" class="font-pixel text-4xl font-bold tracking-wider mt-0.5">KAEL</h1>
-          <p id="hero-perk" class="px-1 text-center text-xs text-cyan-200"></p>
-          <button id="kael-stance" onclick="cycleStance()" class="mt-1 rounded-lg border border-cyan-400/50 bg-slate-950/80 px-2 py-1.5 text-xs text-cyan-200">Kael · Xung kích ⇄</button>
-
-          <div class="w-full flex items-center justify-between px-2 my-2">
-            <button onclick="cycleHero(-1)" class="w-10 h-10 rounded-full bg-[#131826] border border-white/10 active:scale-90 flex items-center justify-center text-lg cursor-pointer">‹</button>
-            <div class="flex flex-col items-center">
-              <img id="lb-hero-img" class="pixel w-32 h-32 drop-shadow-[0_10px_18px_rgba(0,0,0,0.7)]" />
-              <div class="w-28 h-3.5 -mt-2 rounded-full bg-indigo-500/30 border border-indigo-400/40"></div>
-            </div>
-            <button onclick="cycleHero(1)" class="w-10 h-10 rounded-full bg-[#131826] border border-white/10 active:scale-90 flex items-center justify-center text-lg cursor-pointer">›</button>
+    <div id="app-body" tabindex="-1">
+      <section id="scr-lobby" aria-labelledby="lb-name">
+        <div class="hero-stage">
+          <div id="lobby-glow" class="hero-glow" aria-hidden="true"></div>
+          <div class="hero-art" aria-hidden="true">
+            <img id="lb-hero-img" class="pixel" alt="">
+            <i class="hero-ground"></i>
           </div>
-
-          <div id="hero-roster" class="mb-2 flex flex-wrap justify-center gap-1.5" aria-label="Chọn nhân vật"></div>
-
-          <!-- Compact Stats -->
-          <div class="flex items-center gap-2 font-mono text-[11px] font-bold">
-            <span class="px-2.5 py-1 rounded-lg bg-[#131826] border border-white/[0.07] text-emerald-400">HP <span id="lb-hp">160</span></span>
-            <span class="px-2.5 py-1 rounded-lg bg-[#131826] border border-white/[0.07] text-rose-400">ATK <span id="lb-atk">+15%</span></span>
-            <span class="px-2.5 py-1 rounded-lg bg-[#131826] border border-white/[0.07] text-cyan-400">SPD <span id="lb-spd">4.2</span></span>
+          <div class="hero-copy">
+            <p id="lb-role" class="eyebrow"></p>
+            <h1 id="lb-name" tabindex="-1">KAEL</h1>
+            <p id="hero-perk"></p>
+            <button id="kael-stance" onclick="cycleStance()" class="quiet-button"></button>
+            <dl class="hero-stats">
+              <div><dt>Máu</dt><dd id="lb-hp"></dd></div>
+              <div><dt>Sát thương</dt><dd id="lb-atk"></dd></div>
+              <div><dt>Tốc độ</dt><dd id="lb-spd"></dd></div>
+            </dl>
           </div>
         </div>
-
-        <!-- Thumb-zone Loadout + Play -->
-        <div class="space-y-3 z-10">
-          <div class="grid grid-cols-4 gap-2">
-            <button onclick="openQuickEquip('w1')" class="aspect-square rounded-2xl bg-[#131826] border-2 border-amber-400/60 active:scale-95 flex flex-col items-center justify-center relative cursor-pointer">
-              <span class="absolute top-1 left-1.5 text-[9px] font-mono text-amber-400 font-bold">W1</span>
-              <img id="lb-w1-img" class="pixel w-9 h-9" />
-              <span id="lb-w1-val" class="text-[9px] font-mono text-slate-300">38</span>
-            </button>
-            <button onclick="openQuickEquip('w2')" class="aspect-square rounded-2xl bg-[#131826] border-2 border-cyan-400/50 active:scale-95 flex flex-col items-center justify-center relative cursor-pointer">
-              <span class="absolute top-1 left-1.5 text-[9px] font-mono text-cyan-400 font-bold">W2</span>
-              <img id="lb-w2-img" class="pixel w-9 h-9" />
-              <span id="lb-w2-val" class="text-[9px] font-mono text-slate-300">26</span>
-            </button>
-            <button onclick="openQuickEquip('s1')" class="aspect-square rounded-2xl bg-[#131826] border-2 border-indigo-400/50 active:scale-95 flex flex-col items-center justify-center relative cursor-pointer">
-              <span class="absolute top-1 left-1.5 text-[9px] font-mono text-indigo-400 font-bold">S1</span>
-              <img id="lb-s1-img" class="pixel w-9 h-9 rounded-md" />
-              <span id="lb-s1-val" class="text-[9px] font-mono text-slate-300">4.5s</span>
-            </button>
-            <button onclick="openQuickEquip('s2')" class="aspect-square rounded-2xl bg-[#131826] border-2 border-rose-400/50 active:scale-95 flex flex-col items-center justify-center relative cursor-pointer">
-              <span class="absolute top-1 left-1.5 text-[9px] font-mono text-rose-400 font-bold">S2</span>
-              <img id="lb-s2-img" class="pixel w-9 h-9 rounded-md" />
-              <span id="lb-s2-val" class="text-[9px] font-mono text-slate-300">5.5s</span>
-            </button>
-          </div>
-
-          <div class="flex gap-2">
-            <button onclick="goScreen('stages')" class="px-3.5 rounded-2xl bg-[#131826] border border-white/10 active:scale-95 flex flex-col items-center justify-center cursor-pointer">
-              <span class="text-[9px] font-mono text-slate-400">Ải</span>
-              <span id="lb-stage-num" class="font-pixel text-lg font-bold text-indigo-400 leading-none">1-3</span>
-            </button>
-            <button onclick="openChapter()" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500 active:scale-[0.98] shadow-lg shadow-rose-500/25 flex items-center justify-center gap-3 cursor-pointer">
-              <span class="font-pixel text-2xl tracking-wider font-bold">VÀO ẢI</span>
-              <span class="text-base">▶</span>
-            </button>
-          </div>
+        <section class="roster-pane" aria-labelledby="roster-heading">
+          <div class="section-label"><h2 id="roster-heading">Nhân vật</h2></div>
+          <div id="hero-roster" role="group" aria-labelledby="roster-heading"></div>
+        </section>
+        <div class="lobby-footer">
+          <section class="loadout-pane" aria-labelledby="loadout-heading">
+            <div class="section-label"><h2 id="loadout-heading">Bộ trang bị</h2></div>
+            <div class="loadout-grid">
+              <button data-slot="w1" onclick="openQuickEquip('w1')" class="loadout-slot"><span>Vũ khí 1</span><img id="lb-w1-img" class="pixel" alt=""><strong id="lb-w1-val"></strong></button>
+              <button data-slot="w2" onclick="openQuickEquip('w2')" class="loadout-slot"><span>Vũ khí 2</span><img id="lb-w2-img" class="pixel" alt=""><strong id="lb-w2-val"></strong></button>
+              <button data-slot="s1" onclick="openQuickEquip('s1')" class="loadout-slot"><span>Kỹ năng 1</span><img id="lb-s1-img" class="pixel" alt=""><strong id="lb-s1-val"></strong></button>
+              <button data-slot="s2" onclick="openQuickEquip('s2')" class="loadout-slot"><span>Kỹ năng 2</span><img id="lb-s2-img" class="pixel" alt=""><strong id="lb-s2-val"></strong></button>
+            </div>
+          </section>
+          <section class="play-pane" aria-label="Tiếp tục chiến dịch">
+            <div><p class="eyebrow">Ải <span id="lb-stage-num">1</span></p><h2 id="lb-stage-name">Trạm Phong Ấn</h2></div>
+            <button onclick="openChapter()" class="primary-button">Vào ải</button>
+          </section>
         </div>
       </section>
 
-      <section id="scr-stages" class="hidden px-4 pb-4 space-y-3">
-        <h2 class="font-pixel text-xl font-bold">BIÊN NIÊN SỬ AETHER</h2>
-        <p id="route-name" class="text-sm text-cyan-200"></p>
-        <div id="chapter-list" class="space-y-3"></div>
+      <section id="scr-stages" class="hidden screen-page" aria-labelledby="stages-heading">
+        <header class="screen-heading"><h1 id="stages-heading" tabindex="-1">Bản đồ chiến dịch</h1><p id="route-name"></p></header>
+        <div id="chapter-list" class="chapter-list"></div>
       </section>
 
-      <!-- [03] ARMORY / INVENTORY -->
-      <section id="scr-armory" class="hidden flex-1 px-4 pb-3 flex flex-col justify-between gap-3">
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="font-pixel text-xl font-bold">TRANG BỊ</h2>
-            <div class="flex bg-[#131826] p-1 rounded-xl border border-white/[0.06] text-xs font-bold">
-              <button onclick="setArmoryTab('w')" id="tab-arm-w" class="px-3 py-1 rounded-lg bg-indigo-500 text-white cursor-pointer">Vũ Khí</button>
-              <button onclick="setArmoryTab('s')" id="tab-arm-s" class="px-3 py-1 rounded-lg text-slate-400 cursor-pointer">Kỹ Năng</button>
-            </div>
-          </div>
-
-          <div id="armory-grid" class="grid grid-cols-4 gap-2.5"></div>
-        </div>
-
-        <!-- Bottom Compact Item Inspector -->
-        <div id="armory-inspector" class="p-3.5 rounded-2xl bg-[#131826] border border-white/10 space-y-3">
-          <div class="flex items-center gap-3">
-            <img id="insp-img" class="pixel w-12 h-12 bg-[#0B0E17] rounded-xl p-1.5 border border-white/10" />
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2">
-                <span id="insp-name" class="text-sm font-bold text-white truncate">Đại Kiếm Hỏa Ngục</span>
-                <span id="insp-lv" class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-mono text-[10px] font-bold">LV.1</span>
+      <section id="scr-armory" class="hidden screen-page" aria-labelledby="armory-heading">
+        <header class="screen-heading"><h1 id="armory-heading" tabindex="-1">Túi đồ</h1></header>
+        <div class="armory-layout">
+          <div class="inventory-list">
+            <div class="inventory-tools">
+              <div class="segments" role="group" aria-label="Loại trang bị">
+                <button onclick="setArmoryTab('w')" id="tab-arm-w" aria-pressed="true">Vũ khí</button>
+                <button onclick="setArmoryTab('s')" id="tab-arm-s" aria-pressed="false">Kỹ năng</button>
               </div>
-              <div id="insp-stat" class="text-xs font-mono text-emerald-400 mt-0.5">DMG 38 • Range 82</div>
+              <label class="catalog-toggle"><input id="show-locked" type="checkbox"> Hiện món chưa có</label>
             </div>
+            <div id="armory-grid"></div>
           </div>
-          <div class="grid grid-cols-3 gap-2">
-            <button id="equip-first" onclick="equipInspected(1)" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold cursor-pointer">Lắp Ô 1</button>
-            <button id="equip-second" onclick="equipInspected(2)" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold cursor-pointer">Lắp Ô 2</button>
-            <button id="upgrade-cost" onclick="upgradeInspected()" class="py-2 rounded-xl bg-amber-500 text-slate-950 font-mono text-xs font-extrabold cursor-pointer">↑ 200 🪙</button>
+          <div id="armory-inspector" class="inventory-detail">
+            <div class="item-heading"><img id="insp-img" class="pixel" alt="">
+              <div><p id="insp-lv"></p><h2 id="insp-name" tabindex="-1"></h2></div>
+            </div>
+            <p id="insp-stat"></p>
+            <p id="insp-source"></p>
+            <div class="item-actions">
+              <button id="equip-first" onclick="equipInspected(1)" class="quiet-button">Lắp ô 1</button>
+              <button id="equip-second" onclick="equipInspected(2)" class="quiet-button">Lắp ô 2</button>
+            </div>
+            <button id="upgrade-cost" onclick="upgradeInspected()" class="primary-button"></button>
+            <p id="upgrade-status" class="small-detail"></p>
+            <button class="quiet-button inventory-back" id="inventory-back">Về danh sách</button>
           </div>
         </div>
       </section>
 
-      <section id="scr-shop" class="hidden px-4 pb-4 space-y-3">
-        <h2 class="font-pixel text-xl font-bold">TIẾP TẾ</h2>
-        <p class="text-sm text-slate-300">Dùng mảnh Aether để nâng đồ và kỹ năng trong kho.</p>
-        <button onclick="buyMaterials()" class="w-full rounded-xl border border-cyan-800 bg-[#131826] px-4 py-3 text-left text-sm">Đổi 150 vàng lấy 2 mảnh Aether</button>
+      <section id="scr-shop" class="hidden screen-page" aria-labelledby="shop-heading">
+        <header class="screen-heading"><h1 id="shop-heading" tabindex="-1">Tiếp tế</h1><p>Dùng mảnh Aether để nâng trang bị trong túi đồ.</p></header>
+        <div class="exchange">
+          <i class="shard exchange-icon" aria-hidden="true"></i>
+          <div><h2>2 mảnh Aether</h2><p id="shop-status"></p></div>
+          <button id="buy-materials" onclick="buyMaterials()" class="primary-button">Đổi 150 vàng</button>
+        </div>
       </section>
 
-      <section id="scr-rank" class="hidden px-4 pb-4 space-y-3">
-        <h2 class="font-pixel text-xl font-bold">NHẬT KÝ</h2>
-        <div id="route-log" class="space-y-3"></div>
+      <section id="scr-rank" class="hidden screen-page" aria-labelledby="journal-heading">
+        <header class="screen-heading"><h1 id="journal-heading" tabindex="-1">Nhật ký</h1><p id="journal-rescues"></p></header>
+        <div id="route-log"></div>
       </section>
     </div>
-
     <!-- GLOBAL BOTTOM NAV (Hiện ở các màn ngoài trận) -->
-    <nav id="global-nav" aria-label="Điều hướng game" class="grid grid-cols-5 border-t border-white/[0.07] bg-[#0E121D] px-2 pt-1 shrink-0 z-20">
-      <button onclick="goScreen('lobby')" data-nav="lobby" class="nav-btn py-1.5 flex flex-col items-center gap-0.5 text-indigo-400 cursor-pointer">
+    <nav id="global-nav" aria-label="Điều hướng game" class="game-nav">
+      <button onclick="goScreen('lobby')" data-nav="lobby" class="nav-btn">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <span class="text-[10px] font-bold">Sảnh</span>
+        <span class="nav-label">Sảnh</span>
       </button>
-      <button onclick="goScreen('stages')" data-nav="stages" class="nav-btn py-1.5 flex flex-col items-center gap-0.5 cursor-pointer">
+      <button onclick="goScreen('stages')" data-nav="stages" class="nav-btn">
         <svg class="w-5 h-5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linejoin="round" d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg>
-        <span class="text-[10px] font-bold">Bản đồ</span>
+        <span class="nav-label">Bản đồ</span>
       </button>
-      <button onclick="goScreen('armory')" data-nav="armory" class="nav-btn py-1.5 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer">
+      <button onclick="goScreen('armory')" data-nav="armory" class="nav-btn">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-        <span class="text-[10px] font-bold">Túi đồ</span>
+        <span class="nav-label">Túi đồ</span>
       </button>
-      <button onclick="goScreen('shop')" data-nav="shop" class="nav-btn py-1.5 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer">
+      <button onclick="goScreen('shop')" data-nav="shop" class="nav-btn">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
-        <span class="text-[10px] font-bold">Tiếp tế</span>
+        <span class="nav-label">Tiếp tế</span>
       </button>
-      <button onclick="goScreen('rank')" data-nav="rank" class="nav-btn py-1.5 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer">
+      <button onclick="goScreen('rank')" data-nav="rank" class="nav-btn">
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-        <span class="text-[10px] font-bold">Nhật ký</span>
+        <span class="nav-label">Nhật ký</span>
       </button>
     </nav>
 
     <!-- [06] COMBAT SCREEN (FULLSCREEN INSIDE PHONE) -->
     <div id="scr-combat" class="hidden absolute inset-0 bg-[#090B12] z-30 flex flex-col">
-      <canvas id="game-canvas" width="400" height="760" class="w-full h-full pixel"></canvas>
+      <canvas id="game-canvas" aria-label="Đấu trường" tabindex="-1" width="400" height="760" class="w-full h-full pixel"></canvas>
 
-      <!-- TOP HUD -->
-      <div id="combat-hud" class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
-        <div class="flex-1 max-w-[175px] glass p-2 rounded-2xl space-y-1">
-          <div class="flex justify-between font-mono text-[10px] font-bold">
-            <span id="c-name">KAEL</span> <span id="run-level" class="text-cyan-300">Cấp trận 1</span>
-            <span id="c-hp-txt" class="text-emerald-400 tabular">160/160</span>
+      <div id="combat-hud">
+        <div class="hud-vitals">
+          <div class="hud-line"><strong id="c-name"></strong><span id="run-level"></span><span id="c-hp-txt"></span></div>
+          <div class="hud-bar health" aria-hidden="true"><div id="c-hp-bar"></div></div>
+          <div class="hud-tracks" aria-hidden="true">
+            <div class="hud-bar experience"><div id="run-xp"></div></div>
+            <div class="hud-bar power"><div id="c-ult-bar"></div></div>
           </div>
-          <div class="h-2 bg-slate-900 rounded-full overflow-hidden"><div id="c-hp-bar" class="h-full bg-emerald-400" style="width:100%"></div></div>
-          <div class="h-1 rounded-full bg-slate-900 overflow-hidden"><div id="run-xp" class="h-full bg-cyan-400" style="width:0%"></div></div>
-          <div class="h-1 bg-slate-900 rounded-full overflow-hidden"><div id="c-ult-bar" class="h-full bg-amber-400" style="width:0%"></div></div>
         </div>
-        <div class="flex items-center gap-1.5">
-          <div id="c-combo" class="hidden px-2 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 font-pixel text-sm text-amber-300 tabular">0x</div>
-          <div class="px-2.5 py-1.5 rounded-xl glass font-mono text-[11px] font-bold text-indigo-400" id="c-stage">Cụm 0/5</div>
-          <button onclick="openPause()" aria-label="Tạm dừng" class="pointer-events-auto w-8 h-8 rounded-xl glass flex items-center justify-center font-mono text-xs font-bold cursor-pointer">||</button>
+        <div class="hud-status">
+          <div id="c-combo" class="hidden"></div>
+          <div id="c-stage"></div>
+          <button onclick="openPause()" aria-label="Tạm dừng" class="hud-pause"></button>
         </div>
       </div>
-
-      <!-- BOSS BAR -->
-      <div id="c-boss-hud" class="hidden absolute top-16 left-4 right-4 glass px-3 py-1.5 rounded-xl border-rose-500/30 pointer-events-none">
-        <div class="flex justify-between font-mono text-[10px] font-bold text-rose-400 mb-1">
-          <span id="boss-name">HỘ VỆ TRẠM PHONG ẤN</span><span id="c-boss-txt" class="tabular">550</span>
-        </div>
-        <div class="h-2 bg-slate-950 rounded-full overflow-hidden"><div id="c-boss-bar" class="h-full bg-gradient-to-r from-rose-600 to-amber-500" style="width:100%"></div></div>
+      <div id="c-boss-hud" class="hidden">
+        <div class="hud-line"><strong id="boss-name"></strong><span id="c-boss-txt"></span></div>
+        <div class="hud-bar boss-health" aria-hidden="true"><div id="c-boss-bar"></div></div>
       </div>
-
-      <div id="quest-hud" class="absolute left-3 top-[7.3rem] max-w-[57%] rounded-lg bg-slate-950/85 px-2 py-1.5 text-[11px] text-amber-100 pointer-events-none"></div>
-      <div id="quest-contract" hidden class="absolute left-3 top-40 max-w-[57%] rounded-lg bg-emerald-950/90 px-2 py-1 text-[11px] text-emerald-100 pointer-events-none"></div>
-      <button id="quest-interact" onclick="interactQuest()" hidden class="absolute bottom-[12.75rem] left-1/2 -translate-x-1/2 rounded-xl border border-amber-300/60 bg-slate-950/95 px-3 py-2 text-xs text-amber-100 shadow-lg"></button>
+      <div id="combat-tracker">
+        <div class="tracker-copy"><p id="quest-hud"></p><p id="quest-contract" hidden></p></div>
+        <canvas id="minimap" width="84" height="92" aria-label="Bản đồ nhỏ"></canvas>
+      </div>
+      <button id="quest-interact" onclick="interactQuest()" hidden class="quiet-button"></button>
       <div id="quest-dialog" class="hidden absolute inset-0 z-40 flex flex-col overflow-auto bg-slate-950/70 p-4">
         <div class="my-auto rounded-2xl border border-amber-300/50 bg-[#182034] p-5 space-y-3">
           <p id="quest-speaker" class="font-pixel text-xl text-amber-200"></p>
@@ -226,16 +183,16 @@
       <!-- ARC ACTION CLUSTER RIGHT (PIXEL SPRITES!) -->
       <div id="combat-actions" class="absolute bottom-5 right-4 w-48 h-48 pointer-events-none">
         <button id="btn-swap" onclick="swapWeapon()" aria-label="Đổi vũ khí" class="pointer-events-auto absolute top-0 right-1 w-11 h-11 rounded-full glass border-cyan-400/50 active:scale-90 flex flex-col items-center justify-center cursor-pointer">
-          <img id="c-w-img" class="pixel w-6 h-6" />
+          <img id="c-w-img" class="pixel w-6 h-6" alt="">
           <span class="text-[8px] font-mono text-cyan-300 leading-none">⇄</span>
         </button>
-        <button id="c-ult-btn" onclick="triggerUlt()" aria-label="Tuyệt kỹ" class="pointer-events-auto absolute top-3 left-11 w-12 h-12 rounded-full glass border-amber-400/40 active:scale-90 flex items-center justify-center font-pixel text-sm text-amber-300 opacity-45 cursor-pointer">ULT</button>
+        <button id="c-ult-btn" onclick="triggerUlt()" aria-label="Tuyệt kỹ" class="pointer-events-auto absolute top-3 left-11 w-12 h-12 rounded-full glass border-amber-400/40 active:scale-90 flex items-center justify-center font-pixel text-sm text-amber-300 opacity-45 cursor-pointer">TUYỆT</button>
         <button id="btn-s2" onclick="triggerSkill(2)" aria-label="Kỹ năng 2" class="pointer-events-auto absolute top-14 left-1 w-12 h-12 rounded-full glass border-rose-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
-          <img id="c-s2-img" class="pixel w-8 h-8 rounded-lg" />
+          <img id="c-s2-img" class="pixel w-8 h-8 rounded-lg" alt="">
           <div id="cd-s2" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold">0</div>
         </button>
         <button id="btn-s1" onclick="triggerSkill(1)" aria-label="Kỹ năng 1" class="pointer-events-auto absolute bottom-12 left-0 w-12 h-12 rounded-full glass border-indigo-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
-          <img id="c-s1-img" class="pixel w-8 h-8 rounded-lg" />
+          <img id="c-s1-img" class="pixel w-8 h-8 rounded-lg" alt="">
           <div id="cd-s1" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold">0</div>
         </button>
         <button onclick="triggerDash()" aria-label="Lướt hoặc đỡ" class="pointer-events-auto absolute bottom-0 left-10 w-12 h-12 rounded-full glass border-white/25 active:scale-90 flex items-center justify-center font-mono text-[10px] font-bold text-cyan-300 overflow-hidden cursor-pointer">
@@ -243,42 +200,45 @@
           <div id="cd-dash" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold text-white">0</div>
         </button>
         <button id="btn-atk" aria-label="Tấn công" class="pointer-events-auto absolute bottom-1 right-1 w-20 h-20 rounded-full bg-gradient-to-br from-rose-500/80 to-amber-500/80 border-2 border-white/40 active:scale-90 shadow-lg flex items-center justify-center cursor-pointer">
-          <img id="c-atk-img" class="pixel w-10 h-10" />
+          <img id="c-atk-img" class="pixel w-10 h-10" alt="">
         </button>
       </div>
 
       <!-- [07] DRAFT BUFF OVERLAY (CHỌN BUFF GIỮA ẢI) -->
       <div id="ov-draft" class="hidden absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex flex-col p-4 gap-3">
         <div class="text-center">
-          <span class="text-[10px] font-mono uppercase text-amber-400 tracking-widest">STAGE CLEAR</span>
-          <h2 class="font-pixel text-2xl font-bold">CHỌN 1 NÂNG CẤP</h2>
+
+          <h2 id="draft-title" class="font-pixel text-2xl font-bold">Chọn một nâng cấp</h2>
         </div>
         <div class="space-y-2.5">
           <button onclick="pickBuff('atk')" class="w-full p-3.5 rounded-2xl bg-[#131826] border-2 border-rose-500/40 active:scale-98 flex items-center gap-3 text-left cursor-pointer">
-            <img data-sprite="w_sword" class="pixel w-10 h-10 bg-black/30 rounded-xl p-1" />
+            <img data-sprite="w_sword" class="pixel w-10 h-10 bg-black/30 rounded-xl p-1" alt="">
             <div><div class="text-sm font-bold text-rose-300">Cuồng Nộ · +17% sát thương</div><div class="text-[11px] font-mono text-slate-400">Tăng sát thương mọi đòn đánh</div></div>
           </button>
           <button onclick="pickBuff('spd')" class="w-full p-3.5 rounded-2xl bg-[#131826] border-2 border-cyan-500/40 active:scale-98 flex items-center gap-3 text-left cursor-pointer">
-            <img data-sprite="s_spin" class="pixel w-10 h-10 rounded-xl" />
+            <img data-sprite="s_spin" class="pixel w-10 h-10 rounded-xl" alt="">
             <div><div class="text-sm font-bold text-cyan-300">Nhịp Thép · Hồi thế nhanh</div><div class="text-[11px] font-mono text-slate-400">Giảm hồi chiêu Lướt / Đỡ. Lướt qua địch mạnh hơn.</div></div>
           </button>
           <button onclick="pickBuff('heal')" class="w-full p-3.5 rounded-2xl bg-[#131826] border-2 border-emerald-500/40 active:scale-98 flex items-center gap-3 text-left cursor-pointer">
-            <img data-sprite="s_heal" class="pixel w-10 h-10 rounded-xl" />
+            <img data-sprite="s_heal" class="pixel w-10 h-10 rounded-xl" alt="">
             <div><div class="text-sm font-bold text-emerald-300">Hồi Phục +60 HP</div><div class="text-[11px] font-mono text-slate-400">Hồi 60 máu và tăng 15 máu tối đa</div></div>
           </button>
         </div>
       </div>
 
       <!-- [08] PAUSE OVERLAY -->
-      <div id="ov-pause" class="hidden absolute inset-0 bg-black/75 backdrop-blur-sm z-40 flex flex-col p-6">
+      <div id="ov-pause" class="hidden">
         <div class="w-full bg-[#131826] border border-white/15 rounded-3xl p-5 space-y-4 text-center">
-          <h2 class="font-pixel text-2xl font-bold">TẠM DỪNG</h2>
-          <div class="space-y-2 text-xs font-mono">
-            <div class="flex justify-between items-center p-2.5 rounded-xl bg-black/30"><span>Âm thanh SFX</span><span class="text-emerald-400 font-bold">BẬT</span></div>
-            <div class="flex justify-between items-center p-2.5 rounded-xl bg-black/30"><span>Auto-Aim Mobile</span><span class="text-emerald-400 font-bold">BẬT</span></div>
-          </div>
+          <h2 id="pause-title" class="font-pixel text-2xl font-bold">Tạm dừng</h2>
+          <dl class="control-guide">
+            <div><dt>Di chuyển</dt><dd><kbd>WASD</kbd> / Joystick</dd></div>
+            <div><dt>Tấn công</dt><dd><kbd>J</kbd> / Nút kiếm</dd></div>
+            <div><dt>Lướt hoặc đỡ</dt><dd><kbd>Space</kbd></dd></div>
+            <div><dt>Kỹ năng và tuyệt kỹ</dt><dd><kbd>E</kbd> <kbd>R</kbd> <kbd>F</kbd></dd></div>
+            <div><dt>Tương tác</dt><dd><kbd>X</kbd></dd></div>
+          </dl>
           <div class="flex flex-col gap-2 pt-1">
-            <button onclick="resumeGame()" class="w-full py-3 rounded-xl bg-indigo-500 font-bold text-sm cursor-pointer">▶ Tiếp tục</button>
+            <button onclick="resumeGame()" class="w-full py-3 rounded-xl bg-indigo-500 font-bold text-sm cursor-pointer">Tiếp tục</button>
             <button onclick="goScreen('lobby')" class="w-full py-3 rounded-xl bg-white/10 font-bold text-sm text-rose-300 cursor-pointer">Thoát về Sảnh</button>
           </div>
         </div>
@@ -320,13 +280,13 @@
     <div id="quick-sheet" class="hidden absolute inset-0 z-40 flex flex-col justify-end bg-black/60">
       <div onclick="closeQuickSheet()" class="flex-1"></div>
       <div class="bg-[#141824] border-t border-white/15 rounded-t-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2"><h2 class="font-pixel text-lg">Chọn trang bị</h2><button onclick="closeQuickSheet()" class="rounded-lg bg-white/10 px-3 py-2 text-xs">Đóng</button></div>
+        <div class="flex items-center justify-between gap-2"><h2 id="quick-title" class="font-pixel text-lg">Chọn trang bị</h2><button onclick="closeQuickSheet()" class="rounded-lg bg-white/10 px-3 py-2 text-xs">Đóng</button></div>
         <div id="qs-grid" class="grid grid-cols-2 gap-2.5 pb-2"></div>
       </div>
     </div>
 
     <!-- TOAST NOTIFICATION (OPEN CHEST / UPGRADE) -->
-    <div id="toast" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-mono text-xs font-extrabold shadow-lg text-center"></div>
+    <div id="toast" role="status" aria-live="polite" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-mono text-xs font-extrabold shadow-lg text-center"></div>
   </main>
 
 <script type="module" src="/src/main.js"></script>
