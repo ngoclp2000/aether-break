@@ -7,6 +7,7 @@ import {
   VIEW, createArena, cameraFor, inView,
   moveInWorld, canStand, traceWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal, drawExpedition,
 } from './arena.js';
+import { drawAttackCue, drawDelayedCue, drawGuardCue, drawWardCue } from './combat-cues.js';
 import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec, bossPhase, attackZones, zoneContains } from './combat.js';
 
 import { ACTS, ROUTES, campaignEnding } from './campaign.js';
@@ -1216,25 +1217,6 @@ function guardRaised(enemy) {
 function sameSquad(first, second) {
   return first !== second && first.camp === second.camp && second.hp > 0;
 }
-function drawZone(ctx, zone, fill) {
-  ctx.beginPath();
-  if (zone.shape === 'line') {
-    ctx.lineWidth = zone.width * 2;
-    ctx.lineCap = 'round';
-    ctx.moveTo(zone.start.x, zone.start.y);
-    ctx.lineTo(zone.end.x, zone.end.y);
-    ctx.stroke();
-    return;
-  }
-  const { x, y } = zone.center;
-  ctx.arc(x, y, zone.radius, 0, Math.PI * 2);
-  if (zone.shape === 'ring') {
-    ctx.moveTo(x + zone.inner, y);
-    ctx.arc(x, y, zone.inner, 0, Math.PI * 2);
-  }
-  if (fill) ctx.fill('evenodd');
-  else ctx.stroke();
-}
 function landZone(zone, enemy, p) {
   if (zone.shape === 'line') {
     st.slashes.push({ ...zone.start, end: zone.end, color: '#ffa98d', life: 12, max: 12 });
@@ -1250,6 +1232,8 @@ function stepImpacts(p) {
     return false;
   });
 }
+
+const ENEMY_WARD_DURATION = 170;
 
 function resolveEnemyAttack(e, p, attack) {
   const { style, angle, end, reach, rage } = attack;
@@ -1280,7 +1264,7 @@ function resolveEnemyAttack(e, p, attack) {
     const target = attack.target;
     if (target.hp > 0 && Math.hypot(target.x - e.x, target.y - e.y) <= reach) {
       target.wardSource = e;
-      target.wardUntil = st.tick + 170;
+      target.wardUntil = st.tick + ENEMY_WARD_DURATION;
       ring(target, 31, '#76dff4');
     }
   } else if (style === 'heal') {
@@ -1692,69 +1676,10 @@ function drawCombat() {
       ctx.fill();
     }
     if (!enemy.attack || !inView(enemy, camera, 330)) continue;
-    const { angle, end, time, style, reach, duration, rage, target } = enemy.attack;
-    ctx.save();
-    ctx.globalAlpha = .32 + .42 * (1 - time / duration);
-    ctx.fillStyle = ctx.strokeStyle = style === 'ward' ? '#78e4f5' : style === 'heal' ? '#91f0ae' : ['shot', 'volley'].includes(style) ? '#c299ff' : '#ff725e';
-    const zones = attackZones(enemy, enemy.attack);
-    if (zones.length) {
-      for (const zone of zones) {
-        ctx.save();
-        if (zone.delay) { ctx.globalAlpha *= .45; ctx.setLineDash([7, 5]); }
-        drawZone(ctx, zone, !zone.delay);
-        ctx.restore();
-      }
-      ctx.restore();
-      continue;
-    }
-    ctx.beginPath();
-    if (style === 'cross') {
-      ctx.lineWidth = 48;
-      for (let i = 0; i < 4; i++) {
-        const ray = angle + i * Math.PI / 2;
-        ctx.moveTo(enemy.x, enemy.y);
-        ctx.lineTo(enemy.x + Math.cos(ray) * reach, enemy.y + Math.sin(ray) * reach);
-      }
-      ctx.stroke();
-    } else if (style === 'heal' || style === 'ward') {
-      ctx.lineWidth = 3;
-      ctx.moveTo(enemy.x, enemy.y);
-      ctx.lineTo(target.x, target.y);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(target.x, target.y, 30, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (['charge', 'shot', 'volley'].includes(style)) {
-      ctx.lineWidth = style === 'charge' ? enemy.size * .88 + 12 : 4;
-      const angles = style === 'shot' || style === 'charge' ? [0] : rage ? [-.54, -.27, 0, .27, .54] : [-.27, 0, .27];
-      for (const spread of angles) {
-        ctx.moveTo(enemy.x, enemy.y);
-        ctx.lineTo(style === 'charge' ? end.x : enemy.x + Math.cos(angle + spread) * (reach + 40),
-          style === 'charge' ? end.y : enemy.y + Math.sin(angle + spread) * (reach + 40));
-      }
-      ctx.stroke();
-    } else if (style === 'pool' || style === 'slam') {
-      const center = style === 'pool' ? end : enemy;
-      ctx.arc(center.x, center.y, style === 'pool' ? (rage ? 64 : 54) : reach, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.moveTo(enemy.x, enemy.y);
-      ctx.arc(enemy.x, enemy.y, reach, angle - .82, angle + .82);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
+    drawAttackCue(ctx, enemy);
   }
 
-  for (const impact of st.impacts) {
-    ctx.save();
-    ctx.globalAlpha = .45 + .4 * (1 - impact.wait / impact.zone.delay);
-    ctx.strokeStyle = '#ffac91';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([5, 4]);
-    drawZone(ctx, impact.zone, false);
-    ctx.restore();
-  }
+  for (const impact of st.impacts) drawDelayedCue(ctx, impact.zone, impact.wait);
   for (const field of st.fields) {
     ctx.save();
     ctx.globalAlpha = field.wait > 0 ? .35 : .67;
@@ -1791,28 +1716,12 @@ function drawCombat() {
       ctx.lineWidth = 2;
       ctx.strokeRect(e.x - e.size / 2, e.y - e.size / 2, e.size, e.size);
     }
-    if (wardActive(e)) {
-      ctx.strokeStyle = '#7edcf5';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(e.x, e.y);
-      ctx.lineTo(e.wardSource.x, e.wardSource.y);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.size * .6, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    if (wardActive(e)) drawWardCue(ctx, e, (e.wardUntil - st.tick) / ENEMY_WARD_DURATION);
     if (e.exposed > 0) {
       ctx.fillStyle = '#ffc991';
       ctx.fillRect(e.x - 9, e.y - e.size / 2 - 11, 18 * Math.min(1, e.exposed / 45), 3);
     }
-    if (guardRaised(e)) {
-      ctx.strokeStyle = '#86b5cb';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.size / 2 + 3, e.facing - 1, e.facing + 1);
-      ctx.stroke();
-    }
+    if (guardRaised(e) || e.guardBreak > 0) drawGuardCue(ctx, e);
     if (e.label && e.attack) {
       ctx.textAlign = 'center';
       ctx.font = 'bold 10px sans-serif';
@@ -2014,6 +1923,7 @@ function resetAttack() {
   attackPointer = null;
   if (pointer !== null && ab.hasPointerCapture(pointer)) ab.releasePointerCapture(pointer);
   atkHold = false;
+  ab.classList.remove('is-held');
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   jz.addEventListener(type, event => {
@@ -2025,11 +1935,16 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 }
 ab.addEventListener('pointerdown', event => {
   if (!playable() || attackPointer !== null || event.button !== 0) return;
+  event.preventDefault();
+  if (event.pointerType === 'mouse') ab.focus({ preventScroll: true });
   attackPointer = event.pointerId;
   ab.setPointerCapture(attackPointer);
   atkHold = true;
+  ab.classList.add('is-held');
   triggerAtk();
 });
+// The attack uses pointer events, so suppress the native touch gesture on this button.
+ab.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
 ab.addEventListener('click', event => { if (!event.detail) triggerAtk(); });
 
 function releaseInputs() {
@@ -2050,7 +1965,7 @@ for (const type of ['wheel', 'gesturestart', 'gesturechange', 'gestureend']) {
     if (playable()) event.preventDefault();
   }, { passive: false });
 }
-for (const type of ['dblclick', 'contextmenu', 'dragstart', 'auxclick']) {
+for (const type of ['dblclick', 'contextmenu', 'dragstart', 'auxclick', 'selectstart']) {
   combatScreen.addEventListener(type, event => {
     if (playable()) event.preventDefault();
   });

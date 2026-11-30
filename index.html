@@ -183,16 +183,16 @@
       <!-- ARC ACTION CLUSTER RIGHT (PIXEL SPRITES!) -->
       <div id="combat-actions" class="absolute bottom-5 right-4 w-48 h-48 pointer-events-none">
         <button id="btn-swap" onclick="swapWeapon()" aria-label="Đổi vũ khí" class="pointer-events-auto absolute top-0 right-1 w-11 h-11 rounded-full glass border-cyan-400/50 active:scale-90 flex flex-col items-center justify-center cursor-pointer">
-          <img id="c-w-img" class="pixel w-6 h-6" alt="">
+          <img id="c-w-img" draggable="false" class="pixel w-6 h-6" alt="">
           <span class="text-[8px] font-mono text-cyan-300 leading-none">⇄</span>
         </button>
         <button id="c-ult-btn" onclick="triggerUlt()" aria-label="Tuyệt kỹ" class="pointer-events-auto absolute top-3 left-11 w-12 h-12 rounded-full glass border-amber-400/40 active:scale-90 flex items-center justify-center font-pixel text-sm text-amber-300 opacity-45 cursor-pointer">TUYỆT</button>
         <button id="btn-s2" onclick="triggerSkill(2)" aria-label="Kỹ năng 2" class="pointer-events-auto absolute top-14 left-1 w-12 h-12 rounded-full glass border-rose-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
-          <img id="c-s2-img" class="pixel w-8 h-8 rounded-lg" alt="">
+          <img id="c-s2-img" draggable="false" class="pixel w-8 h-8 rounded-lg" alt="">
           <div id="cd-s2" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold">0</div>
         </button>
         <button id="btn-s1" onclick="triggerSkill(1)" aria-label="Kỹ năng 1" class="pointer-events-auto absolute bottom-12 left-0 w-12 h-12 rounded-full glass border-indigo-400/60 active:scale-90 flex items-center justify-center overflow-hidden cursor-pointer">
-          <img id="c-s1-img" class="pixel w-8 h-8 rounded-lg" alt="">
+          <img id="c-s1-img" draggable="false" class="pixel w-8 h-8 rounded-lg" alt="">
           <div id="cd-s1" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold">0</div>
         </button>
         <button onclick="triggerDash()" aria-label="Lướt hoặc đỡ" class="pointer-events-auto absolute bottom-0 left-10 w-12 h-12 rounded-full glass border-white/25 active:scale-90 flex items-center justify-center font-mono text-[10px] font-bold text-cyan-300 overflow-hidden cursor-pointer">
@@ -200,7 +200,7 @@
           <div id="cd-dash" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold text-white">0</div>
         </button>
         <button id="btn-atk" aria-label="Tấn công" class="pointer-events-auto absolute bottom-1 right-1 w-20 h-20 rounded-full bg-gradient-to-br from-rose-500/80 to-amber-500/80 border-2 border-white/40 active:scale-90 shadow-lg flex items-center justify-center cursor-pointer">
-          <img id="c-atk-img" class="pixel w-10 h-10" alt="">
+          <img id="c-atk-img" draggable="false" class="pixel w-10 h-10" alt="">
         </button>
       </div>
 
