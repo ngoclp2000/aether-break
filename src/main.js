@@ -6,7 +6,7 @@ import {
   START, BOSS_SITE, VIEW, createArena, cameraFor, inView,
   moveInWorld, updateFauna, drawFauna, drawMap,
 } from './arena.js';
-import { COMBO, FOES, inArc, segmentDistance } from './combat.js';
+import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec } from './combat.js';
 
 import { CHAPTERS, ROUTES, campaignEnding } from './campaign.js';
 
@@ -334,10 +334,12 @@ function spawnGroup(formation, site, camp = null) {
     const angle = index * Math.PI * 2 / formation.length;
     const gap = formation.length === 1 ? 0 : 44;
     const x = site.x + Math.cos(angle) * gap, y = site.y + Math.sin(angle) * gap;
-    const health = info.name ? info.hp : Math.round(info.hp * .82);
-    st.enemies.push({ ...info, kind, boss: Boolean(info.name), hp: health, maxHp: health,
+    const tier = st.chapter - 1;
+    const health = Math.round(info.hp * (1 + tier * .055));
+    const damage = Math.round(info.damage * (1 + tier * .034));
+    st.enemies.push({ ...info, kind, boss: Boolean(info.name), hp: health, maxHp: health, damage,
       x, y, homeX: x, homeY: y, camp, awake: false,
-      cd: 25 + index * 13, flash: 0, facing: Math.PI / 2, attack: null,
+      cd: 25 + index * 13, side: index % 2 ? -1 : 1, healsLeft: 3, flash: 0, facing: Math.PI / 2, attack: null,
     });
   });
 }
@@ -350,6 +352,7 @@ function populateCamps() {
     [...intro.slice(-2), ...main.slice(0, 2)],
     [...main, intro[0]],
   ];
+  if (st.chapter === 1) groups[4][groups[4].length - 1] = 'hound';
   const decision = records[st.p.hero.id].choice;
   if (decision === 1 && ((st.p.hero.id === 'kael' && st.chapter === 6) || (st.p.hero.id === 'vex' && st.chapter === 5))) {
     groups[4].push('guard');
@@ -581,9 +584,14 @@ function stepAction(p) {
 }
 function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true) {
   if (enemy.hp <= 0) return;
-  const shield = enemy.kind === 'guard' && !enemy.attack && enemy.cd <= 12 &&
-    inArc(enemy, origin, enemy.facing, Infinity, 1);
-  const damage = Math.round(raw * (1 + st.buffs.atk * .17) * (shield && !pierce ? .32 : 1));
+  const shield = guardRaised(enemy) && inArc(enemy, origin, enemy.facing, Infinity, 1);
+  const broken = shield && pierce;
+  if (broken) {
+    enemy.guardBreak = 84;
+    enemy.cd = Math.max(34, enemy.cd);
+    ring(enemy, 31, '#ffcc88');
+  }
+  const damage = Math.round(raw * (1 + st.buffs.atk * .17) * (shield && !pierce ? .24 : 1));
   const direction = Math.atan2(enemy.y - origin.y, enemy.x - origin.x);
   enemy.hp -= damage;
   enemy.flash = 5;
@@ -593,8 +601,12 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true) {
   st.comboT = 100;
   st.shake = Math.max(st.shake, force > 10 ? 5 : 2);
   if (force > 10) st.frozen = 3;
+  if (enemy.kind === 'mender' && enemy.attack && (pierce || force > 10)) {
+    enemy.attack = null;
+    enemy.cd = Math.max(50, enemy.cd);
+  }
   if (charge) st.p.ult = Math.min(100, st.p.ult + 9);
-  st.texts.push({ x: enemy.x, y: enemy.y - 22, txt: shield && !pierce ? `Đỡ ${damage}` : damage,
+  st.texts.push({ x: enemy.x, y: enemy.y - 22, txt: broken ? 'VỠ KHIÊN' : shield ? `Đỡ ${damage}` : damage,
     c: shield && !pierce ? '#98bdd4' : '#fff1cc', life: 32 });
 }
 function hurtPlayer(damage) {
@@ -627,37 +639,70 @@ function hurtPlayer(damage) {
   p.inv = 25;
   st.shake = 6;
 }
+function guardRaised(enemy) {
+  return enemy.kind === 'guard' && !enemy.attack && !enemy.guardBreak && enemy.cd <= 16;
+}
+function sameSquad(first, second) {
+  return first !== second && first.camp === second.camp && second.hp > 0;
+}
 function resolveEnemyAttack(e, p, attack) {
-  const { style, angle, end } = attack;
+  const { style, angle, end, reach, rage } = attack;
   if (style === 'shot' || style === 'volley') {
-    const angles = style === 'volley' ? [-.28, 0, .28] : [0];
-    for (const spread of angles) spawnShot(e, angle + spread, e.kind === 'sniper' ? 9 : 5, e.damage, '#c299ff', 75, { hostile: true });
+    const angles = style === 'shot' ? [0] : rage ? [-.54, -.27, 0, .27, .54] : [-.27, 0, .27];
+    for (const spread of angles) {
+      const speed = e.kind === 'sniper' ? 10 : 6.8;
+      spawnShot(e, angle + spread, speed, e.damage, '#c299ff', Math.ceil((reach + 40) / speed), { hostile: true });
+    }
   } else if (style === 'charge') {
     if (segmentDistance(p, e, end) <= e.size * .44 + 6) hurtPlayer(e.damage);
     e.x = end.x;
     e.y = end.y;
   } else if (style === 'pool') {
-    st.fields.push({ ...end, radius: 52, wait: 18, life: 155, damage: e.damage, hostile: true, color: '#d6e77a' });
+    st.fields.push({ ...end, radius: rage ? 64 : 54, wait: 0, life: 153, damage: e.damage, hostile: true, color: '#d6e77a' });
   } else if (style === 'heal') {
-    for (const ally of st.enemies) {
-      if (ally.hp > 0 && ally !== e && Math.hypot(ally.x - e.x, ally.y - e.y) < 150) {
-        ally.hp = Math.min(ally.maxHp, ally.hp + 30);
-      }
+    const target = attack.target;
+    if (target.hp > 0 && Math.hypot(target.x - e.x, target.y - e.y) <= reach) {
+      target.hp = Math.min(target.maxHp, target.hp + Math.ceil(target.maxHp * .22));
+      e.healsLeft--;
+      ring(target, 37, '#8cf4a3');
     }
-    ring(e, 150, '#8cf4a3');
   } else if (style === 'slam') {
-    ring(e, e.reach, '#ff936a');
-    if (Math.hypot(p.x - e.x, p.y - e.y) <= e.reach + 9) hurtPlayer(e.damage);
-  } else if (inArc(e, p, angle, e.reach, .82, 13)) hurtPlayer(e.damage);
+    ring(e, reach, '#ff936a');
+    if (Math.hypot(p.x - e.x, p.y - e.y) <= reach + 9) hurtPlayer(e.damage);
+  } else if (style === 'cross') {
+    for (let i = 0; i < 4; i++) {
+      const direction = angle + i * Math.PI / 2;
+      const end = { x: e.x + Math.cos(direction) * reach, y: e.y + Math.sin(direction) * reach };
+      st.slashes.push({ x: e.x, y: e.y, end, color: '#ff996e', life: 15, max: 15 });
+      if (segmentDistance(p, e, end) < 24) hurtPlayer(e.damage);
+    }
+  } else if (inArc(e, p, angle, reach, .82, 13)) hurtPlayer(e.damage);
 }
 
+function squadHealTarget(e) {
+  if (e.kind !== 'mender' || !e.healsLeft) return null;
+  return st.enemies.find(ally => sameSquad(e, ally) && ally.hp < ally.maxHp * .68 &&
+    Math.hypot(ally.x - e.x, ally.y - e.y) < 158);
+}
 function stepEnemy(e, p) {
   e.flash = Math.max(0, e.flash - 1);
   if (e.slow > 0) e.slow--;
+  if (e.guardBreak > 0) e.guardBreak--;
   if (e.cd > 0) e.cd--;
   const distance = Math.hypot(p.x - e.x, p.y - e.y);
-  if (distance < 245) e.awake = true;
-  if (distance > 430) {
+  const homeDistance = Math.hypot(p.x - e.homeX, p.y - e.homeY);
+  if (distance < 255 && homeDistance < 470) {
+    if (!e.awake) {
+      for (const ally of st.enemies) {
+        if (sameSquad(e, ally) && Math.hypot(ally.x - e.x, ally.y - e.y) < 195) {
+          if (!ally.awake) ally.cd = Math.max(ally.cd, 14);
+          ally.awake = true;
+        }
+      }
+    }
+    e.awake = true;
+  }
+  if (distance > 440 || homeDistance > 570) {
     e.awake = false;
     e.attack = null;
   }
@@ -671,32 +716,47 @@ function stepEnemy(e, p) {
     const attack = e.attack;
     if (--attack.time > 0) return;
     e.attack = null;
-    e.cd = e.recovery;
+    e.cd = attack.recovery;
     resolveEnemyAttack(e, p, attack);
     return;
   }
-  e.facing = Math.atan2(p.y - e.y, p.x - e.x);
-  const injured = e.attackStyle === 'heal' && st.enemies.some(ally => ally !== e && ally.hp > 0 && ally.hp < ally.maxHp &&
-    Math.hypot(ally.x - e.x, ally.y - e.y) < 150);
-  if (!e.cd && (e.attackStyle === 'heal' ? injured : distance <= e.reach)) {
-    const style = e.attackStyle === 'cycle' ? ['charge', 'volley', 'slam'][(e.turn || 0) % 3] : e.attackStyle;
+  const face = Math.atan2(p.y - e.y, p.x - e.x);
+  if (e.cd < 21) e.facing = face;
+  const spec = enemyAttackSpec(e);
+  const healer = e.kind === 'mender';
+  const target = squadHealTarget(e);
+  const mayStart = e.boss || !st.enemies.some(ally => sameSquad(e, ally) && ally.attack && ally.attack.time < 10 && ally.attack.style !== 'heal');
+  if (!e.cd && !e.guardBreak && mayStart && (healer ? target : distance <= spec.reach)) {
+    const lead = e.kind === 'sniper' ? 14 : spec.style === 'pool' ? 9 : 0;
+    const aim = { x: p.x + (p.moveX || 0) * lead, y: p.y + (p.moveY || 0) * lead };
+    const angle = Math.atan2(aim.y - e.y, aim.x - e.x);
+    const end = spec.style === 'pool' ? aim : { x: e.x, y: e.y };
+    if (spec.style === 'charge') moveInWorld(end, Math.cos(angle) * spec.reach, Math.sin(angle) * spec.reach, st.arena.props, 12);
     e.turn = (e.turn || 0) + 1;
-    const reach = e.kind === 'hound' ? 103 : 180;
-    const end = style === 'pool' ? { x: p.x, y: p.y } : { x: e.x, y: e.y };
-    if (style === 'charge') moveInWorld(end, Math.cos(e.facing) * reach, Math.sin(e.facing) * reach, st.arena.props, 12);
-    e.attack = { style, angle: e.facing, time: e.windup, end };
+    e.facing = angle;
+    e.attack = { ...spec, time: spec.duration, angle, end, target };
     return;
   }
-  if (e.cd > e.recovery / 2) return;
-  const ranged = ['shot', 'heal', 'pool'].includes(e.attackStyle);
-  const approach = ranged ? (distance < 108 ? -1 : distance > e.reach * .77 ? 1 : 0) : Number(distance > 30);
-  const speed = e.speed * (e.slow > 0 ? .45 : 1) * approach;
-  const previousX = e.x, previousY = e.y;
-  moveInWorld(e, Math.cos(e.facing) * speed, Math.sin(e.facing) * speed, st.arena.props);
-  if (speed && Math.hypot(e.x - previousX, e.y - previousY) < Math.abs(speed) * .4) {
-    const side = Number(e.homeX < p.x) * 2 - 1;
-    moveInWorld(e, -Math.sin(e.facing) * speed * side, Math.cos(e.facing) * speed * side, st.arena.props);
+  if (e.cd > e.recovery / 2 || e.guardBreak > 42) return;
+  const ranged = healer || ['shot', 'pool'].includes(e.attackStyle);
+  const flank = e.kind === 'hound' || ranged;
+  const comfort = healer ? 126 : e.kind === 'sniper' ? 172 : 118;
+  const approach = ranged ? (distance < comfort ? -1 : distance > e.reach * .79 ? 1 : 0)
+    : Number(distance > (e.kind === 'guard' ? 62 : 31));
+  const speed = e.speed * (e.slow > 0 ? .45 : 1);
+  const side = flank && distance < 345 ? e.side * (e.kind === 'hound' ? .81 : .52) : 0;
+  let dx = Math.cos(face) * approach - Math.sin(face) * side;
+  let dy = Math.sin(face) * approach + Math.cos(face) * side;
+  for (const ally of st.enemies) {
+    if (!sameSquad(e, ally)) continue;
+    const gap = Math.hypot(e.x - ally.x, e.y - ally.y);
+    if (gap > 0 && gap < 47) {
+      dx += (e.x - ally.x) / gap * .5;
+      dy += (e.y - ally.y) / gap * .5;
+    }
   }
+  const scale = speed / Math.max(1, Math.hypot(dx, dy));
+  moveInWorld(e, dx * scale, dy * scale, st.arena.props);
 }
 
 function stepFields(p) {
@@ -814,6 +874,8 @@ function stepBattle() {
     moveInWorld(p, direction.x * speed / Math.max(1, length), direction.y * speed / Math.max(1, length), st.arena.props);
     if (!p.action) { p.fx = direction.x / length; p.fy = direction.y / length; }
   }
+  p.moveX = p.x - before.x;
+  p.moveY = p.y - before.y;
   updateFauna(st.fauna, p, ++st.tick);
   if (dashing && st.stance === 'rush') {
     if (p.dashT % 3 === 0) ring(p, 21, '#62d9eb');
@@ -871,26 +933,43 @@ function drawCombat() {
   drawFauna(ctx, st.fauna, camera, motion.matches ? 0 : st.tick);
   for (const enemy of st.enemies) {
     if (!enemy.attack || !inView(enemy, camera, 330)) continue;
-    const { angle, end, time, style } = enemy.attack;
+    const { angle, end, time, style, reach, duration, rage, target } = enemy.attack;
     ctx.save();
-    ctx.globalAlpha = .23 + .36 * (1 - time / enemy.windup);
+    ctx.globalAlpha = .32 + .42 * (1 - time / duration);
     ctx.fillStyle = ctx.strokeStyle = style === 'heal' ? '#91f0ae' : ['shot', 'volley'].includes(style) ? '#c299ff' : '#ff725e';
     ctx.beginPath();
-    if (['charge', 'shot', 'volley'].includes(style)) {
-      ctx.lineWidth = style === 'charge' ? enemy.size * .88 + 12 : 4;
-      for (const spread of style === 'volley' ? [-.28, 0, .28] : [0]) {
+    if (style === 'cross') {
+      ctx.lineWidth = 48;
+      for (let i = 0; i < 4; i++) {
+        const ray = angle + i * Math.PI / 2;
         ctx.moveTo(enemy.x, enemy.y);
-        ctx.lineTo(style === 'charge' ? end.x : enemy.x + Math.cos(angle + spread) * enemy.reach,
-          style === 'charge' ? end.y : enemy.y + Math.sin(angle + spread) * enemy.reach);
+        ctx.lineTo(enemy.x + Math.cos(ray) * reach, enemy.y + Math.sin(ray) * reach);
       }
       ctx.stroke();
-    } else if (['pool', 'heal', 'slam'].includes(style)) {
+    } else if (style === 'heal') {
+      ctx.lineWidth = 3;
+      ctx.moveTo(enemy.x, enemy.y);
+      ctx.lineTo(target.x, target.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, 30, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (['charge', 'shot', 'volley'].includes(style)) {
+      ctx.lineWidth = style === 'charge' ? enemy.size * .88 + 12 : 4;
+      const angles = style === 'shot' || style === 'charge' ? [0] : rage ? [-.54, -.27, 0, .27, .54] : [-.27, 0, .27];
+      for (const spread of angles) {
+        ctx.moveTo(enemy.x, enemy.y);
+        ctx.lineTo(style === 'charge' ? end.x : enemy.x + Math.cos(angle + spread) * (reach + 40),
+          style === 'charge' ? end.y : enemy.y + Math.sin(angle + spread) * (reach + 40));
+      }
+      ctx.stroke();
+    } else if (style === 'pool' || style === 'slam') {
       const center = style === 'pool' ? end : enemy;
-      ctx.arc(center.x, center.y, style === 'pool' ? 52 : style === 'heal' ? 150 : enemy.reach, 0, Math.PI * 2);
+      ctx.arc(center.x, center.y, style === 'pool' ? (rage ? 64 : 54) : reach, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.moveTo(enemy.x, enemy.y);
-      ctx.arc(enemy.x, enemy.y, enemy.reach, angle - .82, angle + .82);
+      ctx.arc(enemy.x, enemy.y, reach, angle - .82, angle + .82);
       ctx.closePath();
       ctx.fill();
     }
@@ -927,7 +1006,7 @@ function drawCombat() {
     else if (e.kind === 'caster') ctx.filter = 'hue-rotate(100deg) saturate(1.5)';
     ctx.drawImage(SPRITES[e.spr], Math.round(e.x-e.size/2), Math.round(e.y-e.size/2), e.size, e.size);
     ctx.restore();
-    if (e.kind === 'guard' && !e.attack && e.cd <= 12) {
+    if (guardRaised(e)) {
       ctx.strokeStyle = '#86b5cb';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -1005,7 +1084,7 @@ function updateCombatHUD() {
   const boss = st.enemies.find(e => e.boss && e.awake);
   document.getElementById('c-boss-hud').classList.toggle('hidden', !boss);
   if (boss) {
-    document.getElementById('boss-name').textContent = boss.name;
+    document.getElementById('boss-name').textContent = enemyAttackSpec(boss).rage ? `${boss.name} · Cuồng nộ` : boss.name;
     document.getElementById('c-boss-txt').textContent = Math.max(0, Math.ceil(boss.hp));
     document.getElementById('c-boss-bar').style.width = `${Math.max(0, boss.hp/boss.maxHp)*100}%`;
   }

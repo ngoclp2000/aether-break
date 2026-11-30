@@ -19,7 +19,7 @@ Chọn nhân vật ở sảnh hoặc vào Bản đồ để chọn ải. Mỗi t
 
 Mỗi ải là một khu 1440 × 1560 với camera bám nhân vật, năm cụm địch tự do chọn thứ tự, minimap và một điểm boss. Dẹp xong một cụm hồi 24% máu tối đa. Quái phát hiện nhân vật ở gần và có thể bỏ đuổi. Các khu có vật cản và động vật nhỏ di chuyển riêng.
 
-Địch có đòn cận chiến, khiên, bắn xa, lao, vùng bào tử và hồi máu đồng đội. Các boss dùng đòn lao, đạn tỏa và đập diện rộng. Chỉ huy Buồng Tời luân phiên qua cả ba kiểu. Nhìn vùng báo đòn để chọn hướng né, lướt hoặc canh đỡ.
+Địch trong cùng cụm báo động cho nhau. Lính khiên chặn đòn chính diện, để lộ sơ hở khi hồi đòn và có thể bị phá thế. Quái lao vòng sang bên, còn xạ thủ giữ khoảng cách và ngắm đón hướng di chuyển. Quái hỗ trợ nhắm một đồng đội bị thương, tối đa ba lần hồi máu, và người chơi có thể ngắt chiêu bằng đòn mạnh hoặc đòn xuyên khiên. Boss có bộ đòn riêng, đổi nhịp ở 45% máu và luôn báo vùng nguy hiểm trước khi đánh. Các ải sau tăng máu và sát thương của địch.
 
 ## Điều khiển
 
