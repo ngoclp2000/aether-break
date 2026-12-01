@@ -1,14 +1,14 @@
 import './styles.css';
 import { SPRITES, DATA_URLS } from './sprites.js';
-import { loadGameArt, loadHeroPoses, LOADED_ACTORS } from './art-library.js';
+import { loadGameArt, loadHeroPoses, HERO_ACTIONS, LOADED_ACTORS, RESIDENT_POSES } from './art-library.js';
 import { drawActor, heroPose, STRIDE } from './actor-art.js';
-import { addForgeImpact, drawForgeImpact, forgeEnemyPose, noteEnemyRelease } from './forge-combat.js';
+import { addForgeImpact, addSkillSprite, drawForgeImpact, forgeEnemyPose, liveForgeImpact, noteEnemyRelease } from './forge-combat.js';
 import { openOverlay, closeOverlay, closeActiveOverlay } from './overlays.js';
 import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
 import {
   VIEW, createArena, createTrialArena, cameraFor, inView,
-  moveInWorld, canStand, traceWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal, drawExpedition, drawScenery,
+  moveInWorld, canStand, traceWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal, drawExpedition, drawScenery, drawGroundDetails,
 } from './arena.js';
 import { drawAttackCue, drawDelayedCue, drawGuardCue, drawWardCue } from './combat-cues.js';
 import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec, bossPhase, attackZones, zoneContains } from './combat.js';
@@ -173,7 +173,11 @@ function goScreen(scr, trialId) {
 
 function hydrateStaticSprites() {
   document.querySelectorAll('img[data-sprite]').forEach(img => {
-    img.src = DATA_URLS[img.dataset.sprite];
+    const url = DATA_URLS[img.dataset.sprite];
+    if (url) {
+      img.src = url;
+      img.hidden = false;
+    }
   });
   document.getElementById('profile-level').textContent = `Cấp hành trình ${1 + Math.floor(heroXp / 100)}`;
   document.getElementById('hdr-avatar').src = DATA_URLS[HEROES[heroIdx].spr];
@@ -1340,6 +1344,7 @@ function triggerDash() {
   const angle = Math.hypot(direction.x, direction.y) > .1
     ? Math.atan2(direction.y, direction.x) : (st.touchInput ? p.touchFacing : null) ?? Math.atan2(p.fy, p.fx);
   p.dashCd = 49;
+  addSkillSprite(st.forgeImpacts, 'dash', p, st.tick);
   playSound('impact', 'dodge');
   p.momentumUntil = st.tick + 120;
   p.dashT = 9;
@@ -1365,6 +1370,7 @@ function ring(origin, range, color) {
   st.slashes.push({ x: origin.x, y: origin.y, range, color, life: 18, max: 18, full: true });
 }
 function areaHit(origin, area, radius) {
+  addSkillSprite(st.forgeImpacts, area.type, origin, st.tick);
   ring(origin, radius, area.color);
   if (!motion.matches) st.bursts.push(...burstParticles(origin, area.signature ? 22 : 10, area.color, radius * .28, st.tick));
   let frozenInWater = 0;
@@ -1455,11 +1461,12 @@ function stepAction(p) {
     if (a.type === 'bolt') areaHit(a.center, a, a.radius);
     if (['spin', 'frost', 'nova'].includes(a.type)) areaHit(p, a, a.radius);
     if (a.signature) resolveSignature(p, a);
-    if (a.type === 'fire') spawnShot(p, a.angle, 8, a.damage, a.color, DIRECTIONAL_REACH.fire / 8, { blast: true, pierce: true });
+    if (a.type === 'fire') spawnShot(p, a.angle, 8, a.damage, a.color, DIRECTIONAL_REACH.fire / 8, { blast: true, pierce: true, type: 'fire' });
     if (a.type === 'mine') st.fields.push({ ...a, x: p.x, y: p.y, wait: 23, life: 300, radius: 77 });
     if (a.type === 'ward') {
       p.wardHp = 35 + a.rank * 7;
       p.wardTime = 260;
+      addSkillSprite(st.forgeImpacts, 'ward', p, st.tick);
       ring(p, 46, a.color);
     }
     if (a.type === 'blink') {
@@ -1478,6 +1485,7 @@ function stepAction(p) {
           .sort((left, right) => Math.hypot(left.x - origin.x, left.y - origin.y) - Math.hypot(right.x - origin.x, right.y - origin.y))[0];
         if (!target) break;
         hit.add(target);
+        if (!i) addSkillSprite(st.forgeImpacts, 'chain', target, st.tick);
         st.slashes.push({ x: origin.x, y: origin.y, end: { x: target.x, y: target.y }, color: a.color, life: 12, max: 12 });
         hitEnemy(target, a.damage * (.82 ** i), origin, 0, true);
         origin = target;
@@ -1485,6 +1493,7 @@ function stepAction(p) {
     }
     if (a.type === 'heal') {
       p.hp = Math.min(p.maxHp, p.hp + a.heal);
+      addSkillSprite(st.forgeImpacts, 'heal', p, st.tick);
       ring(p, 60, a.color);
     }
   }
@@ -1494,6 +1503,7 @@ function stepAction(p) {
       if (enemy.hp <= 0) continue;
       a.targets.add(enemy);
       onFinisher(a);
+      if (a.finisher && a.targets.size === 1) addSkillSprite(st.forgeImpacts, 'finisher', enemy, st.tick);
       if (a.style === 'thrust' && a.finisher) enemy.wetUntil = st.tick + 220;
       const rear = p.hero.id === 'vex' && !inArc(enemy, p, enemy.facing, Infinity, Math.PI * .55);
       const exploit = a.weapon === 'daggers' && enemy.crackedUntil > st.tick;
@@ -2101,7 +2111,7 @@ function stepBattle() {
   st.enemies = st.enemies.filter(e => e.hp > 0);
   updateObjectives();
   st.slashes = st.slashes.filter(s => --s.life > 0);
-  st.forgeImpacts = st.forgeImpacts.filter(effect => st.tick - effect.start < effect.clip.ticks);
+  st.forgeImpacts = st.forgeImpacts.filter(effect => liveForgeImpact(effect, st.tick));
   st.texts = st.texts.filter(t => { t.y -= .65; return --t.life > 0; });
   if (st.trial) {
     const result = trialOutcome(st.trial, st.tick, st.enemies, p.hp);
@@ -2171,6 +2181,7 @@ function drawCombat() {
   if (!motion.matches && st.shake > 0.4) ctx.translate((Math.random()-.5)*st.shake, (Math.random()-.5)*st.shake);
   const layers = [];
   const tick = motion.matches ? 0 : st.tick;
+  drawGroundDetails(ctx, camera, st.arena.decals);
   for (const prop of st.arena.props) {
     if (!prop.landmark && inView(prop, camera, 120)) {
       layers.push([prop.y, () => {
@@ -2387,9 +2398,14 @@ function drawPlayerArt(p, tick) {
   const dashing = p.dashT > 0;
   const lean = dashing && tick ? Math.cos(angle) * .18 : 0;
   const pose = heroPose(p.hero.spr, angle, p.gait ?? 0, p.walking, dashing);
-  drawActor(ctx, pose.sprite ?? SPRITES[p.hero.spr], p, 49, {
-    facing: angle, mirrored: pose.sprite ? pose.mirrored : undefined,
-    tick: pose.sprite ? 0 : tick, motion: p.walking, lean,
+  const a = p.action;
+  const releasing = a && a.age >= a.windup && a.age < a.windup + Math.max(5, a.active);
+  const side = Math.abs(Math.cos(angle)) > Math.abs(Math.sin(angle));
+  const release = releasing && side ? HERO_ACTIONS[p.hero.spr] : undefined;
+  const frame = release ?? pose.sprite;
+  drawActor(ctx, frame ?? SPRITES[p.hero.spr], p, 49, {
+    facing: angle, mirrored: release ? Math.cos(angle) < 0 : pose.sprite ? pose.mirrored : undefined,
+    tick: frame ? 0 : tick, motion: p.walking, lean,
   });
   ctx.save();
   ctx.translate(Math.round(p.x), Math.round(p.y - 4));
@@ -2400,8 +2416,9 @@ function drawPlayerArt(p, tick) {
 
 function drawQuestActor(point, name, sprite, marker, tint, tick) {
   const { x, y } = point;
-  drawActor(ctx, SPRITES[sprite], point, 44, {
-    tick, motion: point.following, filter: tint && !LOADED_ACTORS.has(sprite) ? `hue-rotate(${tint}deg)` : '',
+  const pose = tick && (point.following ? tick % 18 < 9 : (tick + Math.round(x)) % 165 < 24) && RESIDENT_POSES[sprite];
+  drawActor(ctx, pose || SPRITES[sprite], point, 44, {
+    tick: pose ? 0 : tick, motion: point.following, filter: tint && !LOADED_ACTORS.has(sprite) ? `hue-rotate(${tint}deg)` : '',
   });
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px sans-serif';

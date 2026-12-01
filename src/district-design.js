@@ -11,6 +11,14 @@ export const DISTRICT_ART = {
   roofEdge: ['rubble', 160], marketStall: ['crates', 141], evacKit: ['barrels', 125],
   mooring: ['barrels', 105], reedBank: ['willow', 125], filterBeds: ['fungus', 151],
   holdingCage: ['gate', 139], crackedBell: ['winch', 151], cityPier: ['rubble', 155],
+  pipeBend: ['pipes', 121], valveArray: ['winch', 131], grateBridge: ['drain', 82],
+  floodedRim: ['drain', 99], ironBarricade: ['rubble', 110], cableConduit: ['pipes', 94],
+  toolBench: ['crates', 115], cargoCart: ['crates', 140], brokenWall: ['rubble', 128],
+  mossFoundation: ['rubble', 100], longRails: ['pipes', 105], aetherSeep: ['crystal', 86],
+  archiveAlcove: ['shelf', 132], archiveCrates: ['crates', 98], fallenRack: ['shelf', 119],
+  paperSeal: ['rubble', 73], planter: ['tree', 108], rooftop: ['roofEdge', 141],
+  streetBench: ['lantern', 124], rainBarrels: ['barrels', 111], jetty: ['mooring', 137],
+  siltPlanks: ['reedBank', 99], ropeNet: ['barrels', 95], ragStep: ['rubble', 84],
 };
 
 const PALETTES = [

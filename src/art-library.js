@@ -2,6 +2,8 @@ export const SCENERY = {};
 export const LOADED_ACTORS = new Set();
 export const HERO_POSES = {};
 export const FORGE_FRAMES = {};
+export const RESIDENT_POSES = {};
+export const HERO_ACTIONS = {};
 
 const root = (import.meta.env?.BASE_URL ?? './') + 'art/';
 
@@ -29,9 +31,12 @@ async function loadAtlas(group, apply) {
 
 export function loadGameArt(sprites, thumbnails) {
   if (typeof Image === 'undefined') return;
-  const actor = (key, frame) => {
+  const icon = (key, frame) => {
     sprites[key] = frame;
     thumbnails[key] = frame.toDataURL();
+  };
+  const actor = (key, frame) => {
+    icon(key, frame);
     LOADED_ACTORS.add(key);
   };
   const scenery = (key, frame) => { SCENERY[key] = frame; };
@@ -43,8 +48,12 @@ export function loadGameArt(sprites, thumbnails) {
       if (key.startsWith('m_')) actor(key, frame);
       else SCENERY[key] = frame;
     }),
-    ...['props', 'utility', 'district'].map(group => loadAtlas(group, scenery)),
+    ...['props', 'utility', 'district', 'neighborhoods'].map(group => loadAtlas(group, scenery)),
+    loadAtlas('equipment', icon),
+    loadAtlas('resident-poses', (key, frame) => { RESIDENT_POSES[key] = frame; }),
+    loadAtlas('hero-actions', (key, frame) => { HERO_ACTIONS[key] = frame; }),
     loadAtlas('forge-combat', (key, frame) => { FORGE_FRAMES[key] = frame; }),
+    loadAtlas('skill-fx', (key, frame) => { FORGE_FRAMES[key] = frame; }),
   ]);
 }
 

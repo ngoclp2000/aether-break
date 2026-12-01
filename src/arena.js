@@ -4,6 +4,7 @@ import { segmentDistance } from './combat.js';
 import { STAGES } from './stages.js';
 import { WORLD, regionFor, bankX } from './regions.js';
 import { DISTRICT_ART, districtFor } from './district-design.js';
+import { populateNeighborhoods } from './district-neighborhoods.js';
 import { paintEncounterGround, paintRoom, paintRoomWall, paintSealWorks, paintServiceRoute, paintStreetDetails, paintStreetStation } from './district-art.js';
 
 export const VIEW = { width: 400, height: 760 };
@@ -110,6 +111,18 @@ export function drawScenery(ctx, prop, accent) {
   ctx.restore();
 }
 
+export function drawGroundDetails(ctx, camera, decorations = []) {
+  for (const point of decorations) {
+    const image = SCENERY[point.kind];
+    if (!image || !inView(point, camera, 68)) continue;
+    const height = point.size * image.height / image.width;
+    ctx.save();
+    ctx.globalAlpha = point.alpha;
+    ctx.drawImage(image, Math.round(point.x - point.size / 2), Math.round(point.y - height / 2), point.size, height);
+    ctx.restore();
+  }
+}
+
 const WATER_TOP = 96;
 const WATER_BOTTOM = 2420;
 
@@ -165,13 +178,28 @@ function drawTerrain(rect, terrain, bridges) {
     for (let y = WATER_TOP; y < WATER_BOTTOM; y += 24) {
       const bank = bankX(y);
       rect(bank, y, 390, 24, '#346672');
-      rect(bank, y, 14, 24, '#789a89');
-      rect(bank + 373, y, 17, 24, '#789a89');
-      if (y % 72 === 24) rect(bank + 62 + y % 190, y + 6, 48, 3, '#72a6a2');
+      rect(bank + 28, y, 334, 24, '#2e5a66');
+      rect(bank + 94, y, 196, 24, '#29515e');
+      rect(bank, y, 13, 24, '#698c83');
+      rect(bank + 374, y, 16, 24, '#698c83');
+      rect(bank + 14, y + 11, 28 + y % 25, 2, '#77aaa281');
+      rect(bank + 342 - y % 19, y + 17, 24 + y % 19, 2, '#77aaa281');
+      rect(bank + 56 + y * 13 % 213, y + 4 + y % 6, 27 + y % 42, 2, '#81b5af51');
+      if (y % 72 === 24) {
+        rect(bank + 122 + y % 109, y + 15, 40 + y % 31, 2, '#78aba361');
+        rect(bank + 61 + y % 50, y + 18, 12, 2, '#6da5a454');
+      }
     }
     for (const y of bridges) {
       rect(940, y, 705, 74, '#745b47');
-      for (let x = 945; x < 1640; x += 14) rect(x, y + 5, 3, 64, '#493d38');
+      for (let x = 945; x < 1640; x += 14) {
+        rect(x, y + 5, 3, 64, '#493d38');
+        rect(x + 4, y + 8, 1, 53, '#ad88614a');
+        if (x % 42 === 21) {
+          rect(x + 7, y + 13, 2, 3, '#3b3935');
+          rect(x + 7, y + 57, 2, 3, '#3b3935');
+        }
+      }
       rect(942, y, 699, 4, '#d0a873');
       rect(942, y + 70, 699, 4, '#d0a873');
     }
@@ -354,15 +382,17 @@ export function createArena(chapter, landmarks = [], discovery = null) {
   const props = (scene?.structures ?? []).filter(prop => canStand(prop.x, prop.y, walls, prop.radius));
   const propKinds = sceneryFor(region.act);
   const allSegments = [...roadSegments.flat(), ...serviceSegments, ...roomSegments];
-  function place(x, y, kind) {
+  function place(x, y, kind, options = {}) {
     const point = { x, y };
     if (region.terrain === 'banks' && y > WATER_TOP - 40 && y < WATER_BOTTOM &&
         x > bankX(y) - 32 && x < bankX(y) + 422) return;
     if (reserved.some(anchor => Math.hypot(anchor.x - x, anchor.y - y) < 100) ||
         props.some(prop => Math.hypot(prop.x - x, prop.y - y) < 52) ||
         !canStand(x, y, walls, 25) || nearSegments(point, 49, allSegments)) return;
-    const radius = { shelf: 23, winch: 23, barrels: 18, crates: 19, drain: 11, tree: 18, willow: 19 }[kind] ?? 14;
-    props.push({ x, y, kind, radius, flip: random() < .5, scale: .87 + random() * .25 });
+    const radius = { shelf: 23, winch: 23, barrels: 18, crates: 19, drain: 11, tree: 18, willow: 19,
+      pipeBend: 23, valveArray: 24, ironBarricade: 26, cargoCart: 27, rooftop: 23, jetty: 21 }[kind] ?? 14;
+    props.push({ x, y, kind, radius, flip: random() < .5, scale: .87 + random() * .25, ...options });
+    return true;
   }
   // Give bends a recognisable silhouette from both directions.
   for (const path of mainPaths) {
@@ -384,12 +414,8 @@ export function createArena(chapter, landmarks = [], discovery = null) {
       place(Math.round(anchor.x + Math.cos(angle) * distance), Math.round(anchor.y + Math.sin(angle) * distance), kind);
     }
   }
-  for (const anchor of [[490,610],[1880,790],[560,1560],[1940,1640],[810,2250],[2030,2330]]) {
-    const x = anchor[0] + 135 * (random() - .5), y = anchor[1] + 182 * (random() - .5);
-    for (let i = 0; i < 11; i++) {
-      place(Math.round(x + (random() - .5) * 470), Math.round(y + (random() - .5) * 378), propKinds[Math.floor(random() * propKinds.length)]);
-    }
-  }
+  const { yards, decals } = populateNeighborhoods(ctx, region, chapter, reserved,
+    (point, margin) => nearSegments(point, margin, allSegments), place, random);
   const habitats = props.filter(prop => ['lantern','fungus','willow','tree','reedBank','cistern','filterBeds'].includes(prop.kind));
   props.push(...walls);
   if (region.terrain === 'banks') props.push(...riverWalls(region.bridges));
@@ -410,7 +436,7 @@ export function createArena(chapter, landmarks = [], discovery = null) {
     return { x, y, homeX: x, homeY: y, phase: random() * Math.PI * 2,
       kind: habitat.kind === 'lantern' || region.act < 2 || region.act === 5 ? 'moth' : theme.animal };
   });
-  return { map, props, fauna, camps, region, scene, accent: theme.accent };
+  return { map, props, fauna, camps, region, scene, yards, decals, accent: theme.accent };
 }
 
 export function cameraFor(actor, bounds = WORLD, view = VIEW) {

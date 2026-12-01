@@ -56,6 +56,8 @@ Nhạc nền dùng các bản phối chiptune phát trực tiếp qua Web Audio,
 
 Bộ hình Aether Break được làm riêng. Các sprite được đóng thành atlas WebP trong `public/art/`. Ngoài nền và đạo cụ biến thể theo seed, cả 48 ải có một cụm cảnh soạn riêng với công trình, vật dụng và ghi chép gắn với nơi đó. Đứng gần để đọc bằng nút tương tác hoặc phím X. Mục **Ghi chép hiện trường** trong Nhật ký lưu những ghi chép đã tìm thấy. Nước, đèn, dấu niêm và bánh răng phản hồi khi hoàn thành mục tiêu.
 
+Ven đường và giữa các tuyến có thêm cụm công trình theo từng hồi, như bệ van, kho hồ sơ, mái hiên và bến gỗ. Các đoạn nối có chi tiết nền thấp để giữ đường đi dễ nhìn. Bản đồ chừa khoảng quanh mục tiêu, chỗ giao tranh và cửa bảo trì khi đặt vật cản.
+
 Đường ống, cọc đèn và vệt dây dẫn từ đường chính đến các phòng, bến và trạm. Ở các ải 1, 10, 18, 26, 34 và 42, hỏi NPC về **Lối phụ** để tìm manh mối đầu tiên. Đọc từng dấu tích và dẹp đội canh sẽ nhả chốt cửa trên bản đồ. Có thể đi qua cửa theo hai chiều, kể cả khi dẫn NPC. Trạng thái cửa và phát hiện được lưu khi quay lại ải.
 
 [Kenney Tiny Dungeon](https://kenney.nl/assets/tiny-dungeon), [Tiny Swords của Pixel Frog](https://pixelfrog-assets.itch.io/tiny-swords) và [LPC Tile Atlas](https://opengameart.org/content/lpc-tile-atlas) là các kho tham khảo. Bộ hình trong game dùng atlas riêng.
@@ -77,16 +79,23 @@ Hai nhóm công trình mới là `utility` và `district`. Danh mục và ghi ch
 
 [Agent Sprite Forge](https://github.com/0x0funky/agent-sprite-forge) có thể chuẩn bị hướng nhìn, dáng và clip động tác từ một sprite gốc. Để đóng file PNG atlas trong suốt của Forge, đặt `keys` theo tên khung Aether Break cần, điền `grid` hoặc `boxes` theo vị trí khung xuất ra, rồi chạy `pack-art.py` với `--transparent`. Chọn `frame` bằng kích thước ô nguồn và `padding: 0` để giữ nguyên điểm đặt chân và bảng màu. Thời lượng và mốc sự kiện trong `animation.json` của Forge cần ánh xạ vào hệ thống animation của game nếu dùng cho đòn đánh hoặc chiêu mới.
 
-### Bộ sprite combat từ Agent Sprite Forge
+### Thư viện sprite từ Agent Sprite Forge
 
-Slime và Gác Van Đồng dùng các dáng tĩnh tạo bằng ImageGen dựa trên sprite gốc của game. Agent Sprite Forge tách nền bằng `generate2dsprite.py`, căn điểm chạm đất bằng `scale_frames.py`, áp bảng màu chung theo nhóm bằng `palette_tool.py` và xuất clip bằng `build_animation_clips.py`. Bộ này có 13 khung, gồm 5 dáng mới, 6 khung hiệu ứng và 2 dáng gốc. Game lấy nhịp chuẩn bị từ trạng thái ra đòn, hiện khung tung đòn lúc đòn được giải quyết và hiện tia đồng khi kết thúc cú lao.
+Toàn bộ atlas xuất bản đi qua `assemble_frames.py` của [Agent Sprite Forge](https://github.com/0x0funky/agent-sprite-forge). Dáng mới, biểu tượng trang bị, chiêu, hiệu ứng và đạo cụ dùng ảnh ImageGen làm đầu vào. `generate2dsprite.py` tách nền. `scale_frames.py` căn điểm chạm đất cho các dáng quái. Sáu nhân vật có thêm dáng ra đòn ngang. Sáu NPC có dáng cử động. Cả 18 loại quái và boss có clip chuẩn bị và tung đòn. Hiệu ứng và hoạt ảnh dùng nhịp combat sẵn có để đồng bộ khung hình với sát thương.
 
-Nguồn đã căn khung nằm trong `art-source/forge-combat/`. Để đóng lại atlas từ nguồn này, dùng Agent Sprite Forge tại commit `25203d03900b46b444bdd72a75768c33d1895ad6`, Python 3.10 trở lên, NumPy, Pillow và SciPy. Thay `FORGE` bằng đường dẫn checkout và `OUTPUT` bằng thư mục xuất mới.
+Nhóm sprite và mã băm atlas nằm trong `public/art/forge-library.json`. Dùng Agent Sprite Forge tại commit `25203d03900b46b444bdd72a75768c33d1895ad6`, Python 3.10 trở lên, NumPy, Pillow và SciPy. Thay `FORGE` bằng đường dẫn checkout. Lệnh sau tách các khung đã căn từ atlas rồi ráp lại và kiểm tra pixel.
+
+```bash
+python scripts/forge-atlases.py "$FORGE" repack
+```
+
+Khi có sheet mới, dùng lệnh `sheet` cùng tên bộ khung trong `art-source/forge-sheets.json`, rồi dùng `pack` để xuất atlas đúng nhóm. Nguồn combat đã căn nằm trong `art-source/forge-combat/`. Thay `OUTPUT` bằng thư mục xuất mới khi đóng lại clip.
 
 ```bash
 python "$FORGE/skills/generate2dsprite/scripts/build_animation_clips.py" \
   --manifest art-source/forge-combat/clips.json --output-dir "$OUTPUT" --strict
 python scripts/import-forge-combat.py "$FORGE" "$OUTPUT"
+python scripts/forge-atlases.py "$FORGE" repack
 ```
 
 Script nhập gọi tiếp `assemble_frames.py` của Forge, kiểm tra WebP giữ nguyên pixel và ghi lại revision cùng mã băm khung trong `public/art/forge-combat-source.json`.

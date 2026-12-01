@@ -1,0 +1,13 @@
+{
+  "weapon-starters": [2, 4, 64, "center", ["w_training", "w_shivs", "w_wand", "w_trident", "w_bow", "w_maul", "w_sword", "w_daggers"]],
+  "weapon-rare": [2, 4, 64, "center", ["w_gun", "w_spear", "w_crossbow", "w_hammer", "w_staff", "w_scythe", "w_relic", "hud_lock"]],
+  "skills": [3, 4, 64, "center", ["s_spin", "s_bolt", "s_fire", "s_heal", "s_frost", "s_mine", "s_chain", "s_ward", "s_blink", "s_nova", "hud_coin", "hud_shard"]],
+  "industry": [3, 4, 112, "feet", ["pipeBend", "valveArray", "grateBridge", "floodedRim", "ironBarricade", "cableConduit", "toolBench", "cargoCart", "brokenWall", "mossFoundation", "longRails", "aetherSeep"]],
+  "city": [3, 4, 112, "feet", ["archiveAlcove", "archiveCrates", "fallenRack", "paperSeal", "planter", "rooftop", "streetBench", "rainBarrels", "jetty", "siltPlanks", "ropeNet", "ragStep"]],
+  "enemy-a": [2, 3, 64, "feet", ["guard-tell", "caster-tell", "hound-tell", "sniper-tell", "spore-tell", "mender-tell"]],
+  "enemy-b": [2, 3, 64, "feet", ["hook-tell", "burrow-tell", "sapper-tell", "aegis-tell", "boss-tell", "warden-tell"]],
+  "enemy-c": [2, 2, 64, "feet", ["colossus-tell", "bell-tell", "tide-tell", "marshal-tell"]],
+  "residents": [2, 3, 64, "feet", ["n_keeper", "n_archivist", "n_engineer", "n_messenger", "n_ferryman", "n_mechanic"]],
+  "hero-actions": [2, 3, 64, "feet", ["h_kael", "h_vex", "h_lyra", "h_nera", "h_iona", "h_soren"]],
+  "skill-fx": [3, 4, 64, "center", ["fx-spin", "fx-bolt", "fx-fire", "fx-heal", "fx-frost", "fx-mine", "fx-chain", "fx-ward", "fx-blink", "fx-nova", "fx-finisher", "fx-dash"]]
+}

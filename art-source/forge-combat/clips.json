@@ -59,6 +59,134 @@
     {
       "name": "pressure-spark-2",
       "file": "frames/pressure-spark-2.png"
+    },
+    {
+      "name": "caster-idle",
+      "file": "frames/caster-idle.png"
+    },
+    {
+      "name": "caster-tell",
+      "file": "frames/caster-tell.png"
+    },
+    {
+      "name": "guard-idle",
+      "file": "frames/guard-idle.png"
+    },
+    {
+      "name": "guard-tell",
+      "file": "frames/guard-tell.png"
+    },
+    {
+      "name": "hound-idle",
+      "file": "frames/hound-idle.png"
+    },
+    {
+      "name": "hound-tell",
+      "file": "frames/hound-tell.png"
+    },
+    {
+      "name": "mender-idle",
+      "file": "frames/mender-idle.png"
+    },
+    {
+      "name": "mender-tell",
+      "file": "frames/mender-tell.png"
+    },
+    {
+      "name": "sniper-idle",
+      "file": "frames/sniper-idle.png"
+    },
+    {
+      "name": "sniper-tell",
+      "file": "frames/sniper-tell.png"
+    },
+    {
+      "name": "spore-idle",
+      "file": "frames/spore-idle.png"
+    },
+    {
+      "name": "spore-tell",
+      "file": "frames/spore-tell.png"
+    },
+    {
+      "name": "aegis-idle",
+      "file": "frames/aegis-idle.png"
+    },
+    {
+      "name": "aegis-tell",
+      "file": "frames/aegis-tell.png"
+    },
+    {
+      "name": "boss-idle",
+      "file": "frames/boss-idle.png"
+    },
+    {
+      "name": "boss-tell",
+      "file": "frames/boss-tell.png"
+    },
+    {
+      "name": "burrow-idle",
+      "file": "frames/burrow-idle.png"
+    },
+    {
+      "name": "burrow-tell",
+      "file": "frames/burrow-tell.png"
+    },
+    {
+      "name": "hook-idle",
+      "file": "frames/hook-idle.png"
+    },
+    {
+      "name": "hook-tell",
+      "file": "frames/hook-tell.png"
+    },
+    {
+      "name": "sapper-idle",
+      "file": "frames/sapper-idle.png"
+    },
+    {
+      "name": "sapper-tell",
+      "file": "frames/sapper-tell.png"
+    },
+    {
+      "name": "warden-idle",
+      "file": "frames/warden-idle.png"
+    },
+    {
+      "name": "warden-tell",
+      "file": "frames/warden-tell.png"
+    },
+    {
+      "name": "bell-idle",
+      "file": "frames/bell-idle.png"
+    },
+    {
+      "name": "bell-tell",
+      "file": "frames/bell-tell.png"
+    },
+    {
+      "name": "colossus-idle",
+      "file": "frames/colossus-idle.png"
+    },
+    {
+      "name": "colossus-tell",
+      "file": "frames/colossus-tell.png"
+    },
+    {
+      "name": "marshal-idle",
+      "file": "frames/marshal-idle.png"
+    },
+    {
+      "name": "marshal-tell",
+      "file": "frames/marshal-tell.png"
+    },
+    {
+      "name": "tide-idle",
+      "file": "frames/tide-idle.png"
+    },
+    {
+      "name": "tide-tell",
+      "file": "frames/tide-tell.png"
     }
   ],
   "clips": {
@@ -163,6 +291,390 @@
           "name": "impact"
         }
       ]
+    },
+    "caster-tell": {
+      "role": "enemy",
+      "frames": [
+        "caster-idle",
+        "caster-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "caster-release": {
+      "role": "enemy",
+      "frames": [
+        "caster-tell",
+        "caster-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "guard-tell": {
+      "role": "enemy",
+      "frames": [
+        "guard-idle",
+        "guard-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "guard-release": {
+      "role": "enemy",
+      "frames": [
+        "guard-tell",
+        "guard-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "hound-tell": {
+      "role": "enemy",
+      "frames": [
+        "hound-idle",
+        "hound-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "hound-release": {
+      "role": "enemy",
+      "frames": [
+        "hound-tell",
+        "hound-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "mender-tell": {
+      "role": "enemy",
+      "frames": [
+        "mender-idle",
+        "mender-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "mender-release": {
+      "role": "enemy",
+      "frames": [
+        "mender-tell",
+        "mender-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "sniper-tell": {
+      "role": "enemy",
+      "frames": [
+        "sniper-idle",
+        "sniper-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "sniper-release": {
+      "role": "enemy",
+      "frames": [
+        "sniper-tell",
+        "sniper-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "spore-tell": {
+      "role": "enemy",
+      "frames": [
+        "spore-idle",
+        "spore-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "spore-release": {
+      "role": "enemy",
+      "frames": [
+        "spore-tell",
+        "spore-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "aegis-tell": {
+      "role": "enemy",
+      "frames": [
+        "aegis-idle",
+        "aegis-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "aegis-release": {
+      "role": "enemy",
+      "frames": [
+        "aegis-tell",
+        "aegis-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "boss-tell": {
+      "role": "enemy",
+      "frames": [
+        "boss-idle",
+        "boss-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "boss-release": {
+      "role": "enemy",
+      "frames": [
+        "boss-tell",
+        "boss-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "burrow-tell": {
+      "role": "enemy",
+      "frames": [
+        "burrow-idle",
+        "burrow-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "burrow-release": {
+      "role": "enemy",
+      "frames": [
+        "burrow-tell",
+        "burrow-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "hook-tell": {
+      "role": "enemy",
+      "frames": [
+        "hook-idle",
+        "hook-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "hook-release": {
+      "role": "enemy",
+      "frames": [
+        "hook-tell",
+        "hook-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "sapper-tell": {
+      "role": "enemy",
+      "frames": [
+        "sapper-idle",
+        "sapper-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "sapper-release": {
+      "role": "enemy",
+      "frames": [
+        "sapper-tell",
+        "sapper-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "warden-tell": {
+      "role": "enemy",
+      "frames": [
+        "warden-idle",
+        "warden-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "warden-release": {
+      "role": "enemy",
+      "frames": [
+        "warden-tell",
+        "warden-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "bell-tell": {
+      "role": "enemy",
+      "frames": [
+        "bell-idle",
+        "bell-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "bell-release": {
+      "role": "enemy",
+      "frames": [
+        "bell-tell",
+        "bell-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "colossus-tell": {
+      "role": "enemy",
+      "frames": [
+        "colossus-idle",
+        "colossus-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "colossus-release": {
+      "role": "enemy",
+      "frames": [
+        "colossus-tell",
+        "colossus-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "marshal-tell": {
+      "role": "enemy",
+      "frames": [
+        "marshal-idle",
+        "marshal-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "marshal-release": {
+      "role": "enemy",
+      "frames": [
+        "marshal-tell",
+        "marshal-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
+    },
+    "tide-tell": {
+      "role": "enemy",
+      "frames": [
+        "tide-idle",
+        "tide-tell"
+      ],
+      "ticks": [
+        10,
+        16
+      ],
+      "loop_policy": "oneshot"
+    },
+    "tide-release": {
+      "role": "enemy",
+      "frames": [
+        "tide-tell",
+        "tide-idle"
+      ],
+      "ticks": [
+        8,
+        6
+      ],
+      "loop_policy": "oneshot"
     }
   }
 }

@@ -232,6 +232,8 @@ Object.entries(MATRICES).forEach(([key, mat]) => {
 });
 
 const placeholderArt = {
+  w_shivs: 'w_daggers', w_wand: 'w_staff', w_trident: 'w_spear', w_bow: 'w_crossbow', w_maul: 'w_hammer',
+  s_frost: 's_spin', s_mine: 's_fire', s_chain: 's_bolt', s_ward: 's_heal', s_blink: 's_spin', s_nova: 's_fire',
   m_caster: 'm_skel', m_pressure: 'm_boss', m_warden: 'm_boss', m_marshal: 'm_boss',
   n_keeper: 'h_kael', n_archivist: 'h_lyra', n_engineer: 'h_soren',
   n_messenger: 'h_iona', n_ferryman: 'h_nera', n_mechanic: 'h_vex',
