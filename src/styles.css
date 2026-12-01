@@ -706,3 +706,5 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
   .phone-landscape .play-pane { min-height: 54px; padding: .25rem .45rem; }
   .phone-landscape .lobby-audio { margin: 0; }
 }
+
+#quest-discovery { color: #c5e0b4; }

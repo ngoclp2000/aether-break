@@ -201,7 +201,30 @@ const DISTRICTS = {
   locks: ['#223a44', '#57b09b', 'stack'],
 };
 
-function buildDistrict(rect, region, occupied, seed) {
+function wallSections(left, top, width, height, nearMainRoad) {
+  const horizontal = width > height;
+  const length = horizontal ? width : height;
+  const thickness = horizontal ? height : width;
+  const blocks = Math.ceil(length / 16);
+  const unit = length / blocks;
+  const sections = [];
+  let start = 0;
+  for (let block = 0; block <= blocks; block++) {
+    const along = (block + .5) * unit;
+    const across = thickness / 2;
+    const point = { x: left + (horizontal ? along : across), y: top + (horizontal ? across : along) };
+    if (block !== blocks && !nearMainRoad(point, 34 + across + unit / 2)) continue;
+    const span = Math.round(block * unit) - Math.round(start * unit);
+    if (span >= Math.min(36, length)) {
+      const offset = Math.round(start * unit);
+      sections.push(horizontal ? [left + offset, top, span, height] : [left, top + offset, width, span]);
+    }
+    start = block + 1;
+  }
+  return sections;
+}
+
+function buildDistrict(rect, region, occupied, seed, nearMainRoad) {
   const theme = DISTRICTS[region.terrain];
   if (!theme) return [];
   const [shade, edge, pattern] = theme;
@@ -221,11 +244,13 @@ function buildDistrict(rect, region, occupied, seed) {
       rect(cx + dx, cy - 300, 32, 3, edge + '78');
       rect(cx + dx + 18, cy + 259, 32, 3, edge + '78');
     }
-    for (const [dx, dy, width, height] of layouts[pattern]) {
+    const sections = layouts[pattern].flatMap(([dx, dy, width, height]) => {
       const left = cx + dx, top = cy + dy;
       const obstructs = occupied.some(point => point.x > left - 105 && point.x < left + width + 105 &&
         point.y > top - 105 && point.y < top + height + 105);
-      if (obstructs) continue;
+      return obstructs ? [] : wallSections(left, top, width, height, nearMainRoad);
+    });
+    for (const [left, top, width, height] of sections) {
       rect(left + 6, top + 8, width, height, '#11192580');
       rect(left, top, width, height, edge);
       rect(left + 3, top + 3, width - 6, height - 6, shade);
@@ -261,8 +286,12 @@ export function createArena(chapter, landmarks = []) {
   const random = randomFor(420 + chapter * 11);
   drawGround(ctx, WORLD.width, WORLD.height, region.act, chapter * 127 + 40);
   const occupied = [...camps, start, boss, onward, backward, ...landmarks];
+  const mainPaths = paths.slice(0, region.mainPaths);
+  const roadSegments = paths.map(path => path.slice(1).map((end, i) => [path[i], end]));
+  const mainSegments = roadSegments.slice(0, region.mainPaths).flat();
+  const nearSegments = (point, margin, segments) => segments.some(([from, to]) => segmentDistance(point, from, to) < margin);
   if (!district && region.terrain !== 'banks') drawTerrain(rect, region.terrain, region.bridges);
-  const walls = buildDistrict(rect, region, occupied, chapter);
+  const walls = buildDistrict(rect, region, occupied, chapter, (point, margin) => nearSegments(point, margin, mainSegments));
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const paving = pavingPattern(ctx, region.act, theme.path);
@@ -277,7 +306,7 @@ export function createArena(chapter, landmarks = []) {
   ctx.strokeStyle = theme.path + '60';
   ctx.lineWidth = 27;
   ctx.stroke();
-  traceRoads(paths.slice(0, region.mainPaths));
+  traceRoads(mainPaths);
   ctx.strokeStyle = '#15232f75';
   ctx.lineWidth = roadWidth + 5;
   ctx.stroke();
@@ -298,16 +327,27 @@ export function createArena(chapter, landmarks = []) {
   }
   const props = [];
   const propKinds = sceneryFor(region.act);
-  const onRoad = point => paths.some(path => path.slice(1).some((end, i) => segmentDistance(point, path[i], end) < 49));
+  const allSegments = roadSegments.flat();
   function place(x, y, kind) {
     const point = { x, y };
     if (region.terrain === 'banks' && y > WATER_TOP - 40 && y < WATER_BOTTOM &&
         x > bankX(y) - 32 && x < bankX(y) + 422) return;
     if (occupied.some(anchor => Math.hypot(anchor.x - x, anchor.y - y) < 100) ||
         props.some(prop => Math.hypot(prop.x - x, prop.y - y) < 52) ||
-        !canStand(x, y, walls, 25) || onRoad(point)) return;
+        !canStand(x, y, walls, 25) || nearSegments(point, 49, allSegments)) return;
     const radius = { shelf: 23, winch: 23, barrels: 18, crates: 19, drain: 11, tree: 18, willow: 19 }[kind] ?? 14;
     props.push({ x, y, kind, radius, flip: random() < .5, scale: .87 + random() * .25 });
+  }
+  // Give bends a recognisable silhouette from both directions.
+  for (const path of mainPaths) {
+    for (const [i, bend] of path.slice(1, -1).entries()) {
+      const before = path[i], after = path[i + 2];
+      if (Math.hypot(bend.x - before.x, bend.y - before.y) < 150 || Math.hypot(bend.x - after.x, bend.y - after.y) < 150) continue;
+      const dx = Math.sign(bend.x - before.x) || -Math.sign(after.x - bend.x);
+      const dy = Math.sign(bend.y - before.y) || -Math.sign(after.y - bend.y);
+      place(bend.x + dx * 85, bend.y + dy * 85, 'lantern');
+      place(bend.x + dx * 129 - dy * 24, bend.y + dy * 129 + dx * 24, propKinds[0]);
+    }
   }
   for (let i = 0; i < 245; i++) {
     const x = 68 + Math.floor(random() * (WORLD.width - 136));
@@ -479,6 +519,28 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
     if (device.kind !== 'rack') rect(x(device.x) - 2, y(device.y) - 2, 4, 4, '#a5e6f5');
   }
   if (field.courier && !field.courier.used) rect(x(field.courier.x) - 2, y(field.courier.y) - 2, 4, 4, '#85efad');
+  const trail = field.discovery;
+  if (trail?.progress) {
+    const revealed = trail.progress === 3 ? [trail.steps.at(-1), trail.exit] : [trail.steps[trail.progress]];
+    if (revealed.length === 2) {
+      ctx.save();
+      ctx.strokeStyle = trail.accent + 'a0';
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(x(revealed[0].x), y(revealed[0].y));
+      ctx.lineTo(x(revealed[1].x), y(revealed[1].y));
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (const point of revealed) {
+      ctx.save();
+      ctx.translate(x(point.x), y(point.y));
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = trail.accent;
+      ctx.fillRect(-2, -2, 4, 4);
+      ctx.restore();
+    }
+  }
   if (quest.phase !== 'reported') {
     rect(x(quest.guide.x) - 2, y(quest.guide.y) - 2, 4, 4, '#f8dc8b');
     if (quest.phase === 'active') for (const point of quest.objectives) {

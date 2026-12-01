@@ -26,9 +26,12 @@ def trim_key(image):
     return image.crop(bbox)
 
 
-def sprite_frame(image, width, height, pad, floor):
+def sprite_frame(image, width, height, pad, floor, scale=None):
     image = image.copy()
-    image.thumbnail((width - pad * 2, height - pad * 2), RESAMPLE.LANCZOS)
+    if scale is None:
+        image.thumbnail((width - pad * 2, height - pad * 2), RESAMPLE.LANCZOS)
+    else:
+        image = image.resize((round(image.width * scale), round(image.height * scale)), RESAMPLE.LANCZOS)
     alpha = image.getchannel("A").point(lambda value: 255 if value >= 145 else 0)
     image.putalpha(alpha)
     # Quantize RGB independently so the sprite keeps hard pixel edges.
@@ -54,13 +57,18 @@ def pack(layout, source, destination):
         box = layout.get("boxes", {}).get(key, default_box)
         crops[key] = trim_key(image.crop(box))
     width, height = layout["frame"]
+    padding = layout["padding"]
+    scale = None
+    if layout.get("common_scale"):
+        scale = min(1, (width - padding * 2) / max(crop.width for crop in crops.values()),
+                    (height - padding * 2) / max(crop.height for crop in crops.values()))
     atlas_columns = min(6, len(crops))
     atlas = Image.new("RGBA", (atlas_columns * width, ((len(crops) + atlas_columns - 1) // atlas_columns) * height))
     frames = {}
     for index, (key, crop) in enumerate(crops.items()):
         x = index % atlas_columns * width
         y = index // atlas_columns * height
-        atlas.alpha_composite(sprite_frame(crop, width, height, layout["padding"], True), (x, y))
+        atlas.alpha_composite(sprite_frame(crop, width, height, padding, True, scale), (x, y))
         frames[key] = [x, y, width, height]
     atlas.save(destination, lossless=True, method=6)
     destination.with_suffix(".json").write_text(json.dumps(frames, separators=(",", ":")) + "\n")

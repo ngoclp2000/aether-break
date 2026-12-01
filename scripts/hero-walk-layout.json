@@ -1,0 +1,26 @@
+{
+  "grid": [
+    4,
+    3
+  ],
+  "frame": [
+    64,
+    64
+  ],
+  "padding": 3,
+  "common_scale": true,
+  "keys": [
+    "south_0",
+    "south_1",
+    "south_2",
+    "south_3",
+    "east_0",
+    "east_1",
+    "east_2",
+    "east_3",
+    "north_0",
+    "north_1",
+    "north_2",
+    "north_3"
+  ]
+}

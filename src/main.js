@@ -1,7 +1,7 @@
 import './styles.css';
 import { SPRITES, DATA_URLS } from './sprites.js';
-import { loadGameArt, LOADED_ACTORS } from './art-library.js';
-import { drawActor } from './actor-art.js';
+import { loadGameArt, loadHeroPoses, LOADED_ACTORS } from './art-library.js';
+import { drawActor, heroPose, STRIDE } from './actor-art.js';
 import { openOverlay, closeOverlay, closeActiveOverlay } from './overlays.js';
 import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
@@ -20,6 +20,8 @@ import { defeatFeedback } from './combat-feedback.js';
 import { configureAudio, duckMusic, playSound, readAudioSettings, setAudioVisible, setMusic, unlockAudio } from './game-audio.js';
 import { TRIALS, readTrialMedals, trialOpen, trialOutcome, trialTime } from './trials.js';
 import { isPhone, landscapeView } from './orientation.js';
+import { DISCOVERIES, discoveryInteractions, makeDiscovery, readDiscoveries } from './discoveries.js';
+import { drawDiscoveryTrail, layoutDiscovery } from './discovery-art.js';
 import { makeQuest } from './quests.js';
 import { guideLines, fieldHint } from './quest-dialogue.js';
 import { EXPEDITIONS, COURIER_RESCUE, COURIER_RETURN, missionOutcome, stageDevices, waterZones } from './expedition.js';
@@ -37,6 +39,7 @@ const profileKey = 'aether-break.profile.v3';
 let profile = {};
 try { profile = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch {}
 const trialMedals = readTrialMedals(profile.trialMedals);
+const discoveries = readDiscoveries(profile.discoveries);
 const rescues = new Set((Array.isArray(profile.rescues) ? profile.rescues : [])
   .filter(stage => Number.isInteger(stage) && stage >= 1 && stage <= STAGES.length));
 const forgePlans = new Set(Object.keys(FORGE_PLANS).filter(id => profile.forge?.[id] === true || profile.forge?.[id] === false));
@@ -112,7 +115,7 @@ for (const item of [...WEAPONS, ...SKILLS]) {
 function saveProfile() {
   try {
     localStorage.setItem(profileKey, JSON.stringify({
-      gold, materials, heroXp, stance, kits, touchAssist, audio: audioSettings, trialMedals,
+      gold, materials, heroXp, stance, kits, touchAssist, audio: audioSettings, trialMedals, discoveries,
       forge: Object.fromEntries([...forgePlans].map(id => [id, activeForge.has(id)])), hero: HEROES[heroIdx].id, records, rescues: [...rescues], signatures: [...signatures], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
     }));
   } catch {}
@@ -355,6 +358,11 @@ function renderJournal() {
   if (forgePlans.has('maul')) log.push('<p class="world-note">Định đã về trạm. Thang hàng ở Đường Ống Đông đang hoạt động.</p>');
   const route = PUMP_ROUTES[records[HEROES[heroIdx].id].pumpRoute];
   if (route) log.push(`<p class="world-note"><strong>${route.title}</strong> · ${route.outcome}</p>`);
+  for (const [chapter, progress] of Object.entries(discoveries)) {
+    if (progress !== 3) continue;
+    const trace = DISCOVERIES[chapter];
+    log.push(`<p class="world-note"><strong>${trace.name}</strong> · Ải ${chapter}<br>${trace.steps.at(-1)[4]}</p>`);
+  }
   document.getElementById('journal-rescues').textContent = `Đã hộ tống ${rescues.size}/${STAGES.length} người về trạm.`;
   document.getElementById('route-log').innerHTML = log.join('');
 }
@@ -539,7 +547,8 @@ function startBattle(startStage = 1, trialId) {
     quest.rescue.reported = true;
     quest.rescue.done = quest.expedition?.goal !== 'rescue';
   }
-  const landmarks = [...quest.objectives, quest.guide, quest.rescue];
+  const discovery = trial ? null : makeDiscovery(startStage, discoveries[startStage]);
+  const landmarks = [...quest.objectives, quest.guide, quest.rescue, ...(discovery ? [...discovery.steps, discovery.exit] : [])];
   if (quest.contract && !quest.contract.linked) landmarks.push(quest.contract);
   const region = regionFor(startStage - 1);
   const pumpRoute = records[h.id].pumpRoute;
@@ -556,8 +565,9 @@ function startBattle(startStage = 1, trialId) {
     gate.barrier = { x: gate.x - 76, y: gate.y - 12, width: 152, height: 24, landmark: true };
     arena.props.push(gate.barrier);
   }
+  layoutDiscovery(discovery, quest.guide, arena.props);
   st = {
-    run: true, paused: false, chapter: startStage, trial, arena, quest, devices, water, courier, mechanic: field.mechanic, pumpRoute, questDialog: false, touchInput: false,
+    run: true, paused: false, chapter: startStage, trial, arena, quest, discovery, devices, water, courier, mechanic: field.mechanic, pumpRoute, questDialog: false, touchInput: false,
     camps: arena.camps.map(camp => ({ ...camp, clear: false })),
     fauna: arena.fauna.map(animal => ({ ...animal })), tick: 0, bossReady: false, shake: 0, combo: 0, comboT: 0,
     p: { ...arena.region.start, hp: maxHp, maxHp, spd: h.spd, atkMult: h.atk, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: trial ? 0 : 1, fy: -1 },
@@ -579,6 +589,7 @@ function startBattle(startStage = 1, trialId) {
   } else {
     populateCamps();
     populateQuestGuards();
+    if (discovery?.progress === 2) spawnSiteGuards(discovery.steps.at(-1), discovery.guards);
   }
   setMusic({ screen: 'combat', chapter: startStage, trial: trialId });
   drawCombat();
@@ -834,6 +845,7 @@ function nearbyInteraction() {
   }
   if (!quest.rescue.done && !quest.rescue.following &&
       (quest.expedition?.goal !== 'rescue' || quest.phase === 'return')) candidates.push({ kind: 'rescue', point: quest.rescue, label: 'Giúp ' + quest.rescue.name });
+  candidates.push(...discoveryInteractions(st.discovery));
   for (const point of deviceInteractions()) candidates.push({ kind: 'device', point, label: point.label });
   if (st.mechanic) candidates.push({ kind: 'mechanic', point: st.mechanic, label: 'Hỏi Định về thang hàng' });
   if (st.courier && !st.courier.used) candidates.push({ kind: 'courier', point: st.courier, label: st.courier.label });
@@ -885,6 +897,7 @@ function talkToGuide(quest, line, offer = false) {
   const [opening, history] = guideLines(st.chapter, stage);
   const routeHint = quest.expedition && (offer || quest.phase === 'active') ? quest.brief : fieldHint(quest);
   const topics = [['Việc cần làm', routeHint], ['Chuyện ở đây', history]];
+  if (st.discovery && st.discovery.progress < 3) topics.push(['Lối phụ', st.discovery.hint]);
   const contract = quest.contract;
   const rewards = [];
   if (st.chapter === PUMP_STATION) rewards.push('Đưa Định về đây. Anh ấy giữ bản vẽ Lõi Dội Va cho búa của Soren.');
@@ -908,6 +921,31 @@ function closeQuestDialog() {
   duckMusic(false);
   closeOverlay('quest-dialog');
 }
+function inspectTrace(point) {
+  const trail = st.discovery;
+  trail.progress = point.index + 1;
+  discoveries[st.chapter] = trail.progress;
+  const finished = trail.progress === 3;
+  if (trail.progress === 2) spawnSiteGuards(trail.steps.at(-1), trail.guards);
+  if (finished) {
+    gold += 45;
+    materials += 2;
+  }
+  saveProfile();
+  playSound('ui', finished ? 'loot' : 'accept');
+  showQuestDialog(trail.name, point.line, {
+    context: finished ? 'Đã mở lối tắt · 45 vàng và 2 mảnh' : `Dấu tích ${trail.progress}/3`,
+  });
+}
+
+function traversePassage(destination) {
+  if (st.quest.rescue.following) return toast('Đưa người đang hộ tống về trạm trước khi qua lối tắt.');
+  if (!canStand(destination.x, destination.y, st.arena.props, 10)) return toast('Lối ra đang bị chắn.');
+  Object.assign(st.p, { x: destination.x, y: destination.y, inv: Math.max(st.p.inv, 30) });
+  playSound('ui', 'portal', { scale: .7 });
+  releaseInputs();
+}
+
 function interactQuest() {
   if (!playable()) return;
   const hit = nearbyInteraction();
@@ -915,6 +953,7 @@ function interactQuest() {
   const q = st.quest;
   if (hit.kind === 'portal') return travelPortal(hit.point);
   if (hit.kind === 'device') return useDevice(hit.point);
+  if (hit.kind === 'passage') return traversePassage(hit.destination);
   if (hit.kind === 'courier') return sendCourier();
   if (hit.kind === 'mechanic') return showQuestDialog(st.mechanic.name, st.mechanic.line, {
     sprite: 'n_engineer', context: 'Thang hàng', topics: [
@@ -932,6 +971,7 @@ function interactQuest() {
     toast(`Hạ ${guards} địch canh trước khi tương tác.`);
     return;
   }
+  if (hit.kind === 'trace') return inspectTrace(hit.point);
   if (hit.kind === 'objective') {
     const point = hit.point;
     if (point.defense) {
@@ -1980,6 +2020,9 @@ function stepBattle() {
   }
   p.moveX = p.x - before.x;
   p.moveY = p.y - before.y;
+  const traveled = Math.hypot(p.moveX, p.moveY);
+  p.walking = !dashing && traveled > .2;
+  if (p.walking) p.gait = ((p.gait ?? 0) + traveled) % STRIDE;
   updateFauna(st.fauna, p, ++st.tick);
   updateEscort();
   capturePressureCheckpoint();
@@ -2102,6 +2145,7 @@ function drawCombat() {
   drawFauna(ctx, st.fauna, camera, motion.matches ? 0 : st.tick);
   const q = st.quest;
   const portals = availablePortals();
+  drawDiscoveryTrail(ctx, camera, st.discovery, tick, layers);
   if (!st.trial) {
     for (const portal of portals) if (inView(portal, camera)) drawPortal(ctx, portal, motion.matches ? 0 : st.tick);
     if (q.expedition?.goal === 'extraction' && inView(st.arena.region.boss, camera)) {
@@ -2265,7 +2309,7 @@ function drawCombat() {
   st.texts.forEach(t => { ctx.fillStyle = t.c; ctx.fillText(t.txt, t.x, t.y); });
   ctx.restore();
   if (!st.trial) drawMap(minimap, camera, st.p, st.camps, st.bossReady, st.quest, st.arena.region, portals, objectiveGuards, {
-    devices: deviceInteractions(), courier: st.courier,
+    devices: deviceInteractions(), courier: st.courier, discovery: st.discovery,
   });
   ctx.restore();
 }
@@ -2289,9 +2333,13 @@ function drawAimMark(target) {
 
 function drawPlayerArt(p, tick) {
   const angle = p.action?.angle ?? Math.atan2(p.fy, p.fx);
-  const movement = Math.hypot(p.moveX || 0, p.moveY || 0) > .2;
-  const lean = p.dashT > 0 && tick ? Math.cos(angle) * .18 : 0;
-  drawActor(ctx, SPRITES[p.hero.spr], p, 49, { facing: angle, tick, motion: movement, lean });
+  const dashing = p.dashT > 0;
+  const lean = dashing && tick ? Math.cos(angle) * .18 : 0;
+  const pose = heroPose(p.hero.spr, angle, p.gait ?? 0, p.walking, dashing);
+  drawActor(ctx, pose.sprite ?? SPRITES[p.hero.spr], p, 49, {
+    facing: angle, mirrored: pose.sprite ? pose.mirrored : undefined,
+    tick: pose.sprite ? 0 : tick, motion: p.walking, lean,
+  });
   ctx.save();
   ctx.translate(Math.round(p.x), Math.round(p.y - 4));
   ctx.rotate(angle);
@@ -2347,6 +2395,10 @@ function updateCombatHUD() {
   document.getElementById('quest-hud').textContent = trial
     ? (trial.id === 'bronze' && trial.best ? 'Khiên đã vỡ · Hạ Gác Van' : `${trial.goal} · ${Math.min(trial.best, trial.target)}/${trial.target}`)
     : defenseStatus ?? relay ?? (q.rescue.following ? 'Hộ tống về chỗ ' + q.npc : objectiveText);
+  const traceLabel = document.getElementById('quest-discovery');
+  const activeTrace = st.discovery?.progress > 0 && st.discovery.progress < 3;
+  traceLabel.hidden = !activeTrace;
+  if (activeTrace) traceLabel.textContent = `${st.discovery.name} · ${st.discovery.progress}/3`;
   const contractLabel = document.getElementById('quest-contract');
   const contract = q.contract;
   contractLabel.hidden = Boolean(trial) || !contract || contract.claimed || q.phase === 'offer';
@@ -2726,6 +2778,7 @@ document.getElementById('inventory-back').addEventListener('click', () => {
 document.getElementById('show-locked').addEventListener('change', renderArmory);
 goScreen('lobby');
 refreshOrientation();
+loadHeroPoses(HEROES);
 loadGameArt(SPRITES, DATA_URLS)?.then(() => {
   renderLobby();
   hydrateStaticSprites();

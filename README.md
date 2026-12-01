@@ -56,6 +56,8 @@ Nhạc nền dùng các bản phối chiptune phát trực tiếp qua Web Audio,
 
 Bộ hình Aether Break được làm riêng gồm sáu nhân vật chơi được, sáu kiểu NPC, 18 loại quái và boss, cùng 18 hình vật thể và động vật. Các sprite được đóng thành atlas WebP trong `public/art/`. Nền đá, gạch đường, đất và tấm sắt được sinh theo vật liệu và seed của từng ải. Vật thể dùng điểm đặt ở chân để che khuất đúng lớp khi nhân vật đi ngang. Trình sinh bản đồ chừa mặt đường và điểm nhiệm vụ khi rải vật cản.
 
+Đèn và vật thể ở các đoạn ngoặt dẫn từ tuyến đường chính đến phòng và khu vực kế tiếp. Ở các ải 1, 10, 18, 26, 34 và 42, hỏi NPC về **Lối phụ** để tìm manh mối đầu tiên. Đọc từng dấu tích và dẹp đội canh để nối lối tắt hai chiều về gần mục tiêu chính. Lối đã mở và nội dung tìm được lưu vào Nhật ký.
+
 [Kenney Tiny Dungeon](https://kenney.nl/assets/tiny-dungeon), [Tiny Swords của Pixel Frog](https://pixelfrog-assets.itch.io/tiny-swords) và [LPC Tile Atlas](https://opengameart.org/content/lpc-tile-atlas) là các kho tham khảo. Bộ hình trong game dùng atlas riêng.
 
 Để thay atlas, chuẩn bị sheet pixel art lưới đều với nền magenta `#FF00FF`, sửa danh sách trong `scripts/art-layouts.json`, rồi tách nền và đóng atlas bằng Pillow.
@@ -64,7 +66,11 @@ Bộ hình Aether Break được làm riêng gồm sáu nhân vật chơi đư�
 python3 scripts/pack-art.py heroes.png scripts/art-layouts.json public/art/heroes.webp --group heroes
 ```
 
-Các nhóm còn lại là `foes`, `props`, `residents` và `extras`. Có thể thêm tọa độ `boxes` cho từng sprite nếu sheet cần cắt lệch lưới. Art chuyển động trong trận dùng độ nhún, hướng quay và dáng gồng được vẽ từ trạng thái combat.
+Các nhóm còn lại là `foes`, `props`, `residents` và `extras`. Có thể thêm tọa độ `boxes` cho từng sprite nếu sheet cần cắt lệch lưới. Mỗi nhân vật chơi được có một atlas đứng và bước riêng, với ba hàng nam, đông, bắc. Hướng tây lật hàng đông. Mỗi hàng gồm dáng đứng, bước chân thứ nhất, dáng chuyển chân và bước chân thứ hai. Trong trận, khung bước tiến theo quãng đường nhân vật thật sự đi được.
+
+```bash
+python3 scripts/pack-art.py kael-walk.png scripts/hero-walk-layout.json public/art/walk-kael.webp
+```
 
 ## Mã nguồn
 

@@ -1,5 +1,6 @@
 export const SCENERY = {};
 export const LOADED_ACTORS = new Set();
+export const HERO_POSES = {};
 
 const root = (import.meta.env?.BASE_URL ?? './') + 'art/';
 
@@ -42,4 +43,12 @@ export function loadGameArt(sprites, thumbnails) {
     }),
     loadAtlas('props', (key, frame) => { SCENERY[key] = frame; }),
   ]);
+}
+
+export function loadHeroPoses(heroes) {
+  if (typeof Image === 'undefined') return;
+  return Promise.allSettled(heroes.map(({ id, spr }) => loadAtlas(`walk-${id}`, (key, frame) => {
+    HERO_POSES[spr] ??= {};
+    HERO_POSES[spr][key] = frame;
+  })));
 }
