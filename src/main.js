@@ -41,6 +41,10 @@ import { formationFor, veteranFor } from './encounters.js';
 import { SKILL_CASTS, skillNumbers, castFlash, drawCastFlash, drawCastCharge, drawShotTrail } from './skill-presentation.js';
 import { SIGNATURES, burstParticles } from './hero-skills.js';
 
+import { PROLOGUE, HERO_MOTIVES, GUIDE_REPLIES, chapterStory } from './story-script.js';
+import { offerTutorial, tutorialLesson, drawTutorialMarker } from './tutorial.js';
+import { hasNarration, playNarration, stopNarration } from './narration.js';
+
 const storyHeroes = ['kael', 'vex', 'lyra'];
 
 
@@ -57,6 +61,9 @@ const forgePlans = new Set(Object.keys(FORGE_PLANS).filter(id => profile.forge?.
 const activeForge = new Set([...forgePlans].filter(id => profile.forge[id]));
 let touchAssist = profile.touchAssist !== false;
 const audioSettings = readAudioSettings(profile);
+let autoNarration = typeof profile.autoNarration === 'boolean' ? profile.autoNarration : Boolean(audioSettings.music || audioSettings.effects);
+let tutorialStatus = ['complete', 'skipped'].includes(profile.tutorialStatus) ? profile.tutorialStatus : null;
+let tutorialRequested = false;
 const signatures = new Set((Array.isArray(profile.signatures) ? profile.signatures : [])
   .filter(id => HEROES.some(hero => hero.id === id)));
 let gold = Number.isFinite(profile.gold) ? profile.gold : 0;
@@ -129,7 +136,7 @@ for (const item of [...WEAPONS, ...SKILLS]) {
 function saveProfile() {
   try {
     localStorage.setItem(profileKey, JSON.stringify({
-      gold, materials, journeys, stance, kits, touchAssist, audio: audioSettings, trialMedals, discoveries, sceneNotes: [...sceneNotes],
+      gold, materials, journeys, stance, kits, touchAssist, audio: audioSettings, autoNarration, tutorialStatus, trialMedals, discoveries, sceneNotes: [...sceneNotes],
       forge: Object.fromEntries([...forgePlans].map(id => [id, activeForge.has(id)])), hero: HEROES[heroIdx].id, records, rescues: [...rescues], signatures: [...signatures], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
     }));
   } catch {}
@@ -147,6 +154,7 @@ const menuDialogs = ['lobby-settings', 'hero-details'];
 
 // ==================== 3. SCREEN NAVIGATION ====================
 function goScreen(scr, trialId) {
+  stopNarration();
   const previous = document.activeElement;
   const previousScreen = menuScreen;
   duckMusic(false);
@@ -164,9 +172,12 @@ function goScreen(scr, trialId) {
   if (isCombatGroup) {
     restorePhoneScale(true);
     document.getElementById('scr-combat').classList.remove('hidden');
-    startBattle(trialId ? TRIALS[trialId].chapter : selectedStage, trialId);
+    const guide = !trialId && tutorialOffered(selectedStage);
+    tutorialRequested = false;
+    startBattle(trialId ? TRIALS[trialId].chapter : selectedStage, trialId, guide);
     canvas.focus({ preventScroll: true });
   } else {
+    tutorialRequested = false;
     if (setMusic({ screen: scr })) playSound('ui', 'page');
     ['lobby', 'stages', 'armory', 'shop', 'rank'].forEach(id => {
       document.getElementById(`scr-${id}`).classList.toggle('hidden', id !== scr);
@@ -389,8 +400,20 @@ function selectStage(chapter) {
 }
 function chapterOpening(heroId, chapter) {
   const route = ROUTES[heroId], { choice } = records[heroId];
-  const text = stageScene(route, STAGES[chapter - 1], false);
-  return chapter === choiceStage(route) + 1 && choice !== null ? `${route.endings[choice]} ${text}` : text;
+  const stage = STAGES[chapter - 1];
+  const consequence = chapter === choiceStage(route) + 1 && choice !== null ? route.endings[choice] : '';
+  return [consequence, stage.leg === 0 ? stageScene(route, stage, false) : '', chapterStory(chapter).line]
+    .filter(Boolean).join('\n\n');
+}
+function tutorialOffered(chapter) {
+  return offerTutorial(chapter, tutorialStatus, Object.values(records).some(record => record.cleared > 0), tutorialRequested);
+}
+function cueNarration(buttonId, clip) {
+  const button = document.getElementById(buttonId);
+  button.hidden = !hasNarration(clip);
+  button.dataset.clip = button.hidden ? '' : clip;
+  stopNarration();
+  if (!button.hidden && autoNarration) playNarration(clip);
 }
 function openChapter() {
   const hero = HEROES[heroIdx], route = ROUTES[hero.id];
@@ -398,24 +421,70 @@ function openChapter() {
     selectedStage = choiceStage(route);
   }
   const chapter = STAGES[selectedStage - 1];
-  document.getElementById('intro-route').textContent = `${hero.name} · ${route.title} · ${chapter.area}`;
+  const guided = tutorialOffered(selectedStage);
+  const story = chapterStory(selectedStage);
+  document.getElementById('intro-route').textContent = guided
+    ? `Mở đầu · ${hero.name} · ${route.title}` : `${hero.name} · ${route.title} · ${chapter.area}`;
   document.getElementById('intro-title').textContent = chapter.name;
-  document.getElementById('intro-story').textContent = chapterOpening(hero.id, selectedStage);
+  const icon = document.getElementById('intro-art');
+  const art = menuSprite(guided ? hero.spr : REGION_ART[chapter.act]);
+  icon.hidden = !art;
+  if (art) icon.src = art;
+  document.getElementById('intro-story').textContent = guided
+    ? [PROLOGUE, HERO_MOTIVES[hero.id], story.line].join('\n\n') : chapterOpening(hero.id, selectedStage);
   const pumpRoute = PUMP_ROUTES[records[hero.id].pumpRoute];
   const consequence = selectedStage === DEEP_SLUICE && pumpRoute ? ' ' + pumpRoute.outcome : '';
-  const briefing = EXPEDITIONS[selectedStage]?.briefing ??
-    'Gặp người giao nhiệm vụ gần chỗ xuất phát. Dùng X hoặc nút tương tác. Hoàn thành nhiệm vụ và dẹp các cụm địch để mở boss.';
+  const briefing = EXPEDITIONS[selectedStage].briefing;
   const weapon = itemFor(loadout.w1);
-  const starter = selectedStage === FIRST_SKILL_STAGE ? ` ${weapon.name}. ${EQUIPMENT_NOTES[weapon.id]}` : '';
-  document.getElementById('intro-instructions').textContent = briefing + consequence + starter;
+  const starter = selectedStage === FIRST_SKILL_STAGE && !guided ? ` ${weapon.name}. ${EQUIPMENT_NOTES[weapon.id]}` : '';
+  document.getElementById('intro-instructions').textContent = guided
+    ? 'Chơi từng bước với Trực trạm Tâm. Có thể bỏ hướng dẫn bất cứ lúc nào.' : briefing + consequence + starter;
+  document.getElementById('intro-begin').textContent = guided ? 'Vào hướng dẫn' : 'Bắt đầu';
+  document.getElementById('intro-skip-tour').hidden = !guided;
+  document.querySelector('#chapter-intro .menu-detail-scroll').scrollTop = 0;
   duckMusic(true);
   openOverlay('chapter-intro');
+  cueNarration('intro-voice', guided ? 'opening-' + hero.id : story.id);
 }
 function closeChapter() {
+  tutorialRequested = false;
+  stopNarration();
   duckMusic(false);
   closeOverlay('chapter-intro');
 }
 function beginChapter() { goScreen('combat'); }
+
+function dismissTutorial() {
+  if (tutorialStatus !== 'complete') {
+    tutorialStatus = 'skipped';
+    saveProfile();
+  }
+}
+function tutorialSlot() {
+  return loadout.s1 ? 1 : loadout.s2 ? 2 : 1;
+}
+function currentLesson() {
+  if (!st.tour) return null;
+  const quest = st.quest;
+  return tutorialLesson(st.tour, quest, guardsAt(quest.objectives[0]), tutorialSlot());
+}
+function renderTutorial(lesson) {
+  const panel = document.getElementById('tutorial-hud');
+  panel.hidden = !lesson || st.paused;
+  const touch = phoneMode || st.touchInput;
+  const focus = !panel.hidden && (touch || lesson.focus === 'quest-interact') ? lesson.focus : null;
+  if (panel.dataset.focus !== (focus ?? '')) {
+    document.getElementById(panel.dataset.focus)?.classList.remove('tutorial-focus');
+    document.getElementById(focus)?.classList.add('tutorial-focus');
+    panel.dataset.focus = focus ?? '';
+  }
+  if (panel.hidden) return;
+  const signature = lesson.key + (touch ? '/touch' : '/keys');
+  if (panel.dataset.lesson === signature) return;
+  panel.dataset.lesson = signature;
+  document.getElementById('tutorial-step').textContent = `${lesson.number}/7 · ${lesson.title}`;
+  document.getElementById('tutorial-copy').textContent = touch ? lesson.touch : lesson.keyboard;
+}
 function startTrial(id) {
   if (!Object.hasOwn(TRIALS, id) || !trialOpen(TRIALS[id], records)) return;
   goScreen('combat', id);
@@ -709,7 +778,7 @@ const coarse = matchMedia('(pointer: coarse)');
 let phoneMode = false, portraitBlocked = false, phoneLandscape = false, orientationFocus;
 const keys = {}, joy = { active: false, vx: 0, vy: 0, sx: 0, sy: 0 };
 
-function startBattle(startStage = 1, trialId) {
+function startBattle(startStage = 1, trialId, guide = false) {
   stopBattle();
   const trial = trialId ? { ...TRIALS[trialId], id: trialId, best: 0, target: trialId === 'bronze' ? 1 : 2 } : null;
   const h = trial ? HEROES.find(hero => hero.id === trial.hero) : HEROES[heroIdx];
@@ -747,7 +816,7 @@ function startBattle(startStage = 1, trialId) {
   }
   layoutDiscovery(discovery, quest.guide, arena.props);
   st = {
-    run: true, paused: false, chapter: startStage, trial, arena, quest, discovery, devices, water, courier, mechanic: field.mechanic, pumpRoute, questDialog: false, touchInput: false,
+    run: true, paused: false, tour: guide && !trial && startStage === FIRST_SKILL_STAGE ? { walked: 0, casted: false } : null, chapter: startStage, trial, arena, quest, discovery, devices, water, courier, mechanic: field.mechanic, pumpRoute, questDialog: false, touchInput: false,
     camps: arena.camps.map(camp => ({ ...camp, clear: false })),
     fauna: arena.fauna.map(animal => ({ ...animal })), tick: 0, bossReady: false, shake: 0, combo: 0, comboT: 0,
     p: { ...arena.region.start, hp: stats.maxHp, ...stats, spd: h.spd, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: trial ? 0 : 1, fy: -1 },
@@ -947,10 +1016,13 @@ function travelPortal(portal) {
     return;
   }
   selectedStage = portal.to;
+  stopNarration();
   playSound('ui', 'portal');
   startBattle(selectedStage);
   const chapter = STAGES[selectedStage - 1];
-  showQuestDialog(chapter.name, chapterOpening(st.p.hero.id, selectedStage));
+  showQuestDialog('Người kể', chapterOpening(st.p.hero.id, selectedStage), {
+    sprite: REGION_ART[chapter.act], context: `Ải ${selectedStage} · ${chapter.name}`, clip: chapterStory(selectedStage).id,
+  });
 }
 
 function objectiveGuards(point) {
@@ -1052,7 +1124,7 @@ function nearbyInteraction() {
     .filter(entry => entry.distance <= 66)
     .sort((a, b) => a.distance - b.distance)[0];
 }
-function showQuestDialog(speaker, line, { sprite, context = '', topics = [], primary, primaryLabel = 'Tiếp tục' } = {}) {
+function showQuestDialog(speaker, line, { sprite, context = '', topics = [], primary, primaryLabel = 'Tiếp tục', clip } = {}) {
   playSound('ui', 'talk');
   duckMusic(true);
   st.paused = st.questDialog = true;
@@ -1060,13 +1132,14 @@ function showQuestDialog(speaker, line, { sprite, context = '', topics = [], pri
   document.getElementById('quest-speaker').textContent = speaker;
   document.getElementById('quest-context').textContent = context;
   const portrait = document.getElementById('quest-portrait');
-  portrait.hidden = !sprite;
-  if (sprite) portrait.src = DATA_URLS[sprite];
+  const art = sprite && menuSprite(sprite);
+  portrait.hidden = !art;
+  if (art) portrait.src = art;
   const body = document.getElementById('quest-dialog-text');
   body.textContent = line;
   const options = document.getElementById('quest-topics');
   options.hidden = !topics.length;
-  const buttons = topics.map(([label, answer]) => {
+  const buttons = topics.map(([label, answer, voice]) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
@@ -1075,6 +1148,7 @@ function showQuestDialog(speaker, line, { sprite, context = '', topics = [], pri
       for (const topic of buttons) topic.setAttribute('aria-pressed', String(topic === button));
       playSound('ui', 'talk', { pitch: 1.1 });
       body.textContent = answer;
+      cueNarration('quest-voice', voice);
     };
     return button;
   });
@@ -1084,13 +1158,16 @@ function showQuestDialog(speaker, line, { sprite, context = '', topics = [], pri
   action.onclick = primary ?? closeQuestDialog;
   document.getElementById('quest-leave').hidden = !primary;
   openOverlay('quest-dialog');
+  cueNarration('quest-voice', clip);
   document.getElementById('quest-interact').hidden = true;
 }
 function talkToGuide(quest, line, offer = false) {
   const stage = STAGES[st.chapter - 1];
   const [opening, history] = guideLines(st.chapter, stage);
   const routeHint = quest.expedition && (offer || quest.phase === 'active') ? quest.brief : fieldHint(quest);
-  const topics = [['Việc cần làm', routeHint], ['Chuyện ở đây', history]];
+  const voiced = st.chapter <= STAGES_PER_ACT;
+  const topics = [['Việc cần làm', routeHint], ['Chuyện ở đây', history, voiced ? `guide-${st.chapter}-1` : null]];
+  if (st.chapter === FIRST_SKILL_STAGE) topics.push(['Tiếng gõ sau cửa', GUIDE_REPLIES.west, 'tam-west']);
   if (st.discovery && st.discovery.progress < 3) topics.push(['Lối phụ', st.discovery.hint]);
   const contract = quest.contract;
   const rewards = [];
@@ -1100,7 +1177,7 @@ function talkToGuide(quest, line, offer = false) {
     : `${contract.objective}, rồi đem về đây. Tôi sẽ đưa bạn ${itemFor(contract.item).name}.`);
   if (rewards.length) topics.splice(1, 0, ['Phần thưởng', rewards.join(' ')]);
   showQuestDialog(quest.npc, line || opening, {
-    sprite: quest.sprite, context: quest.title, topics,
+    sprite: quest.sprite, context: quest.title, topics, clip: !line && voiced ? `guide-${st.chapter}-0` : null,
     primaryLabel: offer ? 'Nhận nhiệm vụ' : 'Quay lại',
     primary: offer ? () => {
       quest.phase = 'active';
@@ -1112,6 +1189,7 @@ function talkToGuide(quest, line, offer = false) {
 function closeQuestDialog() {
   if (!st?.questDialog) return;
   st.paused = st.questDialog = false;
+  stopNarration();
   duckMusic(false);
   closeOverlay('quest-dialog');
 }
@@ -1203,6 +1281,7 @@ function interactQuest() {
     return;
   }
   if (q.phase === 'offer') return talkToGuide(q, '', true);
+  const openingReport = q.phase === 'return' && st.chapter === FIRST_SKILL_STAGE;
   const lines = [];
   if (q.phase === 'active') {
     const remaining = q.objectives.filter(point => !point.done).length;
@@ -1247,7 +1326,11 @@ function interactQuest() {
     saveProfile();
     lines.push('Cảm ơn đã dẫn người về. Nhận 36 vàng và 1 mảnh Aether.');
   }
-  talkToGuide(q, lines.join(' ') || 'Theo dấu trên bản đồ. Tôi sẽ đợi ở đây.');
+  if (openingReport && st.tour) {
+    showQuestDialog(q.npc, [GUIDE_REPLIES.cleared, ...lines].join('\n\n'), {
+      sprite: q.sprite, context: 'Thực hành kỹ năng', clip: 'tam-cleared',
+    });
+  } else talkToGuide(q, lines.join(' ') || 'Theo dấu trên bản đồ. Tôi sẽ đợi ở đây.');
 }
 
 function finishObjective(point) {
@@ -1344,7 +1427,12 @@ function updateEscort() {
 }
 
 function curW() { return st.trial?.loanWeapon ?? itemFor(loadout['w' + st.p.slot]); }
-function skillInSlot(slot) { return st.trial ? (slot === 1 ? st.trial.loanSkill : null) : itemFor(loadout['s' + slot]); }
+function skillInSlot(slot) {
+  if (st.trial) return slot === 1 ? st.trial.loanSkill : null;
+  const equipped = itemFor(loadout['s' + slot]);
+  const loan = slot === 1 && st.tour && st.quest.phase === 'reported' && !loadout.s1 && !loadout.s2;
+  return equipped ?? (loan ? itemFor('spin') : null);
+}
 function playable() { return st?.run && !st.paused && !portraitBlocked; }
 function swapWeapon() {
   if (!playable() || st.trial || st.p.action || !loadout.w2) return;
@@ -1666,6 +1754,13 @@ function stepAction(p) {
   if (!a) return;
   a.age++;
   if (a.age === a.windup) {
+    if (st.tour && !st.tour.casted && st.quest.phase === 'reported' && !a.weapon && !a.signature) {
+      st.tour.casted = true;
+      if (tutorialStatus !== 'complete') {
+        tutorialStatus = 'complete';
+        saveProfile();
+      }
+    }
     if (a.weapon) playSound('weapon', a.weapon, { pitch: a.finisher ? .86 : 1, scale: a.finisher ? 1.2 : 1 });
     else playSound('skill', a.type);
     if (a.type === 'melee') castFlash(st.slashes, a, p, a.range);
@@ -2261,8 +2356,10 @@ function advanceChapter() {
     return;
   }
   if (st.checkpoint) return retryPressureBoss();
+  const retryTutorial = Boolean(st.tour && !st.tour.casted);
   selectedStage = st.chapter;
   goScreen('lobby');
+  tutorialRequested = retryTutorial;
   openChapter();
 }
 function actionMoveFactor(p, perks) {
@@ -2311,7 +2408,10 @@ function stepBattle() {
   p.moveY = p.y - before.y;
   const traveled = Math.hypot(p.moveX, p.moveY);
   p.walking = !dashing && traveled > .2;
-  if (p.walking) p.gait = ((p.gait ?? 0) + traveled) % STRIDE;
+  if (p.walking) {
+    p.gait = ((p.gait ?? 0) + traveled) % STRIDE;
+    if (st.tour) st.tour.walked += traveled;
+  }
   updateFauna(st.fauna, p, ++st.tick);
   updateEscort();
   capturePressureCheckpoint();
@@ -2371,7 +2471,7 @@ function stepBattle() {
     return;
   }
   if (st.won) return;
-  if (missionOutcome(st.quest.expedition, st.quest, st)) {
+  if ((!st.tour || st.tour.casted && !p.action) && missionOutcome(st.quest.expedition, st.quest, st)) {
     finishBattle(true);
     return;
   }
@@ -2449,6 +2549,12 @@ function drawCombat() {
   }
   if (!st.trial) {
     for (const portal of portals) if (inView(portal, camera)) drawPortal(ctx, portal, motion.matches ? 0 : st.tick);
+    const lesson = currentLesson();
+    if (lesson && !st.paused) {
+      const target = lesson.key === 'portal' ? (st.won ? st.arena.region.onward : null)
+        : lesson.key === 'cast' ? null : ['fight', 'valve'].includes(lesson.key) ? q.objectives[0] : q.guide;
+      drawTutorialMarker(ctx, target, camera, tick);
+    }
     if (q.expedition?.goal === 'extraction' && inView(st.arena.region.boss, camera)) {
       drawLandmark(ctx, { ...st.arena.region.boss, kind: 'gate' }, q.phase === 'return', false);
     }
@@ -2689,6 +2795,9 @@ function updateCombatHUD() {
       : st.bossReady ? 'Săn boss' : `Ải ${st.chapter}`;
 
   const q = st.quest;
+  const lesson = currentLesson();
+  renderTutorial(lesson);
+  document.getElementById('quest-hud').hidden = Boolean(lesson);
   const objectiveText = {
     offer: 'Gặp ' + q.npc,
     active: st.chapter === CELLS_STAGE ? 'Chọn cổng chính hoặc lối bảo trì' : st.chapter === PIPE_JUNCTION ? 'Chọn đường ống ngập hoặc kho tời' : q.title + ' · ' + q.objectives.filter(point => point.done).length + '/' + q.objectives.length,
@@ -2709,7 +2818,7 @@ function updateCombatHUD() {
   if (activeTrace) traceLabel.textContent = `${st.discovery.name} · ${st.discovery.progress}/3`;
   const contractLabel = document.getElementById('quest-contract');
   const contract = q.contract;
-  contractLabel.hidden = Boolean(trial) || !contract || contract.claimed || q.phase === 'offer';
+  contractLabel.hidden = Boolean(trial || lesson) || !contract || contract.claimed || q.phase === 'offer';
   if (!contractLabel.hidden) contractLabel.textContent = contract.done
     ? `Báo nhiệm vụ để nhận ${itemFor(contract.item).name}`
     : contract.linked ? 'Mở van để học Lốc Kiếm' : `Nhiệm vụ trang bị · ${contract.title}`;
@@ -3107,6 +3216,7 @@ function refreshOrientation() {
   const skip = document.querySelector('.skip-link');
   if (skip) skip.hidden = blocked;
   if (blocked) {
+    stopNarration();
     orientationFocus = document.activeElement;
     releaseInputs();
     cover.focus({ preventScroll: true });
@@ -3125,13 +3235,18 @@ for (const query of [portrait, coarse]) {
 window.addEventListener('resize', refreshOrientation);
 document.addEventListener('visibilitychange', () => {
   setAudioVisible(!document.hidden && !portraitBlocked);
-  if (document.hidden) releaseInputs();
-  else {
+  if (document.hidden) {
+    stopNarration();
+    releaseInputs();
+  } else {
     scaleRestoreAttempted = false;
     refreshOrientation();
   }
 });
-window.addEventListener('pagehide', () => setAudioVisible(false));
+window.addEventListener('pagehide', () => {
+  stopNarration();
+  setAudioVisible(false);
+});
 window.addEventListener('pageshow', () => {
   scaleRestoreAttempted = false;
   refreshOrientation();
@@ -3171,6 +3286,36 @@ Object.assign(window, {
   upgradeInspected,
 });
 
+document.getElementById('lobby-tutorial-button').addEventListener('click', () => {
+  selectedStage = FIRST_SKILL_STAGE;
+  tutorialRequested = true;
+  openChapter();
+});
+document.getElementById('intro-skip-tour').addEventListener('click', () => {
+  tutorialRequested = false;
+  dismissTutorial();
+  beginChapter();
+});
+document.getElementById('tutorial-skip').addEventListener('click', () => {
+  if (!st?.tour) return;
+  st.tour = null;
+  dismissTutorial();
+  updateCombatHUD();
+  canvas.focus({ preventScroll: true });
+});
+for (const button of ['intro-voice', 'quest-voice']) {
+  document.getElementById(button).addEventListener('click', event => playNarration(event.currentTarget.dataset.clip));
+}
+const narrationToggles = document.querySelectorAll('[data-story-voice]');
+for (const toggle of narrationToggles) {
+  toggle.checked = autoNarration;
+  toggle.addEventListener('change', () => {
+    autoNarration = toggle.checked;
+    for (const linked of narrationToggles) linked.checked = autoNarration;
+    if (!autoNarration) stopNarration();
+    saveProfile();
+  });
+}
 document.getElementById('lobby-settings-button').addEventListener('click', () => openOverlay('lobby-settings'));
 document.getElementById('hero-details-button').addEventListener('click', () => openOverlay('hero-details'));
 for (const close of document.querySelectorAll('[data-close-menu]')) {

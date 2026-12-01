@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { STAGES } from '../src/stages.js';
 import { EXPEDITIONS, missionOutcome } from '../src/expedition.js';
 import { formationFor, veteranFor } from '../src/encounters.js';
@@ -7,6 +8,8 @@ import { makeQuest } from '../src/quests.js';
 import { HEROES, SKILLS } from '../src/game-data.js';
 import { SKILL_CASTS, skillNumbers } from '../src/skill-presentation.js';
 import { MAX_RANK, addJourneyXp, journeyStats, journeyXpFor, rankProgress, readJourney } from '../src/progression.js';
+import { HERO_MOTIVES, chapterStory } from '../src/story-script.js';
+import { offerTutorial } from '../src/tutorial.js';
 
 const rosters = new Set();
 const openingEnemies = new Set();
@@ -64,3 +67,17 @@ for (const item of SKILLS) {
 }
 console.log(`Checked ${rosters.size} stage rosters, ${openingEnemies.size} opening creature types and ${patterns.size} veteran patterns.`);
 console.log(`First-clear XP model at ải 1, 8, 16, 24, 32, 40, 48: ${[0, 7, 15, 23, 31, 39, 47].map(index => levels[index]).join(', ')}.`);
+
+const narration = new Set(readdirSync(new URL('../src/narration/', import.meta.url)));
+const beats = STAGES.map(stage => chapterStory(stage.index + 1));
+assert.equal(new Set(beats.map(beat => beat.line)).size, STAGES.length);
+for (const beat of beats) assert.ok(narration.has(beat.id + '.mp3'), `Missing voice clip ${beat.id}`);
+for (const hero of HEROES) {
+  assert.ok(HERO_MOTIVES[hero.id]);
+  assert.ok(narration.has(`opening-${hero.id}.mp3`));
+}
+assert.equal(offerTutorial(1, null, false), true);
+assert.equal(offerTutorial(1, null, true), false);
+assert.equal(offerTutorial(1, 'skipped', false), false);
+assert.equal(offerTutorial(1, 'complete', true, true), true);
+console.log(`Checked narrated openings for ${HEROES.length} characters and ${beats.length} chapter stories.`);

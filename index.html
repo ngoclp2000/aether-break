@@ -30,7 +30,10 @@
         </div>
         <header class="lobby-top">
           <div><p class="game-wordmark">AETHER BREAK</p><h1 id="lobby-title" tabindex="-1">Trạm trú</h1></div>
-          <button id="lobby-settings-button" class="quiet-button menu-button" type="button">Âm thanh</button>
+          <div class="lobby-tools">
+            <button id="lobby-tutorial-button" class="quiet-button menu-button" type="button">Hướng dẫn</button>
+            <button id="lobby-settings-button" class="quiet-button menu-button" type="button">Âm thanh</button>
+          </div>
         </header>
         <div class="lobby-hero">
           <p id="lb-role" class="menu-label"></p>
@@ -195,6 +198,7 @@
           <button id="test-audio" type="button" class="quiet-button menu-button">Thử âm thanh</button>
           <p id="test-audio-status" class="menu-muted" role="status"></p>
         </div>
+        <label class="touch-setting"><input type="checkbox" data-story-voice> <span>Tự phát lời dẫn</span></label>
       </div>
     </div>
 
@@ -236,7 +240,16 @@
         <div class="hud-bar boss-health" aria-hidden="true"><div id="c-boss-bar"></div></div>
       </div>
       <div id="combat-tracker">
-        <div class="tracker-copy"><p id="quest-hud"></p><p id="quest-contract" hidden></p><p id="quest-discovery" hidden></p></div>
+        <div class="tracker-copy">
+          <section id="tutorial-hud" aria-label="Hướng dẫn chơi" hidden>
+            <div>
+              <p id="tutorial-step" class="menu-label"></p>
+              <p id="tutorial-copy" aria-live="polite"></p>
+            </div>
+            <button id="tutorial-skip" class="quiet-button menu-button" type="button">Bỏ qua</button>
+          </section>
+          <p id="quest-hud"></p><p id="quest-contract" hidden></p><p id="quest-discovery" hidden></p>
+        </div>
         <canvas id="minimap" width="84" height="92" aria-label="Bản đồ nhỏ"></canvas>
       </div>
       <button id="quest-interact" onclick="interactQuest()" hidden class="quiet-button"></button>
@@ -245,6 +258,7 @@
           <header class="dialogue-speaker">
             <img id="quest-portrait" class="pixel" alt="" hidden>
             <div><h2 id="quest-speaker"></h2><p id="quest-context"></p></div>
+            <button id="quest-voice" class="quiet-button menu-button voice-replay" type="button" hidden>Nghe lời thoại</button>
           </header>
           <p id="quest-dialog-text" aria-live="polite"></p>
           <div id="quest-topics" role="group" aria-label="Chủ đề đối thoại" hidden></div>
@@ -309,6 +323,7 @@
             <div><dt>Tương tác</dt><dd><kbd>X</kbd></dd></div>
           </dl>
           <p id="aim-guide" class="small-detail">Kéo nút đánh để xoay hướng. Kéo nút chiêu định hướng rồi thả để tung chiêu.</p>
+          <label class="touch-setting"><input type="checkbox" data-story-voice> <span>Tự phát lời dẫn</span></label>
           <label class="touch-setting">
             <input id="touch-aim" type="checkbox"> <span>Hỗ trợ ngắm trên điện thoại</span>
           </label>
@@ -346,9 +361,12 @@
 
     <div id="chapter-intro" class="hidden menu-overlay">
       <div class="menu-panel brief-panel">
-        <header>
-          <p id="intro-route" class="menu-label"></p>
-          <h2 id="intro-title"></h2>
+        <header class="menu-dialog-heading">
+          <div class="intro-heading">
+            <img id="intro-art" class="pixel" alt="" hidden>
+            <div><p id="intro-route" class="menu-label"></p><h2 id="intro-title"></h2></div>
+          </div>
+          <button id="intro-voice" class="quiet-button menu-button voice-replay" type="button" hidden>Nghe lời dẫn</button>
         </header>
         <div class="menu-detail-scroll" tabindex="0" aria-label="Nội dung nhiệm vụ">
           <p id="intro-story"></p>
@@ -356,7 +374,8 @@
         </div>
         <div class="brief-actions">
           <button onclick="closeChapter()" class="quiet-button menu-button">Quay lại</button>
-          <button onclick="beginChapter()" class="primary-button menu-button">Bắt đầu</button>
+          <button id="intro-skip-tour" class="quiet-button menu-button" type="button" hidden>Bỏ hướng dẫn</button>
+          <button id="intro-begin" onclick="beginChapter()" class="primary-button menu-button">Bắt đầu</button>
         </div>
       </div>
     </div>

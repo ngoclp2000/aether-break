@@ -144,6 +144,8 @@
   align-items: flex-start;
   justify-content: space-between;
 }
+.lobby-tools { display: flex; gap: .4rem; }
+.lobby-tools button { white-space: nowrap; }
 .game-wordmark {
   color: var(--menu-gold);
   font: 700 .75rem var(--number);
@@ -254,7 +256,12 @@
   gap: .65rem;
 }
 .brief-panel header h2 { margin-top: .18rem; }
-.brief-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.brief-actions { display: flex; gap: .45rem; }
+.brief-actions button { flex: 1 1 auto; }
+#intro-story { white-space: pre-line; }
+.intro-heading { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.intro-heading img { width: 43px; height: 43px; object-fit: contain; }
+.voice-replay { flex: 0 0 auto; margin-inline-start: auto; }
 #qs-grid { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .menu-overlay #qs-grid .item-row { border-radius: 2px; }
 .hero-stats { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; }

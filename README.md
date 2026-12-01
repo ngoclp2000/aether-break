@@ -50,6 +50,10 @@ Nhạc nền dùng các bản phối chiptune phát trực tiếp qua Web Audio,
 
 ## Tiến trình và trang bị
 
+Lần vào ải đầu, người chơi có thể theo hướng dẫn của Trực trạm Tâm. Hướng dẫn phản hồi khi di chuyển, nói chuyện, dọn quái, mở van, nhận kỹ năng và đi qua cổng. Có thể bỏ qua ở bất kỳ bước nào hoặc chơi lại bằng nút **Hướng dẫn** ở Trạm trú. Hồ sơ đang chơi có thể dùng nút này để mở tour.
+
+Mỗi nhân vật có lời mở đầu riêng. Cả 48 ải có lời dẫn khi đọc màn giới thiệu hoặc khi đi qua cổng. Các cuộc nói chuyện đầu chiến dịch có thể nghe lại. Tùy chọn **Tự phát lời dẫn** tắt phát tự động. Kịch bản nằm trong `src/story-script.js`. Giọng tiếng Việt được tổng hợp bằng Piper `vi_VN-vais1000-medium`, từ bộ dữ liệu VAIS-1000 theo CC BY 4.0. [Thông tin mô hình](https://huggingface.co/rhasspy/piper-voices/blob/main/vi/vi_VN/vais1000/medium/MODEL_CARD) · [Giấy phép CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 Hạ quái, xử lý mục tiêu và vượt ải để nhận XP. Cấp, máu tối đa, hệ số sát thương và nội tại được lưu riêng cho sáu nhân vật, kể cả khi quay lại sảnh hoặc sang ải khác. Mỗi hai cấp được chọn một nội tại. Bản đồ hiện cấp đề xuất theo ải, còn đi lại ải thấp nhận ít XP hơn khi cấp nhân vật đã cao. Thử thách dùng nhân vật và trang bị chuẩn để giữ điều kiện so thời gian. Hồ sơ có trước bản này được chuyển cấp theo tiến độ từng tuyến và XP hành trình cũ của nhân vật đang chọn.
 
 Trang bị nâng cấp dùng vàng và mảnh Aether. Các món mở khóa qua nhiệm vụ dùng chung, còn bộ đang lắp lưu riêng theo nhân vật. Túi đồ hiện sát thương, hồi chiêu, hồi máu hoặc lượng khiên theo cấp món. Tuyệt kỹ mở khi báo nhiệm vụ ải 8 của tuyến đó.
