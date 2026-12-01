@@ -36,7 +36,7 @@ button:disabled { cursor: default; }
 :where(button, summary, input, a):focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
 :where(button, a, summary) { touch-action: manipulation; }
 /* Apply to nested scrollers too, while letting combat controls keep touch-action: none. */
-:where(html.phone-viewport, html.phone-viewport *) {
+:where(html.handheld-viewport, html.handheld-viewport *) {
   touch-action: manipulation;
   touch-action: pan-x pan-y;
 }
@@ -398,43 +398,43 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
 #rotate-title { font: 700 clamp(1.65rem, 7vw, 2.15rem)/1.15 var(--title); }
 #rotate-hint { margin: .65rem auto 0; color: var(--muted); font-size: .95rem; line-height: 1.55; }
 
-html.phone-viewport,
-html.phone-viewport body {
+html.handheld-viewport,
+html.handheld-viewport body {
   overscroll-behavior: none;
   overflow: hidden;
   overflow: clip;
 }
-html.phone-viewport body { position: fixed; inset: 0; }
-html.phone-viewport #phone-frame,
-html.phone-viewport #phone-frame.is-combat,
-html.phone-viewport #rotate-screen {
+html.handheld-viewport body { position: fixed; inset: 0; }
+html.handheld-viewport #phone-frame,
+html.handheld-viewport #phone-frame.is-combat,
+html.handheld-viewport #rotate-screen {
   position: fixed;
-  inset: var(--phone-y, 0px) auto auto var(--phone-x, 0px);
-  width: var(--phone-width, 100%);
-  height: var(--phone-height, 100%);
-  height: var(--phone-height, 100dvh);
+  inset: var(--viewport-y, 0px) auto auto var(--viewport-x, 0px);
+  width: var(--viewport-width, 100%);
+  height: var(--viewport-height, 100%);
+  height: var(--viewport-height, 100dvh);
 }
-html.phone-viewport #phone-frame.is-combat {
+html.handheld-viewport #phone-frame.is-combat {
   border: 0;
   border-radius: 0;
 }
-.phone-viewport .skip-link {
-  top: calc(var(--phone-y, 0px) + 12px);
-  left: calc(var(--phone-x, 0px) + 12px);
+.handheld-viewport .skip-link {
+  top: calc(var(--viewport-y, 0px) + 12px);
+  left: calc(var(--viewport-x, 0px) + 12px);
 }
-.phone-landscape #game-canvas { object-fit: fill; }
-.phone-landscape #quest-interact {
+.handheld-viewport #game-canvas { object-fit: fill; }
+.handheld-landscape #quest-interact {
   bottom: calc(.95rem + var(--safe-bottom));
   max-width: max(12rem, calc(100% - 318px - var(--safe-left) - var(--safe-right)));
   min-height: 44px;
 }
 @media (max-height: 420px) {
-  .phone-landscape #combat-actions { width: 149px; height: 142px; }
-  .phone-landscape #combat-actions #btn-s2 { top: 45px; }
-  .phone-landscape #combat-actions #btn-s1 { top: 96px; }
-  .phone-landscape #combat-actions #btn-atk { width: 60px; height: 60px; border-radius: 50%; }
-  .phone-landscape #joy-zone { height: 99px; }
-  .phone-landscape #joy-base { width: 96px; height: 96px; }
+  .handheld-landscape #combat-actions { width: 149px; height: 142px; }
+  .handheld-landscape #combat-actions #btn-s2 { top: 45px; }
+  .handheld-landscape #combat-actions #btn-s1 { top: 96px; }
+  .handheld-landscape #combat-actions #btn-atk { width: 60px; height: 60px; border-radius: 50%; }
+  .handheld-landscape #joy-zone { height: 99px; }
+  .handheld-landscape #joy-base { width: 96px; height: 96px; }
 }
 
 .dialogue-speaker img { object-fit: contain; }

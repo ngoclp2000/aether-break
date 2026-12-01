@@ -22,7 +22,7 @@ import { FIRST_SKILL_STAGE, CELLS_STAGE, PRESSURE_STAGE } from './early-expediti
 import { defeatFeedback } from './combat-feedback.js';
 import { configureAudio, duckMusic, playSound, readAudioSettings, setAudioVisible, setMusic, unlockAudio } from './game-audio.js';
 import { TRIALS, readTrialMedals, trialOpen, trialOutcome, trialTime } from './trials.js';
-import { isPhone, landscapeView } from './orientation.js';
+import { deviceLayout, fitViewportView } from './orientation.js';
 import { DISCOVERIES, discoveryInteraction, makeDiscovery, readDiscoveries } from './discoveries.js';
 import { drawDiscoveryTrail, layoutDiscovery } from './discovery-art.js';
 import { DISTRICT_SCENES, readSceneNotes } from './district-scenes.js';
@@ -170,7 +170,7 @@ function goScreen(scr, trialId) {
   document.getElementById('app-body').classList.toggle('hidden', isCombatGroup);
 
   if (isCombatGroup) {
-    restorePhoneScale(true);
+    restoreHandheldScale(true);
     document.getElementById('scr-combat').classList.remove('hidden');
     const guide = !trialId && tutorialOffered(selectedStage);
     tutorialRequested = false;
@@ -471,7 +471,7 @@ function currentLesson() {
 function renderTutorial(lesson) {
   const panel = document.getElementById('tutorial-hud');
   panel.hidden = !lesson || st.paused;
-  const touch = phoneMode || st.touchInput;
+  const touch = handheldMode || st.touchInput;
   const focus = !panel.hidden && (touch || lesson.focus === 'quest-interact') ? lesson.focus : null;
   if (panel.dataset.focus !== (focus ?? '')) {
     document.getElementById(panel.dataset.focus)?.classList.remove('tutorial-focus');
@@ -775,7 +775,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let st = null, raf = null, atkHold = false;
 const portrait = matchMedia('(orientation: portrait)');
 const coarse = matchMedia('(pointer: coarse)');
-let phoneMode = false, portraitBlocked = false, phoneLandscape = false, orientationFocus;
+let handheldMode = false, portraitBlocked = false, orientationFocus;
 const keys = {}, joy = { active: false, vx: 0, vy: 0, sx: 0, sy: 0 };
 
 function startBattle(startStage = 1, trialId, guide = false) {
@@ -2508,7 +2508,10 @@ function loop(now) {
 
 function drawCombat() {
   const { map } = st.arena;
-  const view = phoneLandscape ? landscapeView(canvas.clientWidth, canvas.clientHeight, map, VIEW) : VIEW;
+  const { clientWidth, clientHeight } = canvas;
+  const view = handheldMode
+    ? fitViewportView(clientWidth, clientHeight, map, VIEW, clientWidth < clientHeight ? VIEW.height : undefined)
+    : VIEW;
   if (canvas.width !== view.width) canvas.width = view.width;
   if (canvas.height !== view.height) canvas.height = view.height;
   ctx.save();
@@ -3100,19 +3103,19 @@ const zoomKeys = new Set(['+', '=', '-', '0', 'Add', 'Subtract']);
 const zoomCodes = new Set(['Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0']);
 
 window.addEventListener('wheel', event => {
-  if (playable() || (phoneMode && (event.ctrlKey || event.metaKey))) event.preventDefault();
+  if (playable() || (handheldMode && (event.ctrlKey || event.metaKey))) event.preventDefault();
 }, { passive: false });
 // Some iOS browsers ignore viewport scale limits for user gestures.
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   window.addEventListener(type, event => {
-    if (phoneMode || playable()) event.preventDefault();
+    if (handheldMode || playable()) event.preventDefault();
   }, { capture: true, passive: false });
 }
 window.addEventListener('touchmove', event => {
-  if (phoneMode && event.touches.length > 1 && event.cancelable) event.preventDefault();
+  if (handheldMode && event.touches.length > 1 && event.cancelable) event.preventDefault();
 }, { capture: true, passive: false });
 window.addEventListener('dblclick', event => {
-  if (phoneMode) event.preventDefault();
+  if (handheldMode) event.preventDefault();
 }, { capture: true });
 for (const type of ['dblclick', 'contextmenu', 'dragstart', 'auxclick', 'selectstart']) {
   combatScreen.addEventListener(type, event => {
@@ -3121,7 +3124,7 @@ for (const type of ['dblclick', 'contextmenu', 'dragstart', 'auxclick', 'selects
 }
 
 window.addEventListener('keydown', e => {
-  if ((phoneMode || playable()) && (e.ctrlKey || e.metaKey)
+  if ((handheldMode || playable()) && (e.ctrlKey || e.metaKey)
     && (zoomKeys.has(e.key) || zoomCodes.has(e.code))) {
     e.preventDefault();
     return;
@@ -3178,9 +3181,9 @@ window.addEventListener('blur', releaseInputs);
 
 const viewportMeta = document.querySelector('meta[name="viewport"]');
 let scaleRestoreAttempted = false;
-function restorePhoneScale(retry = false) {
+function restoreHandheldScale(retry = false) {
   const scale = window.visualViewport?.scale;
-  if (!phoneMode || !scale || Math.abs(scale - 1) < .001) {
+  if (!handheldMode || !scale || Math.abs(scale - 1) < .001) {
     scaleRestoreAttempted = false;
     return;
   }
@@ -3194,50 +3197,52 @@ function restorePhoneScale(retry = false) {
 }
 const viewportRoot = document.documentElement;
 let viewportFrame = 0;
-function syncPhoneViewport() {
-  if (!phoneMode) return;
+function syncHandheldViewport() {
+  if (!handheldMode) return;
   const viewport = window.visualViewport;
   if (!viewport || Math.abs(viewport.scale - 1) >= .001 || !(viewport.width > 0 && viewport.height > 0)) return;
 
   // The layout viewport can lag behind the visible area during a mobile rotation.
   const bounds = {
-    '--phone-x': viewport.offsetLeft,
-    '--phone-y': viewport.offsetTop,
-    '--phone-width': viewport.width,
-    '--phone-height': viewport.height,
+    '--viewport-x': viewport.offsetLeft,
+    '--viewport-y': viewport.offsetTop,
+    '--viewport-width': viewport.width,
+    '--viewport-height': viewport.height,
   };
   for (const [property, value] of Object.entries(bounds)) {
     const pixels = Math.round(value * 100) / 100 + 'px';
     if (viewportRoot.style.getPropertyValue(property) !== pixels) viewportRoot.style.setProperty(property, pixels);
   }
 }
-function schedulePhoneViewport() {
-  if (!phoneMode || viewportFrame) return;
+function scheduleHandheldViewport() {
+  if (!handheldMode || viewportFrame) return;
   viewportFrame = requestAnimationFrame(() => {
     viewportFrame = 0;
-    syncPhoneViewport();
+    syncHandheldViewport();
   });
 }
 window.visualViewport?.addEventListener('resize', () => {
-  restorePhoneScale();
-  schedulePhoneViewport();
+  restoreHandheldScale();
+  scheduleHandheldViewport();
 });
-window.visualViewport?.addEventListener('scroll', schedulePhoneViewport);
+window.visualViewport?.addEventListener('scroll', scheduleHandheldViewport);
 
 function refreshOrientation() {
-  phoneMode = isPhone({
+  const layout = deviceLayout({
     userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    touchPoints: navigator.maxTouchPoints,
     mobile: navigator.userAgentData?.mobile,
     coarse: coarse.matches,
     shortEdge: Math.min(globalThis.screen?.width ?? Infinity, globalThis.screen?.height ?? Infinity),
   });
-  const blocked = phoneMode && portrait.matches;
-  phoneLandscape = phoneMode && !blocked;
-  document.documentElement.classList.toggle('phone-viewport', phoneMode);
-  document.documentElement?.classList.toggle('phone-landscape', phoneLandscape);
-  restorePhoneScale(blocked !== portraitBlocked);
-  syncPhoneViewport();
-  schedulePhoneViewport();
+  handheldMode = layout !== 'desktop';
+  const blocked = layout === 'phone' && portrait.matches;
+  viewportRoot.classList.toggle('handheld-viewport', handheldMode);
+  viewportRoot.classList.toggle('handheld-landscape', handheldMode && !portrait.matches);
+  restoreHandheldScale(blocked !== portraitBlocked);
+  syncHandheldViewport();
+  scheduleHandheldViewport();
   if (blocked === portraitBlocked) return;
   portraitBlocked = blocked;
   const cover = document.getElementById('rotate-screen');
