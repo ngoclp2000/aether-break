@@ -5,21 +5,20 @@ export const FORGE_FRAMES = {};
 export const RESIDENT_POSES = {};
 export const HERO_ACTIONS = {};
 
-const root = (import.meta.env?.BASE_URL ?? './') + 'art/';
-const revision = new URL(import.meta.url).pathname.split('/').at(-1);
-const atlasUrl = (group, extension) => `${root}${group}.${extension}?v=${revision}`;
+const folder = typeof __AETHER_ART_FOLDER__ === 'string' ? __AETHER_ART_FOLDER__ : 'art';
+const root = `${import.meta.env?.BASE_URL ?? './'}${folder}/`;
 
 function atlasImage(group) {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = reject;
-    image.src = atlasUrl(group, 'webp');
+    image.src = `${root}${group}.webp`;
   });
 }
 
 async function loadAtlas(group, apply) {
-  const response = await fetch(atlasUrl(group, 'json'));
+  const response = await fetch(`${root}${group}.json`);
   if (!response.ok) throw new Error('Missing art atlas ' + group);
   const [image, frames] = await Promise.all([atlasImage(group), response.json()]);
   for (const [key, [x, y, width, height]] of Object.entries(frames)) {
