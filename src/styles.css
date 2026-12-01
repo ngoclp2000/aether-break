@@ -34,7 +34,12 @@ button, summary, input { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), summary, label:has(input) { cursor: pointer; }
 button:disabled { cursor: default; }
 :where(button, summary, input, a):focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
-button, a, summary { touch-action: manipulation; }
+:where(button, a, summary) { touch-action: manipulation; }
+/* Apply to nested scrollers too, while letting combat controls keep touch-action: none. */
+:where(html.phone-viewport, html.phone-viewport *) {
+  touch-action: manipulation;
+  touch-action: pan-x pan-y;
+}
 :where(h1,h2)[tabindex="-1"]:focus { outline: none; }
 img { -webkit-user-drag: none; }
 .pixel { image-rendering: pixelated; image-rendering: crisp-edges; }

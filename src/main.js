@@ -154,6 +154,7 @@ function goScreen(scr, trialId) {
   document.getElementById('app-body').classList.toggle('hidden', isCombatGroup);
 
   if (isCombatGroup) {
+    restorePhoneScale(true);
     document.getElementById('scr-combat').classList.remove('hidden');
     startBattle(trialId ? TRIALS[trialId].chapter : selectedStage, trialId);
     canvas.focus({ preventScroll: true });
@@ -677,7 +678,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let st = null, raf = null, atkHold = false;
 const portrait = matchMedia('(orientation: portrait)');
 const coarse = matchMedia('(pointer: coarse)');
-let portraitBlocked = false, phoneLandscape = false, orientationFocus;
+let phoneMode = false, portraitBlocked = false, phoneLandscape = false, orientationFocus;
 const keys = {}, joy = { active: false, vx: 0, vy: 0, sx: 0, sy: 0 };
 
 function startBattle(startStage = 1, trialId) {
@@ -2842,12 +2843,21 @@ const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '
 const zoomKeys = new Set(['+', '=', '-', '0', 'Add', 'Subtract']);
 const zoomCodes = new Set(['Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0']);
 
-// Safari emits gesture events, while Chromium reports trackpad pinch as Ctrl+wheel.
-for (const type of ['wheel', 'gesturestart', 'gesturechange', 'gestureend']) {
+window.addEventListener('wheel', event => {
+  if (playable() || (phoneMode && (event.ctrlKey || event.metaKey))) event.preventDefault();
+}, { passive: false });
+// Some iOS browsers ignore viewport scale limits for user gestures.
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   window.addEventListener(type, event => {
-    if (playable()) event.preventDefault();
-  }, { passive: false });
+    if (phoneMode || playable()) event.preventDefault();
+  }, { capture: true, passive: false });
 }
+window.addEventListener('touchmove', event => {
+  if (phoneMode && event.touches.length > 1 && event.cancelable) event.preventDefault();
+}, { capture: true, passive: false });
+window.addEventListener('dblclick', event => {
+  if (phoneMode) event.preventDefault();
+}, { capture: true });
 for (const type of ['dblclick', 'contextmenu', 'dragstart', 'auxclick', 'selectstart']) {
   combatScreen.addEventListener(type, event => {
     if (playable()) event.preventDefault();
@@ -2855,7 +2865,12 @@ for (const type of ['dblclick', 'contextmenu', 'dragstart', 'auxclick', 'selects
 }
 
 window.addEventListener('keydown', e => {
-  if (portraitBlocked) return;
+  if ((phoneMode || playable()) && (e.ctrlKey || e.metaKey)
+    && (zoomKeys.has(e.key) || zoomCodes.has(e.code))) {
+    e.preventDefault();
+    return;
+  }
+  if (portraitBlocked || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Escape') {
     const openMenuDialog = menuDialogs.find(id => !document.getElementById(id).classList.contains('hidden'));
     if (openMenuDialog) {
@@ -2872,18 +2887,11 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (!st?.run) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape' && !e.repeat && menuScreen !== 'lobby') returnToLobby();
     else if (e.key.startsWith('Arrow')) {
       const scope = document.querySelector('.menu-overlay:not(.hidden), #chapter-intro:not(.hidden), #quick-sheet:not(.hidden)')
         ?? document.getElementById('scr-' + menuScreen);
       if (scope && moveMenuFocus(e.key, scope)) e.preventDefault();
-    }
-    return;
-  }
-  if (e.ctrlKey || e.metaKey || e.altKey) {
-    if (playable() && (e.ctrlKey || e.metaKey) && (zoomKeys.has(e.key) || zoomCodes.has(e.code))) {
-      e.preventDefault();
     }
     return;
   }
@@ -2911,16 +2919,37 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys[e.code] = false);
 window.addEventListener('blur', releaseInputs);
+
+const viewportMeta = document.querySelector('meta[name="viewport"]');
+let scaleRestoreAttempted = false;
+function restorePhoneScale(retry = false) {
+  const scale = window.visualViewport?.scale;
+  if (!phoneMode || !scale || Math.abs(scale - 1) < .001) {
+    scaleRestoreAttempted = false;
+    return;
+  }
+  if (scaleRestoreAttempted && !retry) return;
+  scaleRestoreAttempted = true;
+  const content = viewportMeta.content;
+  // Reapply the initial scale without relaxing the min/max limits.
+  viewportMeta.content = content.replace(/,\s*initial-scale=[^,]+/, '');
+  viewportMeta.content = content;
+  if (Math.abs(window.visualViewport.scale - 1) < .001) scaleRestoreAttempted = false;
+}
+window.visualViewport?.addEventListener('resize', () => restorePhoneScale());
+
 function refreshOrientation() {
-  const phone = isPhone({
+  phoneMode = isPhone({
     userAgent: navigator.userAgent,
     mobile: navigator.userAgentData?.mobile,
     coarse: coarse.matches,
     shortEdge: Math.min(globalThis.screen?.width ?? Infinity, globalThis.screen?.height ?? Infinity),
   });
-  const blocked = phone && portrait.matches;
-  phoneLandscape = phone && !blocked;
+  const blocked = phoneMode && portrait.matches;
+  phoneLandscape = phoneMode && !blocked;
+  document.documentElement.classList.toggle('phone-viewport', phoneMode);
   document.documentElement?.classList.toggle('phone-landscape', phoneLandscape);
+  restorePhoneScale(blocked !== portraitBlocked);
   if (blocked === portraitBlocked) return;
   portraitBlocked = blocked;
   const cover = document.getElementById('rotate-screen');
@@ -2949,9 +2978,14 @@ window.addEventListener('resize', refreshOrientation);
 document.addEventListener('visibilitychange', () => {
   setAudioVisible(!document.hidden && !portraitBlocked);
   if (document.hidden) releaseInputs();
+  else {
+    scaleRestoreAttempted = false;
+    refreshOrientation();
+  }
 });
 window.addEventListener('pagehide', () => setAudioVisible(false));
 window.addEventListener('pageshow', () => {
+  scaleRestoreAttempted = false;
   refreshOrientation();
   setAudioVisible(!document.hidden && !portraitBlocked);
 });
