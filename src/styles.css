@@ -187,6 +187,7 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
 #combat-actions img { object-fit: contain; -webkit-user-drag: none; }
 #combat-actions #btn-atk.is-held { background: #90c8a9; border-color: #fff4cb; }
 #combat-actions button.is-held { transform: none; }
+#combat-actions button.is-queued { border-color: #eacf93; box-shadow: inset 0 -3px #bc9857; }
 #combat-actions button.is-aiming {
   overflow: visible;
   border-color: #d9f2dc;

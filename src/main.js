@@ -33,7 +33,12 @@ import { EXPEDITIONS, COURIER_RESCUE, COURIER_RETURN, missionOutcome, stageDevic
 import { PUMP_STATION, PIPE_JUNCTION, DEEP_SLUICE, PUMP_ROUTES, FORGE_PLANS, pumpField } from './pump-route.js';
 import { draggedAim, easeAim, targetInCone } from './touch-aim.js';
 import { DIRECTIONAL_REACH, drawPlayerDirection } from './player-cues.js';
-import { STARTER_WEAPONS, BLESSINGS, DRAFT_SUMMARIES, draftChoices } from './progression.js';
+import {
+  STARTER_WEAPONS, BLESSINGS, DRAFT_SUMMARIES, draftChoices, recommendedRank, readJourney,
+  rankProgress, addJourneyXp, journeyStats, journeyXpFor, threatStats,
+} from './progression.js';
+import { formationFor, veteranFor } from './encounters.js';
+import { SKILL_CASTS, skillNumbers, castFlash, drawCastFlash, drawCastCharge, drawShotTrail } from './skill-presentation.js';
 import { SIGNATURES, burstParticles } from './hero-skills.js';
 
 const storyHeroes = ['kael', 'vex', 'lyra'];
@@ -111,7 +116,10 @@ const EQUIPMENT_NOTES = {
   nova: 'Niệm lâu để đánh diện rộng và xuyên khiên.',
 };
 let stance = profile.stance === 'guard' ? 'guard' : 'rush';
-let heroXp = Number.isFinite(profile.heroXp) ? profile.heroXp : 0;
+const journeys = Object.fromEntries(HEROES.map(hero => [hero.id, readJourney(
+  profile.journeys?.[hero.id], records[hero.id].cleared,
+  hero === HEROES[heroIdx] && Number.isFinite(profile.heroXp) ? profile.heroXp : 0,
+)]));
 for (const item of [...WEAPONS, ...SKILLS]) {
   const level = profile.levels?.[item.id];
   if (!Number.isInteger(level) || level < 1 || level > 10) continue;
@@ -121,7 +129,7 @@ for (const item of [...WEAPONS, ...SKILLS]) {
 function saveProfile() {
   try {
     localStorage.setItem(profileKey, JSON.stringify({
-      gold, materials, heroXp, stance, kits, touchAssist, audio: audioSettings, trialMedals, discoveries, sceneNotes: [...sceneNotes],
+      gold, materials, journeys, stance, kits, touchAssist, audio: audioSettings, trialMedals, discoveries, sceneNotes: [...sceneNotes],
       forge: Object.fromEntries([...forgePlans].map(id => [id, activeForge.has(id)])), hero: HEROES[heroIdx].id, records, rescues: [...rescues], signatures: [...signatures], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
     }));
   } catch {}
@@ -202,7 +210,7 @@ function hydrateStaticSprites() {
       img.hidden = false;
     }
   });
-  document.getElementById('profile-level').textContent = 1 + Math.floor(heroXp / 100);
+  document.getElementById('profile-level').textContent = rankProgress(journeys[HEROES[heroIdx].id].xp).level;
   for (const amount of document.querySelectorAll('[data-wallet]')) {
     amount.textContent = amount.dataset.wallet === 'gold' ? gold : materials;
   }
@@ -214,7 +222,21 @@ function hydrateStaticSprites() {
 }
 
 // ==================== 4. LOBBY, STAGES, ARMORY, SHOP ====================
-function heroMaxHp(hero) { return hero.hp + Math.min(50, 5 * Math.floor(heroXp / 100)); }
+function syncJourney() {
+  const { p, journey } = st;
+  const stats = journeyStats(p.hero, journey);
+  if (p.hp > 0) p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp - p.maxHp);
+  Object.assign(p, stats);
+  Object.assign(st, rankProgress(journey.xp));
+}
+function gainJourneyXp(amount) {
+  if (!amount || !st.journey) return;
+  const gained = addJourneyXp(st.journey, amount);
+  if (!gained) return;
+  st.earnedXp += gained;
+  syncJourney();
+  saveProfile();
+}
 
 function renderLobby() {
   document.getElementById('kael-stance').hidden = HEROES[heroIdx].id !== 'kael';
@@ -243,8 +265,10 @@ function renderLobby() {
     </button>`).join('');
   document.getElementById('lb-hero-img').src = DATA_URLS[h.spr];
   document.getElementById('lobby-glow').style.background = h.glow;
-  document.getElementById('lb-hp').textContent = heroMaxHp(h);
-  document.getElementById('lb-atk').textContent = `+${Math.round((h.atk-1)*100)}%`;
+  const stats = journeyStats(h, journeys[h.id]);
+  document.getElementById('lb-hp').textContent = stats.maxHp;
+  const gain = Math.round((stats.atkMult - 1) * 100);
+  document.getElementById('lb-atk').textContent = gain > 0 ? `+${gain}%` : `${gain}%`;
   document.getElementById('lb-spd').textContent = h.spd;
   const next = nextCampaignStage();
   const stage = STAGES[next - 1];
@@ -347,7 +371,7 @@ function renderCampaign() {
   }).join('');
   document.getElementById('stage-badge').textContent = `Ải ${mapStage} · ${stateNames[stateFor(mapStage)]}`;
   document.getElementById('stage-title').textContent = current.name;
-  document.getElementById('stage-mission').textContent = `Nhiệm vụ · ${current.mission}`;
+  document.getElementById('stage-mission').textContent = `Cấp đề xuất ${recommendedRank(mapStage)} · ${current.mission}`;
   const prize = itemFor(current.contract?.item);
   document.getElementById('stage-prize').textContent = prize ? `Thưởng · ${prize.name}${unlocked.has(prize.id) ? ' · Đã nhận' : ''}` : '';
   const play = document.getElementById('stage-play');
@@ -566,11 +590,15 @@ function renderArmory() {
   document.getElementById('insp-name').textContent = cur.name;
   document.getElementById('insp-lv').textContent = !owned ? 'Chưa mở' : wornSlot ? `Đang dùng · Ô ${wornSlot} · Cấp ${cur.lv}` : `Cấp ${cur.lv}`;
   document.getElementById('insp-compare').textContent = compare ? `So với ${compare.name} · Ô ${compareSlot}` : '';
-  const stats = weaponTab ? [['Sát thương', 'dmg'], ['Tầm đánh', 'range']] : [['Hồi chiêu (giây)', 'cd']];
-  document.getElementById('insp-stats').innerHTML = stats.map(([label, attr]) => {
-    const better = compare && (attr === 'cd' ? cur[attr] < compare[attr] : cur[attr] > compare[attr]);
-    const trend = !compare || cur[attr] === compare[attr] ? 'same' : better ? 'up' : 'down';
-    return `<div><dt>${label}</dt><dd data-trend="${trend}">${compare ? compare[attr] + ' → ' : ''}${cur[attr]}</dd></div>`;
+  const from = weaponTab || !compare ? compare : skillNumbers(compare);
+  const to = weaponTab ? cur : skillNumbers(cur);
+  const stats = weaponTab ? [['Sát thương', 'dmg'], ['Tầm đánh', 'range']]
+    : [['Hồi chiêu (giây)', 'cd'], ['Sát thương gốc', 'damage'], ['Hồi máu', 'heal'], ['Hấp thụ', 'shield']];
+  document.getElementById('insp-stats').innerHTML = stats.filter(([, attr]) => to[attr] !== undefined).map(([label, attr]) => {
+    const old = from?.[attr];
+    const better = attr === 'cd' ? to[attr] < old : to[attr] > old;
+    const trend = old === undefined || to[attr] === old ? 'same' : better ? 'up' : 'down';
+    return `<div><dt>${label}</dt><dd data-trend="${trend}">${old === undefined ? '' : old + ' → '}${to[attr]}</dd></div>`;
   }).join('');
   document.getElementById('insp-stat').textContent = EQUIPMENT_NOTES[cur.id] ?? '';
   const stage = STAGES.find(entry => entry.contract?.item === cur.id);
@@ -691,7 +719,8 @@ function startBattle(startStage = 1, trialId) {
     trial.loanWeapon = { ...weapon, dmg: weapon.dmg - (weapon.lv - 1) * 5, lv: 1 };
     trial.loanSkill = skill ? { ...skill, lv: 1 } : null;
   }
-  const maxHp = trial ? h.hp : heroMaxHp(h);
+  const journey = trial ? null : journeys[h.id];
+  const stats = journey ? journeyStats(h, journey) : { maxHp: h.hp, atkMult: h.atk };
   const quest = makeQuest(startStage);
   if (quest.contract && unlocked.has(quest.contract.item)) quest.contract.claimed = true;
   if (rescues.has(startStage)) {
@@ -721,11 +750,11 @@ function startBattle(startStage = 1, trialId) {
     run: true, paused: false, chapter: startStage, trial, arena, quest, discovery, devices, water, courier, mechanic: field.mechanic, pumpRoute, questDialog: false, touchInput: false,
     camps: arena.camps.map(camp => ({ ...camp, clear: false })),
     fauna: arena.fauna.map(animal => ({ ...animal })), tick: 0, bossReady: false, shake: 0, combo: 0, comboT: 0,
-    p: { ...arena.region.start, hp: maxHp, maxHp, spd: h.spd, atkMult: h.atk, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: trial ? 0 : 1, fy: -1 },
+    p: { ...arena.region.start, hp: stats.maxHp, ...stats, spd: h.spd, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: trial ? 0 : 1, fy: -1 },
     enemies: [], proj: [], slashes: [], texts: [], fields: [], impacts: [], bursts: [], sigPulses: [], forgeImpacts: [],
-    xp: 0, level: 1, goal: 32, kills: 0, draft: false, frozen: 0,
+    ...(journey ? rankProgress(journey.xp) : { level: 1, xp: 0, goal: 1 }), journey, earnedXp: 0, kills: 0, draft: false, frozen: 0,
     stance: h.id === 'kael' ? stance : null,
-    blessings: new Set(), draftOptions: [], pauseMenu: false,
+    blessings: new Set(journey?.perks), draftOptions: [], pauseMenu: false,
 
   };
   if (trial) {
@@ -760,19 +789,31 @@ function stopBattle() {
 
 function spawnEnemy(kind, { x, y }, camp, index) {
   const info = FOES[kind];
-  const tier = STAGES[st.chapter - 1].difficulty;
-  const health = Math.round(info.hp * (1 + tier * .58));
-  const damage = Math.round(info.damage * (1 + tier * .36));
+  const stage = STAGES[st.chapter - 1];
+  const { health, damage } = threatStats(info, stage, st.trial);
+  const veteran = !st.trial ? veteranFor(stage, kind, camp, index) : undefined;
   st.enemies.push({ ...info, kind, boss: Boolean(info.name), hp: health, maxHp: health, damage,
     x, y, homeX: x, homeY: y, camp, awake: false,
     cd: 25 + index * 13, side: index % 2 ? -1 : 1, healsLeft: 3, flash: 0, facing: Math.PI / 2, attack: null,
+    veteran, label: veteran?.label ?? info.label,
   });
 }
 function spawnGroup(formation, site, camp = null) {
+  const start = st.arena.region.start;
+  const approach = Math.atan2(start.y - site.y, start.x - site.x);
   formation.forEach((kind, index) => {
-    const angle = index * Math.PI * 2 / formation.length;
+    const angle = approach + index * Math.PI * 2 / formation.length;
     const gap = formation.length === 1 ? 0 : 44;
-    spawnEnemy(kind, { x: site.x + Math.cos(angle) * gap, y: site.y + Math.sin(angle) * gap }, camp, index);
+    const fallback = { x: site.x + Math.cos(angle) * gap, y: site.y + Math.sin(angle) * gap };
+    const role = FOES[kind].attackStyle;
+    const back = ['shot', 'bomb', 'pool', 'heal', 'ward'].includes(role);
+    const side = (index % 2 ? -1 : 1) * (25 + 21 * Math.floor(index / 2));
+    const depth = back ? -32 : role === 'charge' || role === 'hook' ? 18 : 34;
+    const position = {
+      x: site.x + Math.cos(approach) * depth - Math.sin(approach) * side,
+      y: site.y + Math.sin(approach) * depth + Math.cos(approach) * side,
+    };
+    spawnEnemy(kind, camp !== null && canStand(position.x, position.y, st.arena.props) ? position : fallback, camp, index);
   });
 }
 function spawnSiteGuards(point, formation = point.formation) {
@@ -800,21 +841,14 @@ function guardsAt(point) {
 }
 
 function populateCamps() {
-  const [intro, main] = STAGES[st.chapter - 1].waves;
-  const groups = [
-    intro,
-    main.slice(0, 3),
-    [intro[0], ...main.slice(-3)],
-    [...intro.slice(-2), ...main.slice(0, 2)],
-    [...main, intro[0]],
-    [intro[0], intro.at(-1), main.at(-1)],
-    [intro.at(-1), ...main.slice(1, 3), main[0]],
-  ];
+  const stage = STAGES[st.chapter - 1];
   const decision = records[st.p.hero.id].choice;
-  if (decision === 1 && ((st.p.hero.id === 'kael' && STAGES[st.chapter - 1].act === 5) || (st.p.hero.id === 'vex' && STAGES[st.chapter - 1].act === 4))) {
-    groups[st.camps.length - 1].push('guard');
-  }
-  st.camps.forEach((camp, index) => spawnGroup(groups[index], camp, index));
+  st.camps.forEach((camp, index) => {
+    const group = formationFor(stage, 'camp', index);
+    if (decision === 1 && index === st.camps.length - 1 &&
+        ((st.p.hero.id === 'kael' && stage.act === 5) || (st.p.hero.id === 'vex' && stage.act === 4))) group.push('guard');
+    spawnGroup(group, camp, index);
+  });
 }
 
 function checkCamps() {
@@ -834,6 +868,14 @@ function checkCamps() {
   const roster = st.chapter === PRESSURE_STAGE ? ['pressure'] : STAGES[st.chapter - 1].waves.at(-1);
   const site = st.arena.region.boss;
   spawnGroup(goal === 'duel' ? roster.slice(0, 1) : roster, site);
+  if (goal === 'duel') {
+    const commander = st.enemies.at(-1);
+    if (!commander.boss) {
+      commander.label = 'Chỉ huy · ' + (commander.label ?? 'Tiền đồn');
+      commander.hp = commander.maxHp = Math.round(commander.maxHp * 1.8);
+      commander.damage = Math.round(commander.damage * 1.12);
+    }
+  }
   if (st.chapter === PRESSURE_STAGE) {
     const boss = st.enemies.at(-1);
     boss.cd = 16;
@@ -858,8 +900,7 @@ function capturePressureCheckpoint() {
     .find(point => canStand(point.x, point.y, arena.props, 18));
   if (!safe) return;
   st.checkpoint = {
-    safe, maxHp: p.maxHp, slot: p.slot, ult: p.ult, level: st.level, xp: st.xp, goal: st.goal,
-    blessings: new Set(st.blessings),
+    safe, slot: p.slot, ult: p.ult,
   };
   toast('Đã lưu điểm thử lại trước Gác Van.');
 }
@@ -868,8 +909,8 @@ function retryPressureBoss() {
   const { checkpoint, p } = st;
   closeOverlay('ov-result');
   Object.assign(p, checkpoint.safe, {
-    maxHp: checkpoint.maxHp, hp: checkpoint.maxHp, slot: checkpoint.slot, ult: checkpoint.ult,
-    action: null, chain: 0, chainTime: 0, buffer: 0, bufferAngle: null,
+    hp: p.maxHp, slot: checkpoint.slot, ult: checkpoint.ult,
+    action: null, chain: 0, chainTime: 0, queuedCast: null,
     dashCd: 0, dashT: 0, s1Cd: 0, s2Cd: 0, inv: 45, guard: 0, riposte: 0, wardTime: 0, wardHp: 0,
     moveX: 0, moveY: 0, momentumUntil: 0, harvestAt: 0, finisherWardAt: 0,
   });
@@ -878,8 +919,7 @@ function retryPressureBoss() {
   st.enemies = st.enemies.filter(enemy => enemy.kind !== 'pressure');
   st.enemies.push({ ...st.pressureBossStart });
   Object.assign(st, {
-    run: true, paused: false, level: checkpoint.level, xp: checkpoint.xp, goal: checkpoint.goal,
-    blessings: new Set(checkpoint.blessings), kills: 0, pressureDefeated: false, shake: 0, combo: 0, comboT: 0, frozen: 0,
+    run: true, paused: false, kills: 0, pressureDefeated: false, shake: 0, combo: 0, comboT: 0, frozen: 0,
     proj: [], slashes: [], texts: [], fields: [], impacts: [], bursts: [], sigPulses: [], forgeImpacts: [], lastHit: null,
   });
   lastFrame = null;
@@ -1004,7 +1044,7 @@ function nearbyInteraction() {
   if (st.mechanic) candidates.push({ kind: 'mechanic', point: st.mechanic, label: 'Hỏi Định về thang hàng' });
   if (st.courier && !st.courier.used) candidates.push({ kind: 'courier', point: st.courier, label: st.courier.label });
   if (quest.expedition?.goal === 'extraction' && quest.phase === 'return') {
-    candidates.push({ kind: 'extract', point: st.arena.region.boss, label: 'Thoát qua cửa phụ' });
+    candidates.push({ kind: 'extract', point: st.arena.region.boss, label: 'Ra cửa rút lui' });
   }
   for (const point of availablePortals()) candidates.push({ kind: 'portal', point, label: point.label });
   return candidates
@@ -1133,8 +1173,10 @@ function interactQuest() {
     if (point.defense) {
       if (!point.holding) {
         point.holding = true;
-        point.hold = 180 + Math.round(STAGES[st.chapter - 1].difficulty * 120);
-        spawnSiteGuards(point, STAGES[st.chapter - 1].difficulty > .5 ? ['hound', 'guard'] : ['slime', 'hound']);
+        const stage = STAGES[st.chapter - 1];
+        point.hold = 180 + Math.round(stage.difficulty * 120);
+        point.secondWaveAt = stage.act > 0 ? Math.floor(point.hold / 2) : 0;
+        spawnSiteGuards(point, formationFor(stage, 'reinforce'));
       }
     } else finishObjective(point);
     return;
@@ -1170,7 +1212,7 @@ function interactQuest() {
     lines.push(`Lối đã mở. Tìm ${q.rescue.name} trên bản đồ rồi dẫn về đây.`);
   }
   else if (q.phase === 'return' && q.expedition?.goal === 'extraction') {
-    lines.push('Đã có sơ đồ. Hãy ra cửa phụ được đánh dấu trên bản đồ.');
+    lines.push('Hãy đến cửa rút lui được đánh dấu trên bản đồ.');
   }
   else if (q.phase === 'return') {
     q.phase = 'reported';
@@ -1211,12 +1253,17 @@ function interactQuest() {
 function finishObjective(point) {
   const q = st.quest;
   point.done = true;
+  if (!point.xpGranted) {
+    point.xpGranted = true;
+    const stage = STAGES[st.chapter - 1];
+    gainJourneyXp(journeyXpFor(stage, st.journey, 20 + stage.act * 3, false));
+  }
   if (st.chapter === FIRST_SKILL_STAGE && q.contract) q.contract.done = true;
   if (st.chapter === CELLS_STAGE && point.route) {
     spawnSiteGuards(q.rescue, point.route === 'main' ? ['guard'] : ['slime']);
     toast('Đã mở lối. Tìm Vệ phía sau dãy buồng.');
   }
-  if (q.mode === 'relay' && q.objectives[0] === point) q.relayTicks = 35 * 60;
+  if (q.mode === 'relay' && q.objectives[0] === point) q.relayTicks = q.relaySeconds * 60;
   if (q.objectives.every(objective => objective.done)) q.relayTicks = 0;
   const index = q.objectives.indexOf(point);
   if ((q.expedition?.terrain === 'sluice' && index === 0) || q.expedition?.terrain === 'shortcut') {
@@ -1244,7 +1291,11 @@ function updateObjectives() {
   for (const point of st.quest.objectives) {
     if (!point.holding || point.done || guardsAt(point) ||
         Math.hypot(point.x - st.p.x, point.y - st.p.y) > 106) continue;
-    if (--point.hold <= 0) finishObjective(point);
+    if (--point.hold === point.secondWaveAt && point.secondWaveAt > 0) {
+      spawnSiteGuards(point, formationFor(STAGES[st.chapter - 1], 'reinforce', 1));
+      toast('Đợt tiếp viện thứ hai đang đến.');
+    }
+    if (point.hold <= 0) finishObjective(point);
   }
 }
 function movePlayer(dx, dy) {
@@ -1255,9 +1306,17 @@ function movePlayer(dx, dy) {
   } : null);
 }
 function updateEscort() {
-  const { rescue, guide } = st.quest;
+  const { rescue, guide, expedition } = st.quest;
   if (!rescue.following) return;
   const p = st.p;
+  const distanceToGuide = Math.hypot(guide.x - p.x, guide.y - p.y);
+  if (expedition?.ambush && !rescue.ambushSpawned && distanceToGuide < 245) {
+    rescue.ambushSpawned = true;
+    spawnSiteGuards({
+      x: (p.x + guide.x) / 2, y: (p.y + guide.y) / 2, squad: rescue.squad,
+    }, formationFor(STAGES[st.chapter - 1], 'reinforce'));
+    toast('Có địch chặn lối về trạm.');
+  }
   // Consume points as soon as the NPC reaches them. No distance band can stall the queue.
   while (rescue.cursor < rescue.trail.length - 1) {
     const point = rescue.trail[rescue.cursor];
@@ -1276,8 +1335,7 @@ function updateEscort() {
     const speed = Math.min(5.6, distance - gap);
     moveInWorld(rescue, dx / distance * speed, dy / distance * speed, st.arena.props, 5);
   }
-  if (Math.hypot(guide.x - rescue.x, guide.y - rescue.y) <= 68 &&
-      Math.hypot(guide.x - p.x, guide.y - p.y) <= 80) {
+  if (Math.hypot(guide.x - rescue.x, guide.y - rescue.y) <= 68 && distanceToGuide <= 80 && !guardsAt(rescue)) {
     rescue.following = false;
     rescue.done = true;
     rescue.trail = [];
@@ -1300,9 +1358,10 @@ function openPause() {
   duckMusic(true);
   releaseInputs();
   document.getElementById('pause-return').textContent = st.trial ? 'Về Nhật ký' : 'Thoát về Sảnh';
-  document.getElementById('pause-build').textContent = st.trial ? st.trial.brief : st.blessings.size
-    ? 'Nâng cấp trong ải · ' + [...st.blessings].map(id => BLESSINGS[id][0]).join(', ')
-    : 'Chưa có nâng cấp trong ải.';
+  const perks = [...st.blessings].map(id => BLESSINGS[id][0]);
+  if (st.journey?.vitality) perks.push(`Hồi Sức ×${st.journey.vitality}`);
+  document.getElementById('pause-build').textContent = st.trial ? st.trial.brief
+    : perks.length ? 'Nội tại đã học · ' + perks.join(', ') : 'Chưa học nội tại.';
   document.getElementById('touch-aim').checked = touchAssist;
 
   openOverlay('ov-pause');
@@ -1318,11 +1377,11 @@ function showDraft() {
   duckMusic(true);
   playSound('ui', 'level');
   st.draftOptions = draftChoices(st.blessings, st.level, Boolean(loadout.s1 || loadout.s2));
-  document.getElementById('draft-title').textContent = `Lên cấp ${st.level}`;
+  document.getElementById('draft-title').textContent = `Cấp ${st.level} · Chọn nội tại`;
   document.getElementById('draft-choices').innerHTML = st.draftOptions.map(id => {
     const [name, effect] = BLESSINGS[id];
     const summary = DRAFT_SUMMARIES[id];
-    const text = (curW().type === 'ranged' && summary.ranged) || summary.text;
+    const text = draftLabel(id, summary);
     return `<button onclick="pickBuff('${id}')" class="draft-choice" title="${effect}">
       <img src="${DATA_URLS[summary.icon]}" class="pixel" alt="">
       <span><strong>${name}</strong><small>${text}</small></span></button>`;
@@ -1330,12 +1389,23 @@ function showDraft() {
   releaseInputs();
   openOverlay('ov-draft');
 }
+function draftLabel(id, summary) {
+  if (id === 'heal' && st.journey.vitality >= 3) return 'Hồi ngay 45 HP';
+  return (curW().type === 'ranged' && summary.ranged) || summary.text;
+}
 function pickBuff(type) {
   if (!st?.draft || !st.draftOptions.includes(type)) return;
+  st.journey.spent++;
   if (type === 'heal') {
-    st.p.maxHp += 10;
+    if (st.journey.vitality < 3) st.journey.vitality++;
+    syncJourney();
     st.p.hp = Math.min(st.p.maxHp, st.p.hp + 45);
-  } else st.blessings.add(type);
+  } else {
+    st.blessings.add(type);
+    st.journey.perks.push(type);
+    syncJourney();
+  }
+  saveProfile();
   st.draftOptions = [];
   st.paused = st.draft = false;
   playSound('ui', 'accept');
@@ -1380,7 +1450,7 @@ function aimSolution(p, maxDistance, manualAngle = null) {
   const facing = Math.atan2(p.fy, p.fx);
   if (st.touchInput) {
     const angle = moving ? Math.atan2(direction.y, direction.x) : p.touchFacing ?? facing;
-    const target = moving && touchAssist ? touchTarget(p, angle, maxDistance) : null;
+    const target = touchAssist ? touchTarget(p, angle, maxDistance, moving ? Math.PI / 4 : Math.PI / 2) : null;
     return { angle: target ? Math.atan2(target.y - p.y, target.x - p.x) : angle, target };
   }
   const target = nearestTarget(p);
@@ -1404,18 +1474,32 @@ function face(p, angle) {
   p.fx = Math.cos(angle);
   p.fy = Math.sin(angle);
 }
-function triggerAtk(manualAngle = null) {
+function bufferCast(p, kind, angle, slot) {
+  if (kind === 'attack' && p.queuedCast && p.queuedCast.kind !== 'attack' && p.queuedCast.expires >= st.tick) return;
+  p.queuedCast = { kind, angle, slot, expires: st.tick + 18 };
+}
+function playQueuedCast(p) {
+  const cast = p.queuedCast;
+  if (!cast) return;
+  if (st.tick > cast.expires) {
+    p.queuedCast = null;
+    return;
+  }
+  if (p.action || p.dashT > 0 || (p.guard > 0 && !(cast.kind === 'attack' && p.riposte))) return;
+  if (cast.kind === 'skill' && p[`s${cast.slot}Cd`] > 0) return;
+  p.queuedCast = null;
+  if (cast.kind === 'skill') triggerSkill(cast.slot, cast.angle);
+  else if (cast.kind === 'ultimate') triggerUlt(cast.angle);
+  else triggerAtk(cast.angle, false);
+}
+function triggerAtk(manualAngle = null, allowBuffer = true) {
   if (!playable()) return;
   const p = st.p, w = curW();
   if (p.guard > 0 && !p.riposte) return;
-  if (p.action) {
-    if (p.action.age >= p.action.total - 6) {
-      p.buffer = 8;
-      p.bufferAngle = manualAngle;
-    }
+  if (p.action || p.dashT > 0) {
+    if (allowBuffer) bufferCast(p, 'attack', manualAngle);
     return;
   }
-  if (p.dashT > 0) return;
   const combo = p.chain || 0;
   const finisher = combo === 2;
   const forged = finisher && (st.trial ? Boolean(st.trial.forged) : activeForge.has(w.id));
@@ -1446,21 +1530,26 @@ function triggerAtk(manualAngle = null) {
 function triggerSkill(slot, manualAngle = null) {
   if (!playable()) return;
   const p = st.p, key = slot === 1 ? 's1Cd' : 's2Cd';
-  if (p[key] > 0 || p.guard > 0 || p.action || p.dashT > 0) return;
   const sk = skillInSlot(slot);
-  if (!sk) return;
+  if (!sk || p[key] > 12 || p.guard > 0) return;
+  if (p[key] > 0 || p.action || p.dashT > 0) {
+    bufferCast(p, 'skill', manualAngle, slot);
+    return;
+  }
   const { angle, target } = aimSolution(p, sk.id === 'bolt' ? 240 : 260, manualAngle);
   const targeted = sk.id === 'bolt' && target;
-  const windup = { spin: 9, bolt: 16, fire: 12, heal: 20, frost: 13, mine: 7, chain: 11, ward: 9, blink: 6, nova: 29 }[sk.id];
-  p[key] = Math.round(sk.cd * 60);
+  const { windup, recovery, radius } = SKILL_CASTS[sk.id];
+  const power = skillNumbers(sk);
+  p[key] = Math.round(power.cd * 60);
   beginAction(p, {
-    type: sk.id, angle, windup, active: 1, total: windup + 13,
+    type: sk.id, angle, windup, active: 1, total: windup + 1 + recovery,
     aimTarget: st.touchInput && ['bolt', 'fire', 'blink', 'chain'].includes(sk.id) ? target : null,
     directedChain: (st.touchInput || manualAngle !== null) && sk.id === 'chain',
-    radius: { spin: 101, frost: 111, nova: 162, ward: 50 }[sk.id] ?? 64,
+    radius,
     center: targeted ? { x: target.x, y: target.y } : { x: p.x + Math.cos(angle) * DIRECTIONAL_REACH.bolt, y: p.y + Math.sin(angle) * DIRECTIONAL_REACH.bolt },
-    damage: (p.hero.id === 'lyra' && ['frost', 'chain', 'bolt', 'nova'].includes(sk.id) ? 1.2 : 1) * (p.hero.id === 'vex' && sk.id === 'mine' ? 1.25 : 1) * ({ spin: 68, bolt: 79, fire: 79, frost: 48, mine: 95, chain: 63, blink: 68, nova: 119 }[sk.id] ?? 0) * p.atkMult * (1 + (sk.lv - 1) * .12),
-    rank: sk.lv, heal: 38 + (sk.lv - 1) * 6, pierce: true, color: sk.color,
+    damage: (p.hero.id === 'lyra' && ['frost', 'chain', 'bolt', 'nova'].includes(sk.id) ? 1.2 : 1)
+      * (p.hero.id === 'vex' && sk.id === 'mine' ? 1.25 : 1) * (power.damage ?? 0) * p.atkMult * (st.blessings.has('focus') ? 1.09 : 1),
+    rank: sk.lv, heal: power.heal, shield: power.shield, pierce: true, color: sk.color,
   });
 }
 function triggerDash() {
@@ -1468,7 +1557,7 @@ function triggerDash() {
   const p = st.p;
   if (p.action && p.action.age < p.action.windup + p.action.active) return;
   p.action = null;
-  p.buffer = 0;
+  p.queuedCast = null;
   if (st.stance === 'guard') {
     p.guard = 17;
     playSound('impact', 'block', { scale: .55 });
@@ -1489,12 +1578,16 @@ function triggerDash() {
   p.dashHits = new Set();
 }
 function triggerUlt(manualAngle = null) {
-  if (!playable() || st.trial || !signatures.has(st.p.hero.id) || st.p.ult < 100 || st.p.guard > 0 || st.p.action || st.p.dashT > 0) return;
+  if (!playable() || st.trial || !signatures.has(st.p.hero.id) || st.p.ult < 100 || st.p.guard > 0) return;
   const p = st.p;
+  if (p.action || p.dashT > 0) {
+    bufferCast(p, 'ultimate', manualAngle);
+    return;
+  }
   p.ult = 0;
   const signature = SIGNATURES[p.hero.id];
   beginAction(p, { ...signature, angle: aimSolution(p, 285, manualAngle).angle, active: 1, total: signature.windup + 18,
-    damage: signature.damage * p.atkMult, pierce: true, signature: true });
+    damage: signature.damage * p.atkMult * (st.blessings.has('focus') ? 1.09 : 1), pierce: true, signature: true });
   st.texts.push({ x: p.x, y: p.y - 36, txt: signature.title, c: signature.color, life: 53 });
 }
 function spawnShot(origin, angle, speed, damage, color, life, extra = {}) {
@@ -1506,7 +1599,7 @@ function ring(origin, range, color) {
 }
 function areaHit(origin, area, radius) {
   addSkillSprite(st.forgeImpacts, area.type, origin, st.tick);
-  ring(origin, radius, area.color);
+  if (!castFlash(st.slashes, area, origin, radius)) ring(origin, radius, area.color);
   if (!motion.matches) st.bursts.push(...burstParticles(origin, area.signature ? 22 : 10, area.color, radius * .28, st.tick));
   let frozenInWater = 0;
   for (const enemy of st.enemies) {
@@ -1545,18 +1638,19 @@ function fireBarrage(origin, action) {
   }
 }
 function resolveSignature(p, action) {
-  const { type, angle, radius, color } = action;
+  const { type, angle, radius } = action;
   if (type === 'shadow') {
     const origin = { x: p.x, y: p.y };
     movePlayer(Math.cos(angle) * DIRECTIONAL_REACH.shadow, Math.sin(angle) * DIRECTIONAL_REACH.shadow);
     p.inv = Math.max(24, p.inv);
-    st.slashes.push({ ...origin, end: { x: p.x, y: p.y }, color, life: 19, max: 19 });
+    castFlash(st.slashes, action, origin, DIRECTIONAL_REACH.shadow, { x: p.x, y: p.y });
   }
   if (type === 'bulwark') {
     p.wardHp = Math.max(p.wardHp || 0, 78);
     p.wardTime = 350;
   }
   if (type === 'barrage') {
+    castFlash(st.slashes, action, p, 66);
     fireBarrage(p, action);
     st.sigPulses.push({ origin: p, action, wait: 16 });
     return;
@@ -1574,9 +1668,9 @@ function stepAction(p) {
   if (a.age === a.windup) {
     if (a.weapon) playSound('weapon', a.weapon, { pitch: a.finisher ? .86 : 1, scale: a.finisher ? 1.2 : 1 });
     else playSound('skill', a.type);
-    if (a.type === 'melee') st.slashes.push({ x: p.x, y: p.y, ang: a.angle, arc: a.arc,
-      range: a.range, color: a.color, life: 9, max: 9 });
+    if (a.type === 'melee') castFlash(st.slashes, a, p, a.range);
     if (a.type === 'ranged') {
+      castFlash(st.slashes, a, p, a.finisher ? 49 : 33);
       const forgedBow = a.weapon === 'bow' && a.forged;
       if (forgedBow) spawnShot(p, a.angle, 14, a.damage * 1.3, '#e6f9bc', Math.ceil(a.range / 14), {
         through: new Set(), shotAction: a,
@@ -1596,17 +1690,21 @@ function stepAction(p) {
     if (a.type === 'bolt') areaHit(a.center, a, a.radius);
     if (['spin', 'frost', 'nova'].includes(a.type)) areaHit(p, a, a.radius);
     if (a.signature) resolveSignature(p, a);
-    if (a.type === 'fire') spawnShot(p, a.angle, 8, a.damage, a.color, DIRECTIONAL_REACH.fire / 8, { blast: true, pierce: true, type: 'fire' });
-    if (a.type === 'mine') st.fields.push({ ...a, x: p.x, y: p.y, wait: 23, life: 300, radius: 77 });
+    if (a.type === 'fire') {
+      castFlash(st.slashes, { ...a, type: 'ranged' }, p, 37);
+      spawnShot(p, a.angle, 8, a.damage, a.color, DIRECTIONAL_REACH.fire / 8, { blast: true, pierce: true, type: 'fire', radius: a.radius });
+    }
+    if (a.type === 'mine') st.fields.push({ ...a, x: p.x, y: p.y, wait: 23, life: 300 });
     if (a.type === 'ward') {
-      p.wardHp = 35 + a.rank * 7;
+      p.wardHp = a.shield;
       p.wardTime = 260;
       addSkillSprite(st.forgeImpacts, 'ward', p, st.tick);
-      ring(p, 46, a.color);
+      castFlash(st.slashes, a, p, a.radius);
     }
     if (a.type === 'blink') {
-      ring(p, 29, a.color);
+      const departure = { x: p.x, y: p.y };
       movePlayer(Math.cos(a.angle) * DIRECTIONAL_REACH.blink, Math.sin(a.angle) * DIRECTIONAL_REACH.blink);
+      castFlash(st.slashes, a, departure, DIRECTIONAL_REACH.blink, { x: p.x, y: p.y });
       p.inv = Math.max(13, p.inv);
       areaHit(p, a, a.radius);
     }
@@ -1621,7 +1719,7 @@ function stepAction(p) {
         if (!target) break;
         hit.add(target);
         if (!i) addSkillSprite(st.forgeImpacts, 'chain', target, st.tick);
-        st.slashes.push({ x: origin.x, y: origin.y, end: { x: target.x, y: target.y }, color: a.color, life: 12, max: 12 });
+        castFlash(st.slashes, a, origin, 35, { x: target.x, y: target.y });
         hitEnemy(target, a.damage * (.82 ** i), origin, 0, true);
         origin = target;
       }
@@ -1629,7 +1727,7 @@ function stepAction(p) {
     if (a.type === 'heal') {
       p.hp = Math.min(p.maxHp, p.hp + a.heal);
       addSkillSprite(st.forgeImpacts, 'heal', p, st.tick);
-      ring(p, 60, a.color);
+      castFlash(st.slashes, a, p, a.radius);
     }
   }
   if (a.type === 'melee' && a.age >= a.windup && a.age < a.windup + a.active) {
@@ -1719,6 +1817,7 @@ function hitEnemy(enemy, raw, origin, force, pierce = false, charge = true, shat
 function hurtPlayer(damage, style) {
   const p = st.p;
   if (p.inv || p.hp <= 0) return;
+  if (st.blessings.has('armor')) damage = Math.max(1, Math.round(damage * .9));
   if (p.guard > 0) {
     if (p.guard >= 10) {
       playSound('impact', 'parry');
@@ -1742,7 +1841,7 @@ function hurtPlayer(damage, style) {
   }
   if (p.action?.type === 'heal' && p.action.age < p.action.windup) {
     p.action = null;
-    p.buffer = 0;
+    p.queuedCast = null;
   }
   playSound('impact', 'hurt');
   st.lastHit = { style, evadeCooling: st.stance !== 'guard' && p.dashCd > 0 };
@@ -2100,7 +2199,7 @@ function finishBattle(win) {
   const shards = win ? (first ? 4 : 2) : 0;
   gold += reward;
   materials += shards;
-  heroXp += creditedKills * 5 + (win ? 36 : 0);
+  if (win) gainJourneyXp(journeyXpFor(chapter, st.journey, 0, first));
   if (first) record.cleared = Math.max(record.cleared, st.chapter);
   let pumpResult = '';
   if (win && st.chapter === PUMP_STATION) pumpResult = unlockForge('maul');
@@ -2114,13 +2213,13 @@ function finishBattle(win) {
   subtitle.textContent = chapter.name;
   subtitle.className = win ? 'text-xs text-emerald-400' : 'text-xs text-rose-400';
   document.getElementById('res-title').textContent = win ? 'VƯỢT ẢI' : 'THẤT BẠI';
-  document.getElementById('res-reward').textContent = `+${reward} vàng · +${shards} mảnh`;
+  document.getElementById('res-reward').textContent = `+${reward} vàng · +${shards} mảnh · +${st.earnedXp} XP`;
   const gearReminder = st.quest.contract && !st.quest.contract.claimed && chapter.leg < 7
     ? ' Bạn vẫn có thể ở lại làm nhiệm vụ trang bị trước khi đi qua cổng.' : '';
   const retry = !win && st.checkpoint;
   const trialNotice = newTrial ? ` Đã mở “${newTrial.title}” trong Nhật ký.` : '';
   document.getElementById('res-story').textContent = win ? stageScene(route, chapter, true) + gearReminder + pumpResult + trialNotice
-    : defeatFeedback(st.lastHit) + (retry ? ' Điểm lưu giữ nâng cấp đã chọn lúc vào trận.' : '');
+    : defeatFeedback(st.lastHit) + (retry ? ' Điểm lưu giữ cấp và nội tại đã học.' : '');
   const choice = win && choiceStage(route) === st.chapter;
   document.getElementById('res-lobby').hidden = choice;
   document.getElementById('res-journal').hidden = !win || choice || (st.chapter !== STAGES.length && !newTrial);
@@ -2166,27 +2265,35 @@ function advanceChapter() {
   goScreen('lobby');
   openChapter();
 }
+function actionMoveFactor(p, perks) {
+  if (p.guard > 0) return .53;
+  const action = p.action;
+  if (!action) return 1;
+  const recovery = action.age >= action.windup + action.active;
+  const speed = recovery ? .91 : action.type === 'heal' || action.type === 'nova' ? .63 : action.weapon ? .80 : .76;
+  return Math.min(1, speed + (perks.has('footwork') ? .10 : 0));
+}
+
 function stepBattle() {
   if (st.frozen > 0) { st.frozen--; return; }
   const p = st.p;
-  for (const key of ['dashCd', 's1Cd', 's2Cd', 'inv', 'guard', 'riposte', 'chainTime', 'buffer', 'wardTime']) {
+  for (const key of ['dashCd', 's1Cd', 's2Cd', 'inv', 'guard', 'riposte', 'chainTime', 'wardTime']) {
     if (p[key] > 0) p[key]--;
   }
   if (!p.chainTime) p.chain = 0;
   st.shake *= .82;
   if (st.comboT > 0) st.comboT--; else st.combo = 0;
-  if (aimPress?.drag) applyAimAngle(easeAim(aimPress.angle, aimPress.drag.angle));
-  if (aimPress?.attack && !atkHold && st.tick >= aimPress.readyAt) atkHold = true;
-  if (!p.action && (atkHold || keys.KeyJ || p.buffer > 0)) {
-    const angle = aimPress?.attack ? aimPress.angle : p.buffer > 0 ? p.bufferAngle : null;
-    triggerAtk(angle);
-    if (p.action) {
-      p.buffer = 0;
-      p.bufferAngle = null;
-      if (aimPress?.attack) {
-        aimPress.fired = true;
-        aimPress.preview.arc = p.action.arc;
-      }
+  let heldAttack;
+  for (const press of aimPresses.values()) {
+    if (press.attack) heldAttack = press;
+    if (press.drag) applyAimAngle(press, easeAim(press.angle, press.drag.angle));
+  }
+  playQueuedCast(p);
+  if (!p.action && (atkHold || keys.KeyJ || (heldAttack && st.tick >= heldAttack.readyAt))) {
+    triggerAtk(heldAttack?.angle ?? null, false);
+    if (heldAttack && p.action) {
+      heldAttack.fired = true;
+      heldAttack.preview.arc = p.action.arc;
     }
   }
   const before = { x: p.x, y: p.y };
@@ -2196,9 +2303,9 @@ function stepBattle() {
   if (dashing) { movePlayer(p.dvx, p.dvy); p.dashT--; }
   else if (length > .1) {
     const wading = st.water.some(zone => zone.current && Math.hypot(p.x - zone.x, p.y - zone.y) <= zone.radius);
-    const speed = p.spd * (wading ? .8 : 1) * (p.action || p.guard > 0 ? .36 : 1);
+    const speed = p.spd * (wading ? .8 : 1) * actionMoveFactor(p, st.blessings);
     movePlayer(direction.x * speed / Math.max(1, length), direction.y * speed / Math.max(1, length));
-    if (!p.action) face(p, aimPress?.angle ?? Math.atan2(direction.y, direction.x));
+    if (!p.action) face(p, previewPress()?.angle ?? Math.atan2(direction.y, direction.x));
   }
   p.moveX = p.x - before.x;
   p.moveY = p.y - before.y;
@@ -2232,6 +2339,8 @@ function stepBattle() {
     particle.y += particle.vy;
     return --particle.life > 0;
   });
+  let earned = 0;
+  const stage = STAGES[st.chapter - 1];
   for (const enemy of st.enemies) {
     if (enemy.hp > 0) {
       const { x, y } = enemy;
@@ -2239,11 +2348,12 @@ function stepBattle() {
       enemy.visualMoving = Math.abs(enemy.x - x) + Math.abs(enemy.y - y) > .2;
     } else {
       st.kills++;
-      st.xp += enemy.xp;
+      if (!st.trial) earned += journeyXpFor(stage, st.journey, enemy.xp, false);
       if (enemy.kind === 'pressure') st.pressureDefeated = true;
     }
   }
   st.enemies = st.enemies.filter(e => e.hp > 0);
+  gainJourneyXp(earned);
   updateObjectives();
   st.slashes = st.slashes.filter(s => --s.life > 0);
   st.forgeImpacts = st.forgeImpacts.filter(effect => liveForgeImpact(effect, st.tick));
@@ -2266,12 +2376,7 @@ function stepBattle() {
     return;
   }
   checkCamps();
-  if (st.xp >= st.goal) {
-    st.xp -= st.goal;
-    st.level++;
-    st.goal += 15;
-    showDraft();
-  }
+  if (!p.action && !p.dashT && st.journey.spent < Math.floor(st.level / 2)) showDraft();
 }
 function syncBattleMusic() {
   const boss = st.enemies.find(enemy => enemy.boss && enemy.awake && enemy.hp > 0);
@@ -2391,6 +2496,7 @@ function drawCombat() {
     ctx.restore();
   }
   st.slashes.forEach(s => {
+    if (s.shape) return drawCastFlash(ctx, s, motion.matches);
     ctx.save(); ctx.globalAlpha = s.life/s.max; ctx.strokeStyle = s.color; ctx.lineWidth = s.full ? 5 : 10;
     ctx.beginPath();
     if (s.end) { ctx.moveTo(s.x, s.y); ctx.lineTo(s.end.x, s.end.y); }
@@ -2403,8 +2509,8 @@ function drawCombat() {
   for (const enemy of visibleEnemies) {
     layers.push([enemy.y, () => {
       const e = enemy;
-      const filter = e.flash > 0 ? 'brightness(1.65)'
-        : e.slow > 0 ? 'sepia(.45) hue-rotate(145deg)' : LOADED_ACTORS.has(e.spr) ? '' : e.tint ?? '';
+      const filter = e.flash > 0 ? 'brightness(1.65)' : e.slow > 0 ? 'sepia(.45) hue-rotate(145deg)'
+        : e.veteran?.tint ?? (LOADED_ACTORS.has(e.spr) ? '' : e.tint ?? '');
       const pose = forgeEnemyPose(e, st.tick, guardRaised(e), motion.matches);
       const lean = !pose && e.attack && tick ? Math.cos(e.attack.angle) * -.1 : 0;
       ctx.save();
@@ -2442,13 +2548,13 @@ function drawCombat() {
       ctx.fillStyle = '#ffc991';
       ctx.fillRect(e.x - 9, bar + 6, 18 * Math.min(1, e.exposed / 45), 2);
     }
-    if (e.label && e.attack) {
+    if (e.label && (e.attack || e.veteran && e.awake)) {
       ctx.textAlign = 'center';
       ctx.font = 'bold 10px sans-serif';
       const width = ctx.measureText(e.label).width;
       ctx.fillStyle = '#121a26e8';
       ctx.fillRect(e.x - width / 2 - 3, bar - 15, width + 6, 12);
-      ctx.fillStyle = '#fff1d8';
+      ctx.fillStyle = e.veteran ? '#ffd499' : '#fff1d8';
       ctx.fillText(e.label, e.x, bar - 5);
     }
   }
@@ -2457,9 +2563,10 @@ function drawCombat() {
   const p = st.p;
   const action = p.action?.age < p.action?.windup ? p.action : null;
   if (action?.aimTarget?.hp > 0 && action.type !== 'bolt') drawAimMark(action.aimTarget);
-  const preview = aimPress?.preview;
-  if (preview && (aimPress.drag || !action)) {
-    const { angle, target } = aimSolution(p, preview.aimRange, aimPress.angle);
+  const press = previewPress();
+  const preview = press?.preview;
+  if (preview && (press.drag || !action)) {
+    const { angle, target } = aimSolution(p, preview.aimRange, press.angle);
     const reach = preview.ground && target ? Math.hypot(target.x - p.x, target.y - p.y) : preview.reach;
     drawPlayerDirection(ctx, p, angle, reach, preview);
   } else if (action) {
@@ -2474,14 +2581,7 @@ function drawCombat() {
     const travel = ['blink', 'shadow'].includes(action.type) ? DIRECTIONAL_REACH[action.type] : 0;
     const center = action.type === 'bolt' ? action.center
       : { x: p.x + Math.cos(action.angle) * travel, y: p.y + Math.sin(action.angle) * travel };
-    ctx.save();
-    ctx.strokeStyle = action.color;
-    ctx.globalAlpha = .35 + .45 * action.age / action.windup;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(center.x, center.y, action.radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    drawCastCharge(ctx, action, center);
   }
   if (p.wardTime > 0 && p.wardHp > 0) {
     ctx.strokeStyle = '#84e9b6';
@@ -2501,7 +2601,7 @@ function drawCombat() {
     ctx.fillRect(Math.round(particle.x), Math.round(particle.y), particle.size, particle.size);
   }
   ctx.globalAlpha = 1;
-  st.proj.forEach(pr => { ctx.fillStyle = pr.color; ctx.fillRect(pr.x-4, pr.y-4, 8, 8); });
+  st.proj.forEach(shot => drawShotTrail(ctx, shot));
   ctx.font = 'bold 13px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
   st.texts.forEach(t => { ctx.fillStyle = t.c; ctx.fillText(t.txt, t.x, t.y); });
   ctx.restore();
@@ -2531,9 +2631,10 @@ function drawAimMark(target) {
 function drawPlayerArt(p, tick) {
   const angle = p.action?.angle ?? Math.atan2(p.fy, p.fx);
   const dashing = p.dashT > 0;
-  const lean = dashing && tick ? Math.cos(angle) * .18 : 0;
-  const pose = heroPose(p.hero.spr, angle, p.gait ?? 0, p.walking, dashing);
   const a = p.action;
+  const charging = a && a.age < a.windup;
+  const lean = !tick ? 0 : Math.cos(angle) * (dashing ? .18 : charging ? -.14 * (a.age / a.windup) : 0);
+  const pose = heroPose(p.hero.spr, angle, p.gait ?? 0, p.walking, dashing);
   const releasing = a && a.age >= a.windup && a.age < a.windup + Math.max(5, a.active);
   const side = Math.abs(Math.cos(angle)) > Math.abs(Math.sin(angle));
   const release = releasing && side ? HERO_ACTIONS[p.hero.spr] : undefined;
@@ -2545,7 +2646,9 @@ function drawPlayerArt(p, tick) {
   ctx.save();
   ctx.translate(Math.round(p.x), Math.round(p.y - 4));
   ctx.rotate(angle);
-  ctx.drawImage(SPRITES[curW().spr], 10, -9, 19, 19);
+  if (charging && tick) ctx.rotate(-.46 + a.age / a.windup * .30);
+  const reach = releasing && a.weapon ? 16 : 10;
+  ctx.drawImage(SPRITES[curW().spr], reach, -9, 19, 19);
   ctx.restore();
 }
 
@@ -2575,19 +2678,21 @@ function updateCombatHUD() {
   const trial = st.trial;
   document.getElementById('run-tracks').hidden = Boolean(trial);
   document.getElementById('minimap').hidden = Boolean(trial);
-  document.getElementById('run-level').textContent = trial ? 'Thử thách' : `Cấp trận ${st.level}`;
+  document.getElementById('run-level').textContent = trial ? 'Thử thách' : `Cấp ${st.level}`;
   document.getElementById('dash-label').textContent = st.stance === 'guard' ? 'ĐỠ' : 'LƯỚT';
   document.getElementById('c-name').textContent = p.hero.name;
   document.getElementById('c-hp-txt').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
   document.getElementById('c-hp-bar').style.width = `${(p.hp/p.maxHp)*100}%`;
   document.getElementById('c-ult-bar').style.width = `${p.ult}%`;
-  document.getElementById('c-stage').textContent = trial ? `${Math.max(0, trial.seconds - Math.floor(st.tick / 60))} giây` : st.won ? 'Đã vượt ải' : st.bossReady ? 'Săn boss' : st.quest.expedition ? `Ải ${st.chapter}` : `Cụm ${st.camps.filter(camp => camp.clear).length}/${st.camps.length}`;
+  document.getElementById('c-stage').textContent = trial ? `${Math.max(0, trial.seconds - Math.floor(st.tick / 60))} giây`
+    : st.won ? 'Đã vượt ải' : st.bossReady && st.quest.expedition?.goal === 'duel' ? 'Đấu tay đôi'
+      : st.bossReady ? 'Săn boss' : `Ải ${st.chapter}`;
 
   const q = st.quest;
   const objectiveText = {
     offer: 'Gặp ' + q.npc,
     active: st.chapter === CELLS_STAGE ? 'Chọn cổng chính hoặc lối bảo trì' : st.chapter === PIPE_JUNCTION ? 'Chọn đường ống ngập hoặc kho tời' : q.title + ' · ' + q.objectives.filter(point => point.done).length + '/' + q.objectives.length,
-    return: q.expedition?.goal === 'extraction' ? 'Mang sơ đồ đến cửa phụ' :
+    return: q.expedition?.goal === 'extraction' ? 'Đến cửa rút lui' :
       q.expedition?.goal === 'rescue' && !q.rescue.done ? 'Đưa ' + q.rescue.name + ' về trạm' : 'Báo lại cho ' + q.npc,
     reported: st.won ? (st.chapter < STAGES.length ? 'Tìm cổng tím trên minimap' : 'Có thể khám phá tiếp hoặc về sảnh') : st.bossReady ? (q.expedition?.status ?? 'Đến điểm boss') : q.expedition?.status ?? 'Dẹp các cụm địch',
   }[q.phase];
@@ -2597,7 +2702,7 @@ function updateCombatHUD() {
     `Đứng trong vòng bảo vệ · ${Math.ceil(defense.hold / 60)} giây`) : null;
   document.getElementById('quest-hud').textContent = trial
     ? (trial.id === 'bronze' && trial.best ? 'Khiên đã vỡ · Hạ Gác Van' : `${trial.goal} · ${Math.min(trial.best, trial.target)}/${trial.target}`)
-    : defenseStatus ?? relay ?? (q.rescue.following ? 'Hộ tống về chỗ ' + q.npc : objectiveText);
+    : defenseStatus ?? relay ?? (q.rescue.following ? (guardsAt(q.rescue) ? 'Hạ địch chặn lối hộ tống' : 'Hộ tống về chỗ ' + q.npc) : objectiveText);
   const traceLabel = document.getElementById('quest-discovery');
   const activeTrace = st.discovery?.progress > 0 && st.discovery.progress < 3;
   traceLabel.hidden = !activeTrace;
@@ -2640,7 +2745,9 @@ function updateCombatHUD() {
   setItemImage('c-atk-img', w);
   for (const slot of [1, 2]) {
     const item = skillInSlot(slot);
-    document.getElementById('btn-s' + slot).disabled = !item;
+    const button = document.getElementById('btn-s' + slot);
+    button.disabled = !item;
+    button.classList.toggle('is-queued', p.queuedCast?.kind === 'skill' && p.queuedCast.slot === slot);
     setItemImage('c-s' + slot + '-img', item);
   }
 
@@ -2651,7 +2758,9 @@ function updateCombatHUD() {
 // ==================== 6. INPUTS ====================
 const jz = document.getElementById('joy-zone'), jk = document.getElementById('joy-knob');
 const ab = document.getElementById('btn-atk');
-let joyPointer = null, mouseAttack = null, aimPress = null;
+let joyPointer = null, mouseAttack = null;
+const aimPresses = new Map();
+function previewPress() { return [...aimPresses.values()].findLast(press => press.preview); }
 
 jz.addEventListener('pointerdown', event => {
   if (!playable() || joyPointer !== null || event.button !== 0) return;
@@ -2701,40 +2810,37 @@ function aimPreview(control) {
   return reach ? { reach, aimRange: type === 'bolt' ? 240 : control.slot ? 260 : 285, ground: type === 'bolt' } : null;
 }
 function moveAim(event) {
-  const press = aimPress;
-  if (press?.pointer !== event.pointerId || !press.preview || !playable()) return;
+  const press = aimPresses.get(event.pointerId);
+  if (!press?.preview || !playable()) return;
   const drag = draggedAim(press.x, press.y, event.clientX, event.clientY);
   if (!drag) return;
   press.drag = drag;
   press.button.classList.add('is-aiming');
   press.button.style.setProperty('--aim-x', `${drag.x}px`);
   press.button.style.setProperty('--aim-y', `${drag.y}px`);
-  if (press.angle === undefined) applyAimAngle(drag.angle);
+  if (press.angle === undefined) applyAimAngle(press, drag.angle);
 }
-function applyAimAngle(angle) {
-  aimPress.angle = angle;
-  aimPress.button.style.setProperty('--aim-angle', `${angle}rad`);
+function applyAimAngle(press, angle) {
+  press.angle = angle;
+  press.button.style.setProperty('--aim-angle', `${angle}rad`);
   const p = st.p;
-  if (aimPress.attack && p.action?.weapon && p.action.age < p.action.windup) {
+  if (press.attack && p.action?.weapon && p.action.age < p.action.windup) {
     p.action.angle = angle;
     p.action.aimTarget = null;
     face(p, angle);
-  } else if (!p.action) face(p, angle);
+  } else if (!p.action && previewPress() === press) face(p, angle);
 }
-function clearAim() {
-  const press = aimPress;
-  aimPress = null;
-  if (!press) return;
+function clearAim(press) {
+  aimPresses.delete(press.pointer);
   if (press.button.hasPointerCapture(press.pointer)) press.button.releasePointerCapture(press.pointer);
   press.button.classList.remove('is-held', 'is-aiming');
-  if (press.attack) atkHold = false;
 }
 function finishAim(event, cast) {
-  const press = aimPress;
-  if (press?.pointer !== event.pointerId) return;
+  const press = aimPresses.get(event.pointerId);
+  if (!press) return;
   if (cast) moveAim(event);
-  const angle = press.angle ?? null;
-  clearAim();
+  const angle = press.drag?.angle ?? null;
+  clearAim(press);
   if (!cast || !playable()) return;
   if (angle !== null) st.p.touchFacing = angle;
   if (!press.fired) press.activate(angle);
@@ -2750,7 +2856,7 @@ function resetMouseAttack() {
 function bindAimControl(button, control) {
   button.addEventListener('pointerdown', event => {
     if (!playable() || event.button !== 0 || button.disabled) return;
-    if (aimPress || mouseAttack !== null) return;
+    if (aimPresses.has(event.pointerId) || [...aimPresses.values()].some(press => press.button === button) || mouseAttack !== null) return;
     st.touchInput = event.pointerType === 'touch';
     if (!st.touchInput) {
       if (!control.attack) return;
@@ -2764,10 +2870,10 @@ function bindAimControl(button, control) {
       return;
     }
     event.preventDefault();
-    aimPress = {
+    aimPresses.set(event.pointerId, {
       ...control, button, pointer: event.pointerId, x: event.clientX, y: event.clientY,
-      readyAt: st.tick + 7, preview: aimPreview(control),
-    };
+      readyAt: st.tick + 5, preview: aimPreview(control),
+    });
     button.setPointerCapture(event.pointerId);
     button.classList.add('is-held');
   });
@@ -2792,8 +2898,21 @@ for (const slot of [1, 2]) {
   bindAimControl(document.getElementById('btn-s' + slot), { slot, activate: angle => triggerSkill(slot, angle) });
 }
 bindAimControl(document.getElementById('c-ult-btn'), { activate: triggerUlt });
+for (const [id, activate] of [['btn-swap', swapWeapon], ['btn-dash', triggerDash]]) {
+  const button = document.getElementById(id);
+  button.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch' && playable() && !button.disabled) button.setPointerCapture(event.pointerId);
+  });
+  button.addEventListener('pointerup', event => {
+    if (event.pointerType === 'touch' && button.hasPointerCapture(event.pointerId)) activate();
+  });
+  button.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+  button.addEventListener('click', event => {
+    if (event.pointerType !== 'touch' && !event.sourceCapabilities?.firesTouchEvents) activate();
+  });
+}
 document.getElementById('combat-actions').addEventListener('pointerdown', event => {
-  if (playable() && !aimPress) st.touchInput = event.pointerType === 'touch';
+  if (playable()) st.touchInput = event.pointerType === 'touch';
 });
 const volumeInputs = {};
 const audioTestStatus = document.getElementById('test-audio-status');
@@ -2860,7 +2979,8 @@ document.getElementById('touch-aim').addEventListener('change', event => {
 
 function releaseInputs() {
   for (const code of Object.keys(keys)) delete keys[code];
-  clearAim();
+  for (const press of aimPresses.values()) clearAim(press);
+  if (st?.p) st.p.queuedCast = null;
   resetMouseAttack();
   resetJoystick();
 }

@@ -50,7 +50,15 @@ Nhạc nền dùng các bản phối chiptune phát trực tiếp qua Web Audio,
 
 ## Tiến trình và trang bị
 
-Đánh quái nhận XP trận để chọn buff. Vượt ải để nhận vàng và mảnh Aether. Mỗi nhân vật bắt đầu với một vũ khí riêng và có bộ trang bị riêng. Vũ khí, kỹ năng kiếm qua nhiệm vụ dùng chung giữa các nhân vật. Khi lên cấp trong ải có thể chọn hiệu ứng như cường hóa đòn sau lướt, tạo lá chắn hoặc giảm hồi kỹ năng khi đòn chốt trúng đích. Các hiệu ứng đặt lại khi sang ải khác. Có 19 nhiệm vụ trang bị với phần thưởng cố định. Tuyệt kỹ mỗi nhân vật mở khi báo nhiệm vụ ải 8 của tuyến đó. Nhận nhiệm vụ từ NPC, hạ đội canh để thu vật rồi quay lại báo cáo. Vũ khí và kỹ năng kiếm được theo nhiệm vụ, lưu dùng chung cho các tuyến nhân vật. Trong kho, dùng vàng và mảnh để tăng cấp món đang xem. Mỗi vũ khí có tầm, nhịp và hiệu ứng riêng, như đạn xuyên, chém quét rộng hoặc hồi máu khi kết liễu. Bộ kỹ năng có bẫy, sét chuyền, đóng băng làm chậm, khiên hấp thụ, dịch chuyển và chiêu diện rộng. XP hành trình cộng máu tối đa. Tiến độ, lựa chọn, kho đồ và bộ đang dùng lưu trên trình duyệt.
+Hạ quái, xử lý mục tiêu và vượt ải để nhận XP. Cấp, máu tối đa, hệ số sát thương và nội tại được lưu riêng cho sáu nhân vật, kể cả khi quay lại sảnh hoặc sang ải khác. Mỗi hai cấp được chọn một nội tại. Bản đồ hiện cấp đề xuất theo ải, còn đi lại ải thấp nhận ít XP hơn khi cấp nhân vật đã cao. Thử thách dùng nhân vật và trang bị chuẩn để giữ điều kiện so thời gian. Hồ sơ có trước bản này được chuyển cấp theo tiến độ từng tuyến và XP hành trình cũ của nhân vật đang chọn.
+
+Trang bị nâng cấp dùng vàng và mảnh Aether. Các món mở khóa qua nhiệm vụ dùng chung, còn bộ đang lắp lưu riêng theo nhân vật. Túi đồ hiện sát thương, hồi chiêu, hồi máu hoặc lượng khiên theo cấp món. Tuyệt kỹ mở khi báo nhiệm vụ ải 8 của tuyến đó.
+
+Trên cảm ứng, giữ joystick để di chuyển đồng thời chạm hoặc kéo nút chiêu bằng ngón khác. Đánh thường giữ để đánh tiếp, kéo để đổi hướng. Chiêu bấm gần cuối đòn hiện tại chờ tới khi có thể tung. Kỹ năng nặng và thế đỡ giảm tốc, còn đòn thường vẫn cho di chuyển.
+
+Đội hình được phối theo khu vực và vị trí nhiệm vụ. Các ải thay phiên giữa truy đuổi, hộ tống, thoát qua cửa phụ, nối tín hiệu có hạn giờ, giữ điểm qua tiếp viện, đấu chỉ huy và đánh boss. Nhiệm vụ trang bị vẫn có đội canh riêng.
+
+Tham khảo cách giữ nhiều con trỏ trong [Phaser Examples](https://github.com/phaserjs/examples/blob/master/public/3.86/src/input/multitouch/two%20touch%20inputs.js), bảng XP và trạng thái nhiệm vụ của [FLARE](https://github.com/flareteam/flare-game/tree/master/mods/empyrean_campaign) và mốc phát sự kiện trên timeline của [Godot](https://docs.godotengine.org/en/stable/tutorials/animation/animation_track_types.html#call-method-track). Dáng và sprite hiệu ứng từ [Agent Sprite Forge](https://github.com/0x0funky/agent-sprite-forge) của dự án được ghép với vệt chém, sét và vệt đạn phát đúng nhịp gây sát thương.
 
 ## Hình ảnh và bản đồ
 
@@ -102,7 +110,7 @@ Script nhập gọi tiếp `assemble_frames.py` của Forge, kiểm tra WebP gi�
 
 ## Mã nguồn
 
-- `src/campaign.js` chứa sáu hồi, hội thoại và kết thúc. `src/stages.js` chứa 48 ải, mục tiêu, đội hình và nhiệm vụ trang bị.
+- `src/campaign.js` chứa sáu hồi, hội thoại và kết thúc. `src/stages.js` chứa 48 ải, mục tiêu và nhiệm vụ trang bị. `src/encounters.js` và `src/expedition.js` chứa đội hình theo khu vực và điều kiện hoàn thành.
 - `src/game-data.js` chứa nhân vật, vũ khí và kỹ năng.
 - `src/combat.js` chứa thời gian ra đòn, cấu hình địch và hình học hitbox.
 - `src/sprites.js` và `src/arena.js` dựng sprite và nền đấu trường.
@@ -110,4 +118,4 @@ Script nhập gọi tiếp `assemble_frames.py` của Forge, kiểm tra WebP gi�
 
 Canvas 2D đảm nhiệm combat. Vite và Tailwind phục vụ phần dựng và bố cục.
 
-Bản phát hành này dùng ô lưu mới để bắt đầu lại với 0 vàng, 0 mảnh, 0 XP hành trình và chỉ mở ải 1. Trình duyệt vẫn lưu ô cũ riêng biệt.
+Hồ sơ mới bắt đầu ở ải 1 với cấp 1. Game tiếp tục dùng ô lưu hiện tại để giữ tiến độ và trang bị đã kiếm.

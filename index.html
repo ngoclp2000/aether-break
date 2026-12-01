@@ -206,7 +206,7 @@
           <div><dt>Máu</dt><dd id="lb-hp"></dd></div>
           <div><dt>Sát thương</dt><dd id="lb-atk"></dd></div>
           <div><dt>Tốc độ</dt><dd id="lb-spd"></dd></div>
-          <div><dt>Cấp hành trình</dt><dd id="profile-level"></dd></div>
+          <div><dt>Cấp nhân vật</dt><dd id="profile-level"></dd></div>
         </dl>
         <button id="kael-stance" onclick="cycleStance()" class="quiet-button menu-button"></button>
       </div>
@@ -263,7 +263,7 @@
 
       <!-- ARC ACTION CLUSTER RIGHT (PIXEL SPRITES!) -->
       <div id="combat-actions" class="absolute bottom-5 right-4 w-48 h-48 pointer-events-none">
-        <button id="btn-swap" onclick="swapWeapon()" aria-label="Đổi vũ khí" class="pointer-events-auto absolute top-0 right-1 w-11 h-11 rounded-full glass border-cyan-400/50 active:scale-90 flex flex-col items-center justify-center cursor-pointer">
+        <button id="btn-swap" aria-label="Đổi vũ khí" class="pointer-events-auto absolute top-0 right-1 w-11 h-11 rounded-full glass border-cyan-400/50 active:scale-90 flex flex-col items-center justify-center cursor-pointer">
           <img id="c-w-img" draggable="false" class="pixel w-6 h-6" alt="">
           <span class="text-[8px] font-mono text-cyan-300 leading-none">⇄</span>
         </button>
@@ -276,7 +276,7 @@
           <img id="c-s1-img" draggable="false" class="pixel w-8 h-8 rounded-lg" alt="">
           <div id="cd-s1" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold">0</div>
         </button>
-        <button onclick="triggerDash()" aria-label="Lướt hoặc đỡ" class="pointer-events-auto absolute bottom-0 left-10 w-12 h-12 rounded-full glass border-white/25 active:scale-90 flex items-center justify-center font-mono text-[10px] font-bold text-cyan-300 overflow-hidden cursor-pointer">
+        <button id="btn-dash" aria-label="Lướt hoặc đỡ" class="pointer-events-auto absolute bottom-0 left-10 w-12 h-12 rounded-full glass border-white/25 active:scale-90 flex items-center justify-center font-mono text-[10px] font-bold text-cyan-300 overflow-hidden cursor-pointer">
           <span id="dash-label">LƯỚT</span>
           <div id="cd-dash" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center font-mono text-xs font-bold text-white">0</div>
         </button>

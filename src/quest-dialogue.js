@@ -30,7 +30,7 @@ export function fieldHint(quest) {
     if (quest.expedition?.goal === 'rescue' && !quest.rescue.done) {
       return `Hạ đội canh, tìm ${quest.rescue.name} rồi dẫn về đây. Người được hộ tống sẽ bám đường bạn đi.`;
     }
-    if (quest.expedition?.goal === 'extraction') return 'Mang sơ đồ đến cửa phụ. Đi theo dấu vàng trên bản đồ nhỏ.';
+    if (quest.expedition?.goal === 'extraction') return 'Đến cửa rút lui được đánh dấu vàng trên bản đồ nhỏ.';
     return 'Quay lại báo với tôi để mở chặng sau.';
   }
   if (quest.phase === 'reported') return 'Xem nhắc việc phía trên. Khi lối mở, cổng tím sẽ dẫn sang khu tiếp theo.';
@@ -38,7 +38,7 @@ export function fieldHint(quest) {
     simple: 'Xử lý đội canh trước khi dùng cơ cấu.',
     sequence: 'Mở các điểm theo đúng thứ tự trên bản đồ.',
     hunt: 'Tìm dấu đỏ và hạ hết đội tuần ở đó.',
-    relay: 'Bật điểm sau trong vòng 35 giây.',
+    relay: `Bật điểm sau trong vòng ${quest.relaySeconds} giây.`,
     defend: 'Ở trong vòng sáng khi giữ điểm. Hạ tiếp viện để bộ đếm chạy tiếp.',
   };
   return `${remaining.map(point => point.action).join('. ')}. ${notes[quest.mode]}`;

@@ -59,16 +59,17 @@ export function bossPhase(enemy) {
 
 export function enemyAttackSpec(enemy) {
   const phase = bossPhase(enemy);
-  const pattern = phase ? BOSS_PATTERNS[enemy.kind][phase - 1] : null;
+  const pattern = phase ? BOSS_PATTERNS[enemy.kind][phase - 1] : enemy.veteran?.moves;
   const style = pattern ? pattern[(enemy.turn ?? 0) % pattern.length] : enemy.attackStyle ?? 'sweep';
-  const tuning = ATTACKS[style] ?? { reach: style === 'sweep' && enemy.boss ? 104 : enemy.reach };
+  const tuning = enemy.veteran && style === 'slam' ? { reach: 89, punishment: 39 }
+    : ATTACKS[style] ?? { reach: style === 'sweep' && enemy.boss ? 104 : enemy.reach };
   const punishment = tuning.punishment ?? 0;
   return {
     ...tuning, style, phase, punishment,
     approachTicks: style === 'sweep' ? (enemy.approachTicks ?? 0) : 0,
     reach: style === 'charge' && enemy.kind === 'hound' ? 142 :
       enemy.kind === 'pressure' ? Math.min(tuning.reach, style === 'charge' ? 167 : 103) : tuning.reach,
-    duration: Math.max(26, enemy.windup - Math.max(0, phase - 1) * 4),
+    duration: Math.max(26, enemy.windup - Math.max(0, phase - 1) * 4) + (enemy.veteran && style !== pattern[0] ? 10 : 0),
     recovery: Math.max(punishment + 12, 35, enemy.recovery - Math.max(0, phase - 1) * 5),
     rage: phase === 3,
   };

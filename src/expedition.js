@@ -1,7 +1,8 @@
 import { FIRST_SKILL_STAGE, CELLS_STAGE, PRESSURE_STAGE } from './early-expedition.js';
 import { PUMP_STATION, PIPE_JUNCTION, DEEP_SLUICE } from './pump-route.js';
+import { STAGES } from './stages.js';
 
-export const EXPEDITIONS = {
+const scripted = {
   [FIRST_SKILL_STAGE]: { goal: 'report', status: 'Mở đường khỏi trạm', briefing: 'Hạ hai quái canh van rồi mở van. Về báo Tâm để nhận và lắp chiêu Lốc Kiếm.' },
   [CELLS_STAGE]: { goal: 'rescue', status: 'Đưa Vệ về trạm', briefing: 'Qua cổng chính có lính khiên hoặc vòng theo lối bảo trì có pháp sư bắn xa. Mở một cửa, tìm Vệ rồi dẫn về chỗ Huyền.' },
   [PRESSURE_STAGE]: { goal: 'boss', terrain: 'sluice', status: 'Hạ Gác Van Đồng', briefing: 'Xả van phụ, giữ van chính qua đợt tiếp viện rồi báo Nghi. Dùng Lốc Kiếm phá khiên của Gác Van Đồng khi nó giơ khiên.' },
@@ -13,6 +14,33 @@ export const EXPEDITIONS = {
   [PUMP_STATION]: { goal: 'rescue', status: 'Cứu thợ máy Định', briefing: 'Khởi động mô-tơ, nối ống với bể phụ và đưa Định về trạm. Định có bản vẽ Lõi Dội Va cho búa Soren và có thể sửa thang hàng ở ải sau.' },
   [PIPE_JUNCTION]: { goal: 'report', status: 'Chọn một đường qua trạm', briefing: 'Chọn giữ nhánh xả trong Đường ống ngập hoặc hạ Trụ Khiên ở Lối kho tời. Giữ nhánh xả mở hộc nước ở ải sau. Chọn kho tời nhận bản vẽ Dây Cung Xuyên Tuyến cho Iona.' },
   [DEEP_SLUICE]: { goal: 'boss', status: 'Hạ Khối Đá ở Cửa Xả', briefing: 'Mở hai chốt rồi báo lại để đánh Khối Đá Thức Giấc. Nếu đã thông đường ống, dùng hộc xả để ghìm boss. Nếu đi kho tời, tìm và hạ Trụ Khiên bảo vệ boss.' },
+};
+
+// Completion rules by district. Story-specific expeditions below take precedence.
+const fieldRoutes = [
+  [['report'], ['extraction', 'decoy'], ['duel'], ['report'], ['extraction'], ['rescue'], ['extraction', 'decoy'], ['boss']],
+  [['report', 'sluice'], ['extraction', 'wet'], ['report', 'sluice'], ['extraction', 'wet'], ['duel', 'wet'], ['rescue'], ['report'], ['boss']],
+  [['rescue'], ['extraction', 'decoy'], ['report'], ['report'], ['duel'], ['rescue'], ['extraction'], ['boss']],
+  [['report'], ['extraction', 'wet'], ['rescue', 'wet'], ['report'], ['duel'], ['rescue', 'wet'], ['extraction', 'wet'], ['boss']],
+  [['report'], ['duel'], ['report'], ['extraction', 'decoy'], ['extraction'], ['rescue'], ['report'], ['boss']],
+];
+const endings = {
+  report: ['Báo lại người giữ trạm', 'Xong việc thì báo lại để mở cổng.'],
+  extraction: ['Đến cửa rút lui', 'Xử lý mục tiêu rồi tiến thẳng đến cửa rút lui được đánh dấu.'],
+  rescue: ['Đưa người về trạm', 'Mở đường, tìm người bị kẹt rồi dẫn họ về trạm. Có đội chặn gần lối về.'],
+  duel: ['Hạ chỉ huy tiền đồn', 'Báo lại để buộc chỉ huy ra khỏi chốt, rồi hạ hắn.'],
+  boss: ['Hạ boss giữ lối', 'Báo lại người giao việc, sau đó đến điểm boss.'],
+};
+export const EXPEDITIONS = {
+  ...Object.fromEntries(fieldRoutes.flat().map(([goal, terrain], index) => {
+    const stage = STAGES[index + 8];
+    const [status, line] = endings[goal];
+    return [stage.index + 1, {
+      goal, terrain, status, ambush: goal === 'rescue',
+      briefing: `${stage.mission}. ${line}`,
+    }];
+  })),
+  ...scripted,
 };
 
 export const COURIER_RESCUE = 25;

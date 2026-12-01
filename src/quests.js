@@ -4,6 +4,7 @@ import { PUMP_STATION, PIPE_JUNCTION, PUMP_ROUTES } from './pump-route.js';
 import { STAGES } from './stages.js';
 import { EXPEDITIONS } from './expedition.js';
 import { STAGE_LAYOUTS } from './stage-layouts.js';
+import { formationFor } from './encounters.js';
 
 const reports = [
   'Tôi sẽ báo lối khu giam đã mở.',
@@ -12,16 +13,6 @@ const reports = [
   'Đài nhận được tín hiệu. Chúng ta có thể kéo chuông khi quân gác rút.',
   'Hai bến đã có đèn. Cần dẹp nốt quân chặn cầu.',
   'Hai chốt đã nhả. Tôi sẽ giữ cần điều khiển.',
-];
-
-// Each encounter is anchored to its own objective and alerts only its own squad.
-const patrols = [
-  [['guard', 'slime'], ['guard', 'caster'], ['guard', 'hound']],
-  [['guard', 'sapper'], ['hook', 'sniper', 'caster'], ['guard', 'hound']],
-  [['spore', 'burrow', 'guard'], ['guard', 'spore', 'mender'], ['burrow', 'spore']],
-  [['guard', 'sniper', 'caster'], ['guard', 'hook', 'aegis'], ['guard', 'sniper']],
-  [['guard', 'sniper', 'hook'], ['guard', 'sapper', 'sniper'], ['aegis', 'hound', 'sniper']],
-  [['guard', 'burrow', 'mender'], ['guard', 'sniper', 'sapper'], ['guard', 'aegis', 'hook']],
 ];
 
 const residents = ['n_keeper', 'n_archivist', 'n_engineer', 'n_messenger', 'n_ferryman', 'n_mechanic'];
@@ -38,12 +29,11 @@ export function makeQuest(chapter) {
   const expedition = EXPEDITIONS[chapter];
   const { npc, escort, mode, landmarks } = STAGE_LAYOUTS[chapter - 1];
   const region = regionFor(chapter - 1);
-  const teams = patrols[stage.act];
   const defenseIndex = stage.defense < 0 ? region.objectives.length - 1 : stage.defense;
   const objectives = region.objectives.map((point, index) => ({
     ...point, name: stage.tasks[index], action: stage.tasks[index], kind: landmarks[index], done: false,
     defense: mode === 'defend' && defenseIndex === index, hold: 0, hunt: mode === 'hunt',
-    squad: `quest-${index}`, formation: teams[mode === 'hunt' ? 2 : index],
+    squad: `quest-${index}`, formation: formationFor(stage, 'objective', mode === 'hunt' ? 2 : index),
   }));
   if (chapter === FIRST_SKILL_STAGE) Object.assign(objectives[0], { formation: ['slime', 'slime'], kind: 'pipes' });
   if (chapter === CELLS_STAGE) CELL_ROUTES.forEach((route, index) => Object.assign(objectives[index], route));
@@ -59,25 +49,27 @@ export function makeQuest(chapter) {
   }
   const contract = stage.contract ? {
     ...stage.contract, ...region.contract, name: stage.contract.title, action: stage.contract.objective,
-    kind: 'archive', linked: chapter === FIRST_SKILL_STAGE, done: false, claimed: false, squad: 'contract', formation: teams[1],
+    kind: 'archive', linked: chapter === FIRST_SKILL_STAGE, done: false, claimed: false, squad: 'contract', formation: formationFor(stage, 'contract'),
   } : null;
   const steps = objectives.map(point => point.action).join('. ');
+  const [first, second] = objectives;
+  const relaySeconds = second ? Math.min(42, Math.max(18, Math.ceil(Math.hypot(first.x - second.x, first.y - second.y) / 80) + 7)) : 18;
   const instruction = {
     simple: 'Xử lý tại chỗ rồi quay lại báo tôi.',
     sequence: 'Làm đúng thứ tự. Điểm thứ hai mở khi điểm đầu xong.',
     hunt: 'Dẹp đội tuần ở dấu đỏ. Khi cả đội bị hạ, quay lại báo tôi.',
-    relay: 'Từ lúc kích hoạt điểm đầu, bạn có 35 giây để tới bật điểm còn lại.',
+    relay: `Từ lúc kích hoạt điểm đầu, bạn có ${relaySeconds} giây để tới bật điểm còn lại.`,
     defend: 'Dẹp đội canh trước. Khi bắt đầu giữ điểm, đứng lại đánh tiếp viện rồi chờ cơ cấu ổn định.',
   }[mode];
   const mechanic = chapter === PUMP_STATION;
   return {
     npc, sprite: residents[stage.act], tint: (stage.index * 39) % 360, mode: [CELLS_STAGE, PIPE_JUNCTION].includes(chapter) ? 'simple' : mode,
-    chapter, expedition, title: stage.mission, phase: 'offer', guide: region.guide, objectives, contract,
+    chapter, expedition, relaySeconds, title: stage.mission, phase: 'offer', guide: region.guide, objectives, contract,
     brief: expedition?.briefing ?? (chapter === 1 ? `Van buồng phía tây bị khóa. ${steps}. ${instruction}` : `${steps}. ${instruction}`),
     report: stage.leg === 0 && mode !== 'simple' ? reports[stage.act] : `Việc ở ${stage.name} đã xong. Khi khu vực an toàn, cổng dịch chuyển sẽ thông.`,
     rescue: { ...region.rescue, name: mechanic ? 'Định' : escort,
       sprite: mechanic ? 'n_engineer' : residents[(stage.act + stage.leg + 2) % residents.length],
       tint: mechanic ? 26 : (stage.index * 29 + 64) % 360,
-      line: mechanic ? 'Tôi có bản vẽ trong túi. Đưa tôi về trạm, tôi sẽ sửa thang hàng cho cả nhóm.' : fieldLines[mode], done: false, reported: false, squad: 'rescue', formation: teams[2] },
+      line: mechanic ? 'Tôi có bản vẽ trong túi. Đưa tôi về trạm, tôi sẽ sửa thang hàng cho cả nhóm.' : fieldLines[mode], done: false, reported: false, squad: 'rescue', formation: formationFor(stage, 'rescue') },
   };
 }
