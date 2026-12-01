@@ -19,150 +19,196 @@
     </div>
   </section>
   <main id="phone-frame" aria-label="AETHER BREAK">
-    <header id="global-header" class="game-header">
-      <div class="game-brand">
-        <i class="aether-mark" aria-hidden="true"></i>
-        <div><span>AETHER BREAK</span><small id="profile-level"></small></div>
-        <img id="hdr-avatar" hidden alt="">
-      </div>
-      <dl class="wallet">
-        <div><dt><img class="pixel emblem" data-sprite="hud_coin" alt="" hidden> Vàng</dt><dd id="ui-gold"></dd></div>
-        <div><dt><img class="pixel emblem" data-sprite="hud_shard" alt="" hidden> Mảnh</dt><dd id="ui-gem"></dd></div>
-      </dl>
-    </header>
-
     <div id="app-body" tabindex="-1">
-      <section id="scr-lobby" aria-labelledby="lb-name">
-        <div class="hero-stage">
-          <div id="lobby-glow" class="hero-glow" aria-hidden="true"></div>
-          <div class="hero-art" aria-hidden="true">
-            <img id="lb-hero-img" class="pixel" alt="">
-            <i class="hero-ground"></i>
-          </div>
-          <div class="hero-copy">
-            <p id="lb-role" class="eyebrow"></p>
-            <h1 id="lb-name" tabindex="-1">KAEL</h1>
-            <p id="hero-perk"></p>
-            <button id="kael-stance" onclick="cycleStance()" class="quiet-button"></button>
-            <dl class="hero-stats">
-              <div><dt>Máu</dt><dd id="lb-hp"></dd></div>
-              <div><dt>Sát thương</dt><dd id="lb-atk"></dd></div>
-              <div><dt>Tốc độ</dt><dd id="lb-spd"></dd></div>
-            </dl>
-          </div>
+      <section id="scr-lobby" class="menu-room lobby-room" aria-labelledby="lobby-title">
+        <div class="lobby-scene" aria-hidden="true">
+          <div id="lobby-glow"></div>
+          <img class="pixel scene-prop scene-crates" data-sprite="crates" alt="" hidden>
+          <img class="pixel scene-prop scene-lantern" data-sprite="lantern" alt="" hidden>
+          <img class="pixel scene-prop scene-rack" data-sprite="toolRack" alt="" hidden>
+          <div class="hero-art"><img id="lb-hero-img" class="pixel" alt=""></div>
         </div>
-        <section class="roster-pane" aria-labelledby="roster-heading">
-          <div class="section-label"><h2 id="roster-heading">Nhân vật</h2></div>
-          <div id="hero-roster" role="group" aria-labelledby="roster-heading"></div>
+        <header class="lobby-top">
+          <div><p class="game-wordmark">AETHER BREAK</p><h1 id="lobby-title" tabindex="-1">Trạm trú</h1></div>
+          <button id="lobby-settings-button" class="quiet-button menu-button" type="button">Âm thanh</button>
+        </header>
+        <div class="lobby-hero">
+          <p id="lb-role" class="menu-label"></p>
+          <h2 id="lb-name">Kael</h2>
+          <button id="hero-details-button" class="quiet-button menu-button" type="button">Chi tiết</button>
+        </div>
+        <section class="travel-panel menu-panel" aria-label="Tiếp tục chiến dịch">
+          <p id="lb-stage-region" class="menu-label"></p>
+          <h2 id="lb-stage-name">Trạm Phong Ấn</h2>
+          <p id="lb-stage-progress" class="menu-muted"></p>
+          <button onclick="openContinue()" class="primary-button menu-button">Vào ải</button>
         </section>
-        <div class="lobby-footer">
-          <section class="loadout-pane" aria-labelledby="loadout-heading">
-            <div class="section-label"><h2 id="loadout-heading">Bộ trang bị</h2></div>
-            <div class="loadout-grid">
-              <button data-slot="w1" onclick="openQuickEquip('w1')" class="loadout-slot"><span>Vũ khí 1</span><img id="lb-w1-img" class="pixel" alt=""><strong id="lb-w1-val"></strong></button>
-              <button data-slot="w2" onclick="openQuickEquip('w2')" class="loadout-slot"><span>Vũ khí 2</span><img id="lb-w2-img" class="pixel" alt=""><strong id="lb-w2-val"></strong></button>
-              <button data-slot="s1" onclick="openQuickEquip('s1')" class="loadout-slot"><span>Kỹ năng 1</span><img id="lb-s1-img" class="pixel" alt=""><strong id="lb-s1-val"></strong></button>
-              <button data-slot="s2" onclick="openQuickEquip('s2')" class="loadout-slot"><span>Kỹ năng 2</span><img id="lb-s2-img" class="pixel" alt=""><strong id="lb-s2-val"></strong></button>
-            </div>
-          </section>
-          <section class="play-pane" aria-label="Tiếp tục chiến dịch">
-            <div><p class="eyebrow">Ải <span id="lb-stage-num">1</span></p><h2 id="lb-stage-name">Trạm Phong Ấn</h2></div>
-            <button onclick="openChapter()" class="primary-button">Vào ải</button>
-          </section>
+        <div class="lobby-bottom">
+          <div id="hero-roster" role="group" aria-label="Chọn nhân vật"></div>
+          <nav class="station-links" aria-label="Các khu vực trong trạm">
+            <button id="station-stages" onclick="goScreen('stages')" class="quiet-button menu-button"><img class="pixel" data-sprite="dutyDesk" alt="" hidden>Bản đồ</button>
+            <button id="station-armory" onclick="goScreen('armory')" class="quiet-button menu-button"><img class="pixel" data-sprite="toolRack" alt="" hidden>Túi đồ</button>
+            <button id="station-shop" onclick="goScreen('shop')" class="quiet-button menu-button"><img class="pixel" data-sprite="hud_shard" alt="" hidden>Tiếp tế</button>
+            <button id="station-rank" onclick="goScreen('rank')" class="quiet-button menu-button"><img class="pixel" data-sprite="readingDesk" alt="" hidden>Nhật ký</button>
+          </nav>
         </div>
-        <details class="lobby-audio">
-          <summary>Âm thanh</summary>
-          <div class="audio-settings" role="group" aria-label="Âm lượng">
-            <label for="lobby-volume-music">Nhạc nền</label>
-            <input id="lobby-volume-music" type="range" min="0" max="100" step="5" value="55">
-            <label for="lobby-volume-effects">Hiệu ứng</label>
-            <input id="lobby-volume-effects" type="range" min="0" max="100" step="5" value="70">
+      </section>
+
+      <section id="scr-stages" class="hidden menu-room" aria-labelledby="stages-heading">
+        <header class="menu-heading">
+          <button onclick="returnToLobby()" class="quiet-button menu-button">Trạm trú</button>
+          <h1 id="stages-heading" tabindex="-1">Bản đồ</h1>
+          <p id="route-name" class="menu-heading-meta"></p>
+        </header>
+        <div class="campaign-layout">
+          <div id="chapter-list" class="region-strip" role="group" aria-label="Khu vực"></div>
+          <section id="stage-route" class="stage-route menu-panel" aria-labelledby="stage-route-name">
+            <h2 id="stage-route-name"></h2>
+            <div id="stage-nodes" role="group" aria-label="Chọn ải"></div>
+          </section>
+          <article id="stage-inspector" class="menu-panel stage-board">
+            <p id="stage-badge" class="menu-label"></p>
+            <h2 id="stage-title"></h2>
+            <div class="menu-detail-scroll" tabindex="0" aria-label="Nhiệm vụ và phần thưởng">
+              <p id="stage-mission"></p>
+              <p id="stage-prize" class="menu-accent"></p>
+            </div>
+            <button id="stage-play" class="primary-button menu-button">Vào ải</button>
+          </article>
+        </div>
+      </section>
+
+      <section id="scr-armory" class="hidden menu-room" aria-labelledby="armory-heading">
+        <header class="menu-heading">
+          <button onclick="returnToLobby()" class="quiet-button menu-button">Trạm trú</button>
+          <h1 id="armory-heading" tabindex="-1">Túi đồ</h1>
+          <div class="menu-wallet">
+            <span><img class="pixel" data-sprite="hud_coin" alt="" hidden><span class="sr-only">Vàng</span><strong data-wallet="gold"></strong></span>
+            <span><img class="pixel" data-sprite="hud_shard" alt="" hidden><span class="sr-only">Mảnh Aether</span><strong data-wallet="materials"></strong></span>
           </div>
-        </details>
-      </section>
-
-      <section id="scr-stages" class="hidden screen-page" aria-labelledby="stages-heading">
-        <header class="screen-heading"><h1 id="stages-heading" tabindex="-1">Bản đồ chiến dịch</h1><p id="route-name"></p></header>
-        <div id="chapter-list" class="chapter-list"></div>
-      </section>
-
-      <section id="scr-armory" class="hidden screen-page" aria-labelledby="armory-heading">
-        <header class="screen-heading"><h1 id="armory-heading" tabindex="-1">Túi đồ</h1></header>
+        </header>
         <div class="armory-layout">
+          <div class="armory-loadout" aria-label="Trang bị đang dùng" role="group">
+            <p class="menu-label">Đang dùng</p>
+            <button data-slot="w1" onclick="openQuickEquip('w1')" class="quiet-button menu-button gear-slot"><img id="lb-w1-img" class="pixel" alt="" hidden><span>V1</span></button>
+            <button data-slot="w2" onclick="openQuickEquip('w2')" class="quiet-button menu-button gear-slot"><img id="lb-w2-img" class="pixel" alt="" hidden><span>V2</span></button>
+            <button data-slot="s1" onclick="openQuickEquip('s1')" class="quiet-button menu-button gear-slot"><img id="lb-s1-img" class="pixel" alt="" hidden><span>K1</span></button>
+            <button data-slot="s2" onclick="openQuickEquip('s2')" class="quiet-button menu-button gear-slot"><img id="lb-s2-img" class="pixel" alt="" hidden><span>K2</span></button>
+          </div>
           <div class="inventory-list">
-            <div class="inventory-tools">
-              <div class="segments" role="group" aria-label="Loại trang bị">
-                <button onclick="setArmoryTab('w')" id="tab-arm-w" aria-pressed="true">Vũ khí</button>
-                <button onclick="setArmoryTab('s')" id="tab-arm-s" aria-pressed="false">Kỹ năng</button>
+            <div class="menu-tabs" role="group" aria-label="Loại trang bị">
+              <button onclick="setArmoryTab('w')" id="tab-arm-w" class="quiet-button menu-button" aria-pressed="true">Vũ khí</button>
+              <button onclick="setArmoryTab('s')" id="tab-arm-s" class="quiet-button menu-button" aria-pressed="false">Kỹ năng</button>
+            </div>
+            <div id="armory-grid" role="group" aria-label="Chọn trang bị"></div>
+          </div>
+          <article id="armory-inspector" class="menu-panel armory-inspector" aria-labelledby="insp-name">
+            <header class="item-heading">
+              <img id="insp-img" class="pixel" alt="">
+              <div><p id="insp-lv" class="menu-label"></p><h2 id="insp-name"></h2></div>
+            </header>
+            <div class="armory-detail menu-detail-scroll" tabindex="0" aria-label="Chỉ số, cách mở và cải tiến">
+              <p id="insp-source" class="menu-accent" hidden></p>
+              <p id="insp-compare" class="menu-muted"></p>
+              <dl id="insp-stats" class="item-stats"></dl>
+              <p id="insp-stat"></p>
+              <section id="forge-panel" class="forge-panel" hidden>
+                <h3 id="forge-name"></h3><p id="forge-effect"></p><p id="forge-source"></p>
+                <button id="forge-toggle" type="button" class="quiet-button menu-button"></button>
+              </section>
+            </div>
+            <div id="armory-actions" class="armory-actions">
+              <div class="item-actions" aria-label="Lắp trang bị" role="group">
+                <button id="equip-first" onclick="equipInspected(1)" class="quiet-button menu-button">Gắn ô 1</button>
+                <button id="equip-second" onclick="equipInspected(2)" class="quiet-button menu-button">Gắn ô 2</button>
               </div>
-              <label class="catalog-toggle"><input id="show-locked" type="checkbox"><img class="pixel emblem" data-sprite="hud_lock" alt="" hidden> Hiện món chưa có</label>
+              <div class="upgrade-control">
+                <button id="upgrade-cost" onclick="upgradeInspected()" class="primary-button menu-button" aria-describedby="upgrade-status">Nâng cấp</button>
+                <p id="upgrade-status" class="menu-muted"></p>
+              </div>
             </div>
-            <div id="armory-grid"></div>
-          </div>
-          <div id="armory-inspector" class="inventory-detail">
-            <div class="item-heading"><img id="insp-img" class="pixel" alt="">
-              <div><p id="insp-lv"></p><h2 id="insp-name" tabindex="-1"></h2></div>
-            </div>
-            <p id="insp-stat"></p>
-            <p id="insp-source"></p>
-            <div class="item-actions">
-              <button id="equip-first" onclick="equipInspected(1)" class="quiet-button">Lắp ô 1</button>
-              <button id="equip-second" onclick="equipInspected(2)" class="quiet-button">Lắp ô 2</button>
-            </div>
-            <button id="upgrade-cost" onclick="upgradeInspected()" class="primary-button"></button>
-            <p id="upgrade-status" class="small-detail"></p>
-            <section id="forge-panel" class="forge-panel" hidden>
-              <h3 id="forge-name"></h3>
-              <p id="forge-effect"></p>
-              <p id="forge-source"></p>
-              <button id="forge-toggle" type="button" class="quiet-button"></button>
-            </section>
-            <button class="quiet-button inventory-back" id="inventory-back">Về danh sách</button>
-          </div>
+          </article>
+          <article id="armory-empty" class="menu-panel armory-inspector" hidden>
+            <h2>Chưa có trang bị</h2>
+            <p>Hoàn thành nhiệm vụ ở Trạm Phong Ấn để nhận Lốc Kiếm.</p>
+            <button onclick="goScreen('stages')" class="quiet-button menu-button">Mở bản đồ</button>
+          </article>
         </div>
       </section>
 
-      <section id="scr-shop" class="hidden screen-page" aria-labelledby="shop-heading">
-        <header class="screen-heading"><h1 id="shop-heading" tabindex="-1">Tiếp tế</h1><p>Dùng mảnh Aether để nâng trang bị trong túi đồ.</p></header>
-        <div class="exchange">
-          <i class="shard exchange-icon" aria-hidden="true"></i>
-          <div><h2>2 mảnh Aether</h2><p id="shop-status"></p></div>
-          <button id="buy-materials" onclick="buyMaterials()" class="primary-button">Đổi 150 vàng</button>
+      <section id="scr-shop" class="hidden menu-room supply-room" aria-labelledby="shop-heading">
+        <header class="menu-heading">
+          <button onclick="returnToLobby()" class="quiet-button menu-button">Trạm trú</button>
+          <h1 id="shop-heading" tabindex="-1">Tiếp tế</h1>
+          <div class="menu-wallet">
+            <span><img class="pixel" data-sprite="hud_coin" alt="" hidden><span class="sr-only">Vàng</span><strong data-wallet="gold"></strong></span>
+            <span><img class="pixel" data-sprite="hud_shard" alt="" hidden><span class="sr-only">Mảnh Aether</span><strong data-wallet="materials"></strong></span>
+          </div>
+        </header>
+        <div class="supply-layout">
+          <div class="supply-scene" aria-hidden="true">
+            <img class="supply-rack pixel" data-sprite="toolRack" alt="" hidden>
+            <img class="supply-merchant pixel" data-sprite="n_mechanic" alt="" hidden>
+            <img class="supply-crates pixel" data-sprite="crates" alt="" hidden>
+          </div>
+          <article class="exchange menu-panel">
+            <div class="exchange-heading"><img class="pixel" data-sprite="hud_shard" alt="" hidden><h2>2 mảnh Aether</h2></div>
+            <p>Dùng để nâng cấp trang bị tại bàn rèn.</p>
+            <p id="shop-status" class="menu-muted" role="status"></p>
+            <button id="buy-materials" onclick="buyMaterials()" class="primary-button menu-button">Đổi 150 vàng</button>
+          </article>
         </div>
       </section>
 
-      <section id="scr-rank" class="hidden screen-page" aria-labelledby="journal-heading">
-        <header class="screen-heading"><h1 id="journal-heading" tabindex="-1">Nhật ký</h1><p id="journal-rescues"></p></header>
-        <section class="trial-section" aria-labelledby="trial-heading">
-          <h2 id="trial-heading">Thử thách nhân vật</h2>
-          <div id="trial-list"></div>
-        </section>
-        <div id="route-log"></div>
+      <section id="scr-rank" class="hidden menu-room" aria-labelledby="journal-heading">
+        <header class="menu-heading">
+          <button onclick="returnToLobby()" class="quiet-button menu-button">Trạm trú</button>
+          <h1 id="journal-heading" tabindex="-1">Nhật ký</h1>
+          <p id="journal-rescues" class="menu-heading-meta"></p>
+        </header>
+        <div class="journal-layout">
+          <div id="journal-tabs" class="menu-tabs" role="group" aria-label="Mục nhật ký">
+            <button class="quiet-button menu-button" data-journal-tab="routes" aria-pressed="true">Hành trình</button>
+            <button class="quiet-button menu-button" data-journal-tab="notes" aria-pressed="false">Dấu tích</button>
+            <button class="quiet-button menu-button" data-journal-tab="trials" aria-pressed="false">Thử thách</button>
+          </div>
+          <div id="journal-list" role="group" aria-label="Mục ghi chép"></div>
+          <article class="journal-board menu-panel" aria-labelledby="journal-entry-title">
+            <img id="journal-art" class="pixel" alt="" hidden>
+            <p id="journal-entry-context" class="menu-label"></p>
+            <h2 id="journal-entry-title"></h2>
+            <div id="journal-entry-copy" class="menu-detail-scroll" tabindex="0" aria-label="Nội dung ghi chép"></div>
+            <button id="journal-play" class="primary-button menu-button" hidden>Chơi thử thách</button>
+          </article>
+        </div>
       </section>
     </div>
-    <!-- GLOBAL BOTTOM NAV (Hiện ở các màn ngoài trận) -->
-    <nav id="global-nav" aria-label="Điều hướng game" class="game-nav">
-      <button onclick="goScreen('lobby')" data-nav="lobby" class="nav-btn">
-        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <span class="nav-label">Sảnh</span>
-      </button>
-      <button onclick="goScreen('stages')" data-nav="stages" class="nav-btn">
-        <svg class="w-5 h-5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linejoin="round" d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg>
-        <span class="nav-label">Bản đồ</span>
-      </button>
-      <button onclick="goScreen('armory')" data-nav="armory" class="nav-btn">
-        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-        <span class="nav-label">Túi đồ</span>
-      </button>
-      <button onclick="goScreen('shop')" data-nav="shop" class="nav-btn">
-        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
-        <span class="nav-label">Tiếp tế</span>
-      </button>
-      <button onclick="goScreen('rank')" data-nav="rank" class="nav-btn">
-        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-        <span class="nav-label">Nhật ký</span>
-      </button>
-    </nav>
+
+    <div id="lobby-settings" class="hidden menu-overlay">
+      <div class="menu-panel">
+        <header class="menu-dialog-heading"><h2 id="lobby-settings-title">Âm thanh</h2><button class="quiet-button menu-button" data-close-menu="lobby-settings">Đóng</button></header>
+        <div class="audio-settings" role="group" aria-label="Âm lượng">
+          <label for="lobby-volume-music">Nhạc nền</label>
+          <input id="lobby-volume-music" type="range" min="0" max="100" step="5" value="55">
+          <label for="lobby-volume-effects">Hiệu ứng</label>
+          <input id="lobby-volume-effects" type="range" min="0" max="100" step="5" value="70">
+        </div>
+      </div>
+    </div>
+
+    <div id="hero-details" class="hidden menu-overlay">
+      <div class="menu-panel">
+        <header class="menu-dialog-heading"><h2 id="hero-details-title">Nhân vật</h2><button class="quiet-button menu-button" data-close-menu="hero-details">Đóng</button></header>
+        <p id="hero-perk"></p>
+        <dl class="hero-stats">
+          <div><dt>Máu</dt><dd id="lb-hp"></dd></div>
+          <div><dt>Sát thương</dt><dd id="lb-atk"></dd></div>
+          <div><dt>Tốc độ</dt><dd id="lb-spd"></dd></div>
+          <div><dt>Cấp hành trình</dt><dd id="profile-level"></dd></div>
+        </dl>
+        <button id="kael-stance" onclick="cycleStance()" class="quiet-button menu-button"></button>
+      </div>
+    </div>
 
     <!-- [06] COMBAT SCREEN (FULLSCREEN INSIDE PHONE) -->
     <div id="scr-combat" class="hidden absolute inset-0 bg-[#090B12] z-30 flex flex-col">
@@ -296,25 +342,28 @@
       </div>
     </div>
 
-    <div id="chapter-intro" class="hidden absolute inset-0 z-40 flex flex-col overflow-auto bg-slate-950/90 p-5">
-      <div class="my-auto rounded-2xl border border-cyan-800 bg-[#121b29] p-5 space-y-4">
-        <p id="intro-route" class="text-xs text-cyan-300"></p>
-        <h2 id="intro-title" class="font-pixel text-2xl"></h2>
-        <p id="intro-story" class="text-sm leading-relaxed text-slate-200"></p>
-        <p id="intro-instructions" class="text-xs text-cyan-200"></p>
-        <div class="flex gap-2">
-          <button onclick="closeChapter()" class="flex-1 rounded-xl bg-white/10 py-3 text-sm">Quay lại</button>
-          <button onclick="beginChapter()" class="flex-1 rounded-xl bg-indigo-600 py-3 text-sm font-bold">Bắt đầu</button>
+    <div id="chapter-intro" class="hidden menu-overlay">
+      <div class="menu-panel brief-panel">
+        <header>
+          <p id="intro-route" class="menu-label"></p>
+          <h2 id="intro-title"></h2>
+        </header>
+        <div class="menu-detail-scroll" tabindex="0" aria-label="Nội dung nhiệm vụ">
+          <p id="intro-story"></p>
+          <p id="intro-instructions" class="menu-accent"></p>
+        </div>
+        <div class="brief-actions">
+          <button onclick="closeChapter()" class="quiet-button menu-button">Quay lại</button>
+          <button onclick="beginChapter()" class="primary-button menu-button">Bắt đầu</button>
         </div>
       </div>
     </div>
 
-    <!-- QUICK-EQUIP BOTTOM SHEET (LOBBY) -->
-    <div id="quick-sheet" class="hidden absolute inset-0 z-40 flex flex-col justify-end bg-black/60">
-      <div onclick="closeQuickSheet()" class="flex-1"></div>
-      <div class="bg-[#141824] border-t border-white/15 rounded-t-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2"><h2 id="quick-title" class="font-pixel text-lg">Chọn trang bị</h2><button onclick="closeQuickSheet()" class="rounded-lg bg-white/10 px-3 py-2 text-xs">Đóng</button></div>
-        <div id="qs-grid" class="grid grid-cols-2 gap-2.5 pb-2"></div>
+    <!-- QUICK EQUIP -->
+    <div id="quick-sheet" class="hidden menu-overlay">
+      <div class="menu-panel brief-panel">
+        <header class="menu-dialog-heading"><h2 id="quick-title">Chọn trang bị</h2><button onclick="closeQuickSheet()" class="quiet-button menu-button">Đóng</button></header>
+        <div id="qs-grid" class="menu-detail-scroll" tabindex="0" aria-label="Trang bị đã mở"></div>
       </div>
     </div>
 

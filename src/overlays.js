@@ -1,4 +1,6 @@
 const dialogs = {
+  'lobby-settings': 'lobby-settings-title',
+  'hero-details': 'hero-details-title',
   'chapter-intro': 'intro-title',
   'quick-sheet': 'quick-title',
   'quest-dialog': 'quest-speaker',
@@ -8,7 +10,7 @@ const dialogs = {
 };
 
 let active;
-const controls = root => [...root.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href]')]
+const controls = root => [...root.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]')]
   .filter(element => element.getClientRects().length);
 
 export function openOverlay(id) {

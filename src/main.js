@@ -1,6 +1,8 @@
 import './styles.css';
+import './menu.css';
+import { moveMenuFocus } from './menu-navigation.js';
 import { SPRITES, DATA_URLS } from './sprites.js';
-import { loadGameArt, loadHeroPoses, HERO_ACTIONS, LOADED_ACTORS, RESIDENT_POSES } from './art-library.js';
+import { loadGameArt, loadHeroPoses, HERO_ACTIONS, LOADED_ACTORS, RESIDENT_POSES, SCENERY } from './art-library.js';
 import { drawActor, heroPose, STRIDE } from './actor-art.js';
 import { addForgeImpact, addSkillSprite, drawForgeImpact, forgeEnemyPose, liveForgeImpact, noteEnemyRelease } from './forge-combat.js';
 import { openOverlay, closeOverlay, closeActiveOverlay } from './overlays.js';
@@ -131,10 +133,14 @@ function cycleStance() {
 }
 
 let armoryTab = 'w', inspectedId = 'training', qsSlot = null;
+let menuScreen, mapStage;
+let journalTab = 'routes', selectedJournal;
+const menuDialogs = ['lobby-settings', 'hero-details'];
 
 // ==================== 3. SCREEN NAVIGATION ====================
 function goScreen(scr, trialId) {
   const previous = document.activeElement;
+  const previousScreen = menuScreen;
   duckMusic(false);
   closeActiveOverlay();
   for (const id of ['scr-combat', 'ov-draft', 'ov-pause', 'ov-result', 'quest-dialog', 'toast']) {
@@ -144,8 +150,7 @@ function goScreen(scr, trialId) {
 
   const isCombatGroup = scr === 'combat';
   document.getElementById('phone-frame').classList.toggle('is-combat', isCombatGroup);
-  document.getElementById('global-header').classList.toggle('hidden', isCombatGroup);
-  document.getElementById('global-nav').classList.toggle('hidden', isCombatGroup);
+  menuScreen = scr;
   document.getElementById('app-body').classList.toggle('hidden', isCombatGroup);
 
   if (isCombatGroup) {
@@ -158,33 +163,53 @@ function goScreen(scr, trialId) {
       document.getElementById(`scr-${id}`).classList.toggle('hidden', id !== scr);
     });
     document.getElementById('app-body').scrollTop = 0;
-    document.querySelectorAll('.nav-btn').forEach(button => {
-      if (button.dataset.nav === scr) button.setAttribute('aria-current', 'page');
-      else button.removeAttribute('aria-current');
-    });
     if (scr === 'lobby') renderLobby();
     if (scr === 'armory') renderArmory();
-    if (scr === 'stages') renderCampaign();
-    if (scr === 'rank') renderJournal();
+    if (scr === 'stages') {
+      mapStage = nextCampaignStage();
+      renderCampaign();
+    }
+    if (scr === 'rank') {
+      if (previousScreen === 'lobby') {
+        journalTab = 'routes';
+        selectedJournal = null;
+        document.getElementById('journal-list').scrollTop = 0;
+      }
+      renderJournal();
+    }
     if (previous !== document.body) document.querySelector(`#scr-${scr} h1`)?.focus({ preventScroll: true });
   }
   hydrateStaticSprites();
 }
 
+function returnToLobby() {
+  const from = menuScreen;
+  goScreen('lobby');
+  document.getElementById('station-' + from)?.focus({ preventScroll: true });
+}
+
+function menuSprite(key) {
+  if (!DATA_URLS[key] && SCENERY[key]) DATA_URLS[key] = SCENERY[key].toDataURL();
+  return DATA_URLS[key];
+}
+
 function hydrateStaticSprites() {
   document.querySelectorAll('img[data-sprite]').forEach(img => {
-    const url = DATA_URLS[img.dataset.sprite];
+    const url = menuSprite(img.dataset.sprite);
     if (url) {
       img.src = url;
       img.hidden = false;
     }
   });
-  document.getElementById('profile-level').textContent = `Cấp hành trình ${1 + Math.floor(heroXp / 100)}`;
-  document.getElementById('hdr-avatar').src = DATA_URLS[HEROES[heroIdx].spr];
-  document.getElementById('ui-gold').textContent = gold;
-  document.getElementById('ui-gem').textContent = materials;
-  document.getElementById('buy-materials').disabled = gold < 150;
+  document.getElementById('profile-level').textContent = 1 + Math.floor(heroXp / 100);
+  for (const amount of document.querySelectorAll('[data-wallet]')) {
+    amount.textContent = amount.dataset.wallet === 'gold' ? gold : materials;
+  }
+  const buy = document.getElementById('buy-materials');
+  const wasFocused = document.activeElement === buy;
+  buy.disabled = gold < 150;
   document.getElementById('shop-status').textContent = gold < 150 ? `Cần thêm ${150 - gold} vàng.` : 'Có thể đổi ngay.';
+  if (wasFocused && buy.disabled) document.getElementById('shop-heading').focus({ preventScroll: true });
 }
 
 // ==================== 4. LOBBY, STAGES, ARMORY, SHOP ====================
@@ -192,8 +217,10 @@ function heroMaxHp(hero) { return hero.hp + Math.min(50, 5 * Math.floor(heroXp /
 
 function renderLobby() {
   document.getElementById('kael-stance').hidden = HEROES[heroIdx].id !== 'kael';
-  document.getElementById('kael-stance').textContent = stance === 'rush' ? 'Kael · Xung kích ⇄' : 'Kael · Phản công ⇄';
+  document.getElementById('kael-stance').textContent = stance === 'rush' ? 'Đang dùng Xung kích · Đổi thế' : 'Đang dùng Phản công · Đổi thế';
   const h = HEROES[heroIdx];
+  const previousHero = document.activeElement?.closest('#hero-roster button')?.dataset.hero;
+  document.getElementById('hero-details-title').textContent = h.name;
   document.getElementById('lb-role').textContent = {
     kael: 'Tiên phong', vex: 'Sát thủ', lyra: 'Pháp sư', nera: 'Điều khiển thủy triều', iona: 'Xạ thủ', soren: 'Hộ vệ',
   }[h.id];
@@ -209,7 +236,7 @@ function renderLobby() {
     : ` Mở ${SIGNATURES[h.id].title} khi báo nhiệm vụ ải 8.`);
   document.getElementById('lb-name').textContent = h.name;
   document.getElementById('hero-roster').innerHTML = HEROES.map((hero, index) =>
-    `<button onclick="selectHero(${index})" aria-label="${hero.name}" aria-pressed="${index === heroIdx}"
+    `<button data-hero="${hero.id}" onclick="selectHero(${index})" aria-label="${hero.name}" aria-pressed="${index === heroIdx}"
       class="roster-button">
       <img class="pixel" src="${DATA_URLS[hero.spr]}" alt=""><span>${hero.name}</span>
     </button>`).join('');
@@ -218,17 +245,24 @@ function renderLobby() {
   document.getElementById('lb-hp').textContent = heroMaxHp(h);
   document.getElementById('lb-atk').textContent = `+${Math.round((h.atk-1)*100)}%`;
   document.getElementById('lb-spd').textContent = h.spd;
-  document.getElementById('lb-stage-num').textContent = String(selectedStage);
-  document.getElementById('lb-stage-name').textContent = STAGES[selectedStage - 1].name;
+  const next = nextCampaignStage();
+  const stage = STAGES[next - 1];
+  document.getElementById('lb-stage-region').textContent = `Ải ${next} · ${stage.area}`;
+  document.getElementById('lb-stage-name').textContent = stage.name;
+  document.getElementById('lb-stage-progress').textContent = `${records[h.id].cleared}/${STAGES.length} ải đã vượt`;
+  if (previousHero) document.querySelector(`[data-hero="${previousHero}"]`)?.focus({ preventScroll: true });
+}
 
+function renderLoadout() {
   for (const [slot, id] of Object.entries(loadout)) {
     const item = itemFor(id);
     setItemImage('lb-' + slot + '-img', item);
     const button = document.querySelector(`[data-slot="${slot}"]`);
     button.dataset.empty = String(!item);
-    const value = item ? (slot.startsWith('w') ? item.dmg : item.cd + 's') : 'Trống';
-    button.title = item?.name ?? 'Chọn trang bị';
-    document.getElementById('lb-' + slot + '-val').textContent = value;
+    const name = (slot[0] === 'w' ? 'Vũ khí ' : 'Kỹ năng ') + slot[1];
+    const label = `${name} · ${item?.name ?? 'Ô trống'}`;
+    button.setAttribute('aria-label', label);
+    button.title = label;
   }
 }
 
@@ -237,14 +271,12 @@ function cycleHero(d) {
 }
 function selectHero(index) {
   if (!HEROES[index]) return;
-  const refocus = document.activeElement?.closest('#hero-roster');
   heroIdx = index;
   loadout = kits[HEROES[heroIdx].id];
   selectedStage = Math.min(STAGES.length, records[HEROES[heroIdx].id].cleared + 1);
   saveProfile();
   renderLobby();
   hydrateStaticSprites();
-  if (refocus) document.querySelector('#hero-roster [aria-pressed=true]')?.focus({ preventScroll: true });
 }
 function itemFor(id) {
   return WEAPONS.find(item => item.id === id) ?? SKILLS.find(item => item.id === id);
@@ -254,7 +286,7 @@ function setItemImage(id, item) {
   img.hidden = !item;
   if (item) {
     const next = DATA_URLS[item.spr];
-    if (img.getAttribute('src') !== next) img.src = next;
+    if (next && img.getAttribute('src') !== next) img.src = next;
   } else img.removeAttribute('src');
 }
 function equipInSlot(slot, id) {
@@ -269,34 +301,64 @@ function equipInSlot(slot, id) {
   saveProfile();
   return true;
 }
+const REGION_ART = ['holdingCage', 'readingDesk', 'pipeBank', 'crackedBell', 'cityPier', 'winch'];
+const REGION_TINTS = ['#719bac', '#b59a61', '#90a967', '#b991ad', '#69aeac', '#c9815e'];
+
+function nextCampaignStage() {
+  const { id } = HEROES[heroIdx];
+  const record = records[id];
+  const last = record.choice === null ? choiceStage(ROUTES[id]) : STAGES.length;
+  return Math.min(record.cleared + 1, last);
+}
+function openContinue() { selectStage(nextCampaignStage()); }
+
 function renderCampaign() {
   const hero = HEROES[heroIdx], record = records[hero.id];
-  const route = ROUTES[hero.id];
-  const decisionGate = record.choice === null ? choiceStage(route) : STAGES.length;
-  const furthest = Math.min(record.cleared + 1, decisionGate);
-  document.getElementById('route-name').textContent = `${hero.name} · ${route.title} · ${record.cleared}/${STAGES.length} ải`;
-  document.getElementById('chapter-list').innerHTML = ACTS.map((act, actIndex) => {
-    const start = actIndex * STAGES_PER_ACT;
-    const group = STAGES.slice(start, start + STAGES_PER_ACT);
-    const count = Math.max(0, Math.min(STAGES_PER_ACT, record.cleared - start));
-    return `<details class="chapter-group" ${group.some(stage => stage.index + 1 === furthest) ? 'open' : ''}>
-      <summary><span class="chapter-index">Hồi ${actIndex + 1}</span><span>${act.name}</span><span class="chapter-count">${count}/${STAGES_PER_ACT}</span></summary>
-      <div class="stage-list">${group.map(stage => {
-        const number = stage.index + 1, available = number <= furthest;
-        const contract = stage.contract;
-        const state = number <= record.cleared ? 'done' : available ? 'next' : 'locked';
-        return `<button ${available ? `onclick="selectStage(${number})"` : 'disabled'} data-state="${state}" class="stage-entry">
-          <span class="stage-num">${String(number).padStart(2, '0')}</span>
-          <span class="stage-text"><strong>${stage.name}</strong><small>${stage.mission}</small>
-          ${contract && !unlocked.has(contract.item) ? `<small class="stage-prize">Thưởng ${itemFor(contract.item).name}</small>` : ''}</span>
-          <span class="stage-state">${state === 'done' ? 'Đã qua' : state === 'next' ? 'Vào ải' : 'Chưa mở'}</span>
-        </button>`;
-      }).join('')}</div>
-    </details>`;
+  const furthest = nextCampaignStage();
+  const current = STAGES[mapStage - 1];
+  const first = current.act * STAGES_PER_ACT;
+  const regions = document.getElementById('chapter-list');
+  const nodes = document.getElementById('stage-nodes');
+  const activeRegion = document.activeElement?.dataset.region;
+  const activeNode = document.activeElement?.dataset.stage;
+  const stateFor = number => number > furthest ? 'locked' : number <= record.cleared ? 'done' : 'next';
+  const stateNames = { done: 'Đã vượt', next: 'Có thể vào', locked: 'Chưa mở' };
+  document.getElementById('route-name').textContent = `${hero.name} · ${record.cleared}/${STAGES.length} ải`;
+  regions.innerHTML = ACTS.map((act, index) => {
+    const art = menuSprite(REGION_ART[index]);
+    const available = index * STAGES_PER_ACT < furthest;
+    return `<button type="button" data-region="${index}" data-future="${!available}" aria-pressed="${index === current.act}" class="quiet-button menu-button">
+      ${art ? `<img class="pixel" src="${art}" alt="">` : ''}
+      <span>${act.name}</span></button>`;
   }).join('');
+  const route = document.getElementById('stage-route');
+  const art = menuSprite(REGION_ART[current.act]);
+  route.style.setProperty('--region-accent', REGION_TINTS[current.act]);
+  route.style.setProperty('--region-art', art ? `url("${art}")` : 'none');
+  document.getElementById('stage-route-name').textContent = ACTS[current.act].area;
+  nodes.innerHTML = STAGES.slice(first, first + STAGES_PER_ACT).map(({ index, name }) => {
+    const number = index + 1;
+    const state = stateFor(number);
+    const badge = { done: '✓', next: '◆', locked: '▰' }[state];
+    return `<button type="button" data-stage="${number}" data-state="${state}" aria-label="Ải ${number} · ${name} · ${stateNames[state]}"
+      aria-pressed="${number === mapStage}" class="quiet-button menu-button stage-node">
+      <strong>${String(number).padStart(2, '0')}</strong><span aria-hidden="true">${badge}</span></button>`;
+  }).join('');
+  document.getElementById('stage-badge').textContent = `Ải ${mapStage} · ${stateNames[stateFor(mapStage)]}`;
+  document.getElementById('stage-title').textContent = current.name;
+  document.getElementById('stage-mission').textContent = `Nhiệm vụ · ${current.mission}`;
+  const prize = itemFor(current.contract?.item);
+  document.getElementById('stage-prize').textContent = prize ? `Thưởng · ${prize.name}${unlocked.has(prize.id) ? ' · Đã nhận' : ''}` : '';
+  const play = document.getElementById('stage-play');
+  play.disabled = mapStage > furthest;
+  play.textContent = play.disabled ? 'Chưa mở' : mapStage <= record.cleared ? 'Chơi lại' : 'Vào ải';
+  document.querySelector('#stage-inspector .menu-detail-scroll').scrollTop = 0;
+  if (activeRegion !== undefined) regions.querySelector(`[data-region="${activeRegion}"]`)?.focus({ preventScroll: true });
+  if (activeNode !== undefined) nodes.querySelector(`[data-stage="${activeNode}"]`)?.focus({ preventScroll: true });
 }
+
 function selectStage(chapter) {
-  if (!STAGES[chapter - 1] || chapter > records[HEROES[heroIdx].id].cleared + 1) return;
+  if (!STAGES[chapter - 1] || chapter > nextCampaignStage()) return;
   selectedStage = chapter;
   openChapter();
 }
@@ -339,48 +401,102 @@ function startTrial(id) {
   });
 }
 function leaveCombat() {
+  if (st?.trial) journalTab = 'trials';
   goScreen(st?.trial ? 'rank' : 'lobby');
 }
 
-function renderJournal() {
-  document.getElementById('trial-list').innerHTML = Object.entries(TRIALS).map(([id, trial]) => {
-    const hero = HEROES.find(entry => entry.id === trial.hero);
-    const open = trialOpen(trial, records);
-    const medal = trialMedals[id];
-    const status = medal ? `${trial.medal} · ${trialTime(medal)}` : open ? 'Chơi thử thách' : `Mở sau ải ${trial.chapter}`;
-    return `<button type="button" class="trial-entry" onclick="startTrial('${id}')" ${open ? '' : 'disabled'}>
-      <img class="pixel" src="${DATA_URLS[hero.spr]}" alt="">
-      <span class="trial-copy"><strong>${trial.title}</strong><span>${hero.name} · ${trial.summary}</span>
-      <span class="trial-status" data-medal="${Boolean(medal)}">${status}</span></span></button>`;
-  }).join('');
-  const complete = storyHeroes.every(id => records[id].cleared === STAGES.length && records[id].choice !== null);
-  const log = HEROES.map(hero => {
-    const record = records[hero.id], route = ROUTES[hero.id];
-    return `<article class="journal-entry"><img class="pixel" src="${DATA_URLS[hero.spr]}" alt="">
-      <div><h2>${route.title}</h2><p>${hero.name}</p></div>
-      <span class="journal-progress">${record.cleared}/${STAGES.length} ải</span>
-      ${record.choice === null ? '' : `<p class="journal-ending">${route.endings[record.choice]}</p>`}</article>`;
+function journalEntries() {
+  const hero = HEROES[heroIdx];
+  if (journalTab === 'trials') {
+    return Object.entries(TRIALS).map(([id, trial]) => {
+      const open = trialOpen(trial, records);
+      const medal = trialMedals[id];
+      return {
+        id, title: trial.title, sprite: HEROES.find(entry => entry.id === trial.hero).spr,
+        meta: medal ? `${trial.medal} · ${trialTime(medal)}` : open ? `${trial.seconds} giây` : `Mở sau ải ${trial.chapter}`,
+        text: trial.brief, trial: true, open,
+      };
+    });
+  }
+  if (journalTab === 'routes') {
+    const next = STAGES[nextCampaignStage() - 1];
+    const routes = HEROES.map(entry => {
+      const record = records[entry.id];
+      const route = ROUTES[entry.id];
+      const next = STAGES[Math.min(record.cleared, STAGES.length - 1)];
+      return {
+        id: entry.id, title: route.title, sprite: entry.spr, label: entry.name,
+        meta: `${record.cleared}/${STAGES.length} ải`,
+        text: record.choice === null ? route.scenes[next.act][0] : route.endings[record.choice],
+      };
+    });
+    if (records[hero.id].cleared < STAGES.length) {
+      routes.unshift({
+        id: 'mission', label: 'Nhiệm vụ đang theo dõi', title: next.mission,
+        meta: `Ải ${next.index + 1} · ${next.name}`, text: chapterOpening(hero.id, next.index + 1),
+        sprite: 'dutyDesk',
+      });
+    }
+    if (storyHeroes.every(id => records[id].cleared === STAGES.length && records[id].choice !== null)) {
+      routes.push({ id: 'ending', title: 'Kết cục thành phố', sprite: 'readingDesk', meta: '', text: campaignEnding(
+        Object.fromEntries(HEROES.map(entry => [entry.id, records[entry.id].choice])),
+      ) });
+    }
+    return routes;
+  }
+
+  const notes = [...sceneNotes].sort((a, b) => b - a).map(chapter => {
+    const { title, line } = DISTRICT_SCENES[chapter - 1];
+    return { id: 'site-' + chapter, title, meta: STAGES[chapter - 1].name, text: line, sprite: 'readingDesk' };
   });
-  if (complete) log.push(`<p class="empty-inventory">${campaignEnding(Object.fromEntries(HEROES.map(hero => [hero.id, records[hero.id].choice])))}</p>`);
-  if (rescues.has(COURIER_RESCUE)) log.push('<p class="empty-inventory">Vân đã về trạm. Có thể gặp lại cô ở Cầu Ven Sông.</p>');
-  if (forgePlans.has('maul')) log.push('<p class="world-note">Định đã về trạm. Thang hàng ở Đường Ống Đông đang hoạt động.</p>');
-  const route = PUMP_ROUTES[records[HEROES[heroIdx].id].pumpRoute];
-  if (route) log.push(`<p class="world-note"><strong>${route.title}</strong> · ${route.outcome}</p>`);
   for (const [chapter, progress] of Object.entries(discoveries)) {
     if (progress !== 3) continue;
     const trace = DISCOVERIES[chapter];
-    log.push(`<p class="world-note"><strong>${trace.name}</strong> · Ải ${chapter}<br>${trace.steps.at(-1)[4]}</p>`);
+    notes.push({ id: 'trace-' + chapter, title: trace.name, meta: `Ải ${chapter}`, text: trace.steps.at(-1)[4], sprite: 'paperSeal' });
   }
-  if (sceneNotes.size) {
-    const saved = [...sceneNotes].sort((a, b) => a - b);
-    const notes = saved.map(chapter => {
-      const { title, line } = DISTRICT_SCENES[chapter - 1];
-      return `<article><h3>${title}</h3><p class="field-site">${STAGES[chapter - 1].name}</p><p>${line}</p></article>`;
-    }).join('');
-    log.push(`<details class="field-journal"><summary>Ghi chép hiện trường · ${saved.length}/${STAGES.length}</summary>${notes}</details>`);
+  const route = PUMP_ROUTES[records[hero.id].pumpRoute];
+  if (route) notes.push({ id: 'pump', title: route.title, text: route.outcome, sprite: 'pump' });
+  if (rescues.has(COURIER_RESCUE)) notes.push({ id: 'courier', title: 'Vân đã về trạm', text: 'Có thể gặp lại cô ở Cầu Ven Sông.', sprite: 'n_messenger' });
+  if (forgePlans.has('maul')) notes.push({ id: 'mechanic', title: 'Định đã về trạm', text: 'Thang hàng ở Đường Ống Đông đang hoạt động.', sprite: 'n_mechanic' });
+  return notes;
+}
+
+function renderJournal() {
+  const hero = HEROES[heroIdx];
+  const entries = journalEntries();
+  const selected = entries.find(entry => entry.id === selectedJournal)
+    ?? entries.find(entry => entry.id === 'mission')
+    ?? entries.find(entry => journalTab === 'routes' && entry.id === hero.id) ?? entries[0];
+  selectedJournal = selected?.id;
+  const list = document.getElementById('journal-list');
+  const scroll = list.scrollTop;
+  const focused = document.activeElement?.dataset.journalEntry;
+  for (const tab of document.querySelectorAll('[data-journal-tab]')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.journalTab === journalTab));
   }
-  document.getElementById('journal-rescues').textContent = `Đã hộ tống ${rescues.size}/${STAGES.length} người về trạm.`;
-  document.getElementById('route-log').innerHTML = log.join('');
+  list.innerHTML = entries.map(entry => {
+    const art = menuSprite(entry.sprite);
+    return `<button type="button" data-journal-entry="${entry.id}" aria-pressed="${entry.id === selectedJournal}" class="quiet-button menu-button journal-entry">
+      ${art ? `<img class="pixel" src="${art}" alt="">` : ''}
+      <span><strong>${entry.label ?? entry.title}</strong><small>${entry.meta ?? ''}</small></span></button>`;
+  }).join('');
+  list.hidden = entries.length === 0;
+  list.scrollTop = scroll;
+  if (focused) list.querySelector(`[data-journal-entry="${focused}"]`)?.focus({ preventScroll: true });
+  const board = document.getElementById('journal-entry-copy');
+  const art = document.getElementById('journal-art');
+  const url = selected && menuSprite(selected.sprite);
+  art.hidden = !url;
+  if (url) art.src = url;
+  document.getElementById('journal-rescues').textContent = `Hộ tống ${rescues.size}/${STAGES.length}`;
+  document.getElementById('journal-entry-context').textContent = [selected?.label, selected?.meta].filter(Boolean).join(' · ');
+  document.getElementById('journal-entry-title').textContent = selected?.title ?? 'Chưa có dấu tích';
+  board.textContent = selected?.text ?? 'Khám phá các khu vực để ghi lại dấu tích và những người đã gặp.';
+  board.scrollTop = 0;
+  const play = document.getElementById('journal-play');
+  play.hidden = !selected?.trial;
+  play.disabled = !selected?.open;
+  play.textContent = selected?.open ? 'Chơi thử thách' : 'Chưa mở';
 }
 
 function openQuickEquip(slot) {
@@ -400,7 +516,7 @@ function pickQuick(id) {
   if (!qsSlot || !ownsItem(id) || !(qsSlot.startsWith('w') ? WEAPONS : SKILLS).some(item => item.id === id)) return;
   if (!equipInSlot(qsSlot, id)) return toast('Cần vũ khí thứ hai để đổi ô.');
   closeQuickSheet();
-  renderLobby();
+  renderArmory();
   document.querySelector(`[data-slot="${qsSlot}"]`)?.focus({ preventScroll: true });
 }
 
@@ -408,56 +524,73 @@ function setArmoryTab(tab) {
   armoryTab = tab;
   inspectedId = null;
   for (const type of ['w', 's']) document.getElementById('tab-arm-' + type).setAttribute('aria-pressed', String(type === tab));
+  document.getElementById('armory-grid').scrollTop = 0;
+  document.querySelector('.armory-detail').scrollTop = 0;
   renderArmory();
 }
 
 function renderArmory() {
+  renderLoadout();
   const weaponTab = armoryTab === 'w';
-  const catalog = document.getElementById('show-locked').checked;
   const all = weaponTab ? WEAPONS : SKILLS;
-  const list = all.filter(item => ownsItem(item.id) || (catalog && !item.starter));
+  const list = all.filter(item => ownsItem(item.id)).concat(all.filter(item => !item.starter && !ownsItem(item.id)));
   const cur = list.find(item => item.id === inspectedId) ?? list[0];
   inspectedId = cur?.id;
   const grid = document.getElementById('armory-grid');
-  const detail = document.getElementById('armory-inspector');
-  detail.hidden = !cur;
-  if (!cur) {
-    document.getElementById('forge-panel').hidden = true;
-    for (const id of ['equip-first', 'equip-second', 'upgrade-cost']) document.getElementById(id).disabled = true;
-    grid.innerHTML = `<p class="empty-inventory">Chưa có kỹ năng. Nhận Lốc Kiếm ở Trạm Phong Ấn để lắp vào ô đầu tiên.</p><button onclick="goScreen('stages')" class="quiet-button justify-self-start">Mở bản đồ</button>`;
-    return;
-  }
+  const scroll = grid.scrollTop;
+  const previousFocus = document.activeElement;
+  const focusItem = previousFocus?.dataset.item;
   grid.innerHTML = list.map(item => {
     const owned = ownsItem(item.id);
     const slot = [1, 2].find(number => loadout[armoryTab + number] === item.id);
-    const label = !owned ? 'Chưa có' : slot ? `Ô ${slot}` : `Cấp ${item.lv}`;
-    return `<button data-item="${item.id}" data-locked="${!owned}" aria-controls="armory-inspector" aria-pressed="${cur.id === item.id}" onclick="inspectItem('${item.id}')" class="item-row">
-      <img src="${DATA_URLS[item.spr]}" class="pixel" alt=""><strong>${item.name}</strong><span>${label}</span></button>`;
+    const badge = owned ? slot ? `Ô ${slot}` : `C${item.lv}` : '<i class="slot-lock" aria-hidden="true"></i>';
+    const label = owned ? slot ? `Đang dùng ô ${slot}` : `Cấp ${item.lv}` : 'Chưa mở';
+    const art = menuSprite(item.spr);
+    return `<button type="button" data-item="${item.id}" data-locked="${!owned}" aria-controls="armory-inspector"
+      aria-label="${item.name} · ${label}" title="${item.name}" aria-pressed="${cur.id === item.id}"
+      class="quiet-button menu-button inventory-slot">
+      ${art ? `<img src="${art}" class="pixel" alt="">` : ''}<span aria-hidden="true">${badge}</span></button>`;
   }).join('');
+  grid.scrollTop = scroll;
+  if (focusItem) grid.querySelector(`[data-item="${focusItem}"]`)?.focus({ preventScroll: true });
+  document.getElementById('armory-inspector').hidden = !cur;
+  document.getElementById('armory-empty').hidden = !!cur;
+  if (!cur) return;
+
   const owned = ownsItem(cur.id);
-  document.getElementById('insp-img').src = DATA_URLS[cur.spr];
+  const wornSlot = [1, 2].find(number => loadout[armoryTab + number] === cur.id);
+  const compareSlot = wornSlot === 1 ? 2 : 1;
+  const compare = itemFor(loadout[armoryTab + compareSlot]);
+  setItemImage('insp-img', cur);
   document.getElementById('insp-name').textContent = cur.name;
-  document.getElementById('insp-lv').textContent = owned ? `Cấp ${cur.lv}` : 'Chưa sở hữu';
-  const stats = weaponTab ? `Sát thương ${cur.dmg} · Tầm đánh ${cur.range}` : `Hồi chiêu ${cur.cd} giây`;
-  document.getElementById('insp-stat').textContent = `${stats}. ${EQUIPMENT_NOTES[cur.id]}`;
+  document.getElementById('insp-lv').textContent = !owned ? 'Chưa mở' : wornSlot ? `Đang dùng · Ô ${wornSlot} · Cấp ${cur.lv}` : `Cấp ${cur.lv}`;
+  document.getElementById('insp-compare').textContent = compare ? `So với ${compare.name} · Ô ${compareSlot}` : '';
+  const stats = weaponTab ? [['Sát thương', 'dmg'], ['Tầm đánh', 'range']] : [['Hồi chiêu (giây)', 'cd']];
+  document.getElementById('insp-stats').innerHTML = stats.map(([label, attr]) => {
+    const better = compare && (attr === 'cd' ? cur[attr] < compare[attr] : cur[attr] > compare[attr]);
+    const trend = !compare || cur[attr] === compare[attr] ? 'same' : better ? 'up' : 'down';
+    return `<div><dt>${label}</dt><dd data-trend="${trend}">${compare ? compare[attr] + ' → ' : ''}${cur[attr]}</dd></div>`;
+  }).join('');
+  document.getElementById('insp-stat').textContent = EQUIPMENT_NOTES[cur.id] ?? '';
   const stage = STAGES.find(entry => entry.contract?.item === cur.id);
-  document.getElementById('insp-source').hidden = owned || !stage;
-  if (stage) document.getElementById('insp-source').textContent = `Nhận qua nhiệm vụ “${stage.contract.title}” ở ải ${stage.index + 1}.`;
+  const source = document.getElementById('insp-source');
+  source.hidden = owned || !stage;
+  if (stage) source.textContent = `Ải ${stage.index + 1} · Nhiệm vụ “${stage.contract.title}”`;
+  document.getElementById('armory-actions').hidden = !owned;
   for (const [index, id] of ['equip-first', 'equip-second'].entries()) {
     const button = document.getElementById(id);
-    const slot = index + 1, equipped = loadout[armoryTab + slot] === cur.id;
-    button.disabled = !owned;
-    button.textContent = equipped ? `Đang lắp ô ${slot}` : `Lắp ô ${slot}`;
-    button.setAttribute('aria-pressed', String(equipped));
+    const slot = index + 1, equipped = wornSlot === slot;
+    button.disabled = equipped;
+    button.textContent = equipped ? `Đã gắn ô ${slot}` : `Gắn ô ${slot}`;
   }
+
   const upgrade = document.getElementById('upgrade-cost');
-  const status = document.getElementById('upgrade-status');
+  const maxed = cur.lv >= 10;
   const lacks = gold < upgradeGold(cur) || materials < cur.lv;
-  upgrade.hidden = !owned;
-  upgrade.disabled = lacks || cur.lv >= 10;
-  upgrade.textContent = cur.lv >= 10 ? 'Đã đạt cấp tối đa' : `Nâng cấp · ${upgradeGold(cur)} vàng + ${cur.lv} mảnh`;
-  status.hidden = !owned || !lacks || cur.lv >= 10;
-  if (!status.hidden) status.textContent = 'Thu thêm vàng hoặc mảnh Aether để nâng cấp.';
+  upgrade.disabled = lacks || maxed;
+  upgrade.textContent = maxed ? 'Tối đa' : 'Nâng cấp';
+  const cost = `${upgradeGold(cur)} vàng · ${cur.lv} mảnh`;
+  document.getElementById('upgrade-status').textContent = maxed ? 'Cấp 10' : lacks ? `Thiếu · ${cost}` : cost;
   const plan = FORGE_PLANS[cur.id];
   document.getElementById('forge-panel').hidden = !plan || !owned;
   if (plan && owned) {
@@ -470,13 +603,14 @@ function renderArmory() {
     toggle.hidden = !unlockedPlan;
     toggle.textContent = active ? 'Tháo cải tiến' : 'Lắp cải tiến';
   }
-
+  if (previousFocus?.matches('button:disabled')) {
+    grid.querySelector('[aria-pressed="true"]')?.focus();
+  }
 }
 function inspectItem(id) {
   inspectedId = id;
+  document.querySelector('.armory-detail').scrollTop = 0;
   renderArmory();
-  if (matchMedia('(max-width: 679px)').matches) document.getElementById('insp-name').focus();
-  else document.querySelector(`[data-item="${id}"]`)?.focus({ preventScroll: true });
 }
 function equipInspected(slot) {
   if (!ownsItem(inspectedId)) return toast('Trang bị chưa mở khóa.');
@@ -2722,6 +2856,13 @@ for (const type of ['dblclick', 'contextmenu', 'dragstart', 'auxclick', 'selects
 
 window.addEventListener('keydown', e => {
   if (portraitBlocked) return;
+  if (e.code === 'Escape') {
+    const openMenuDialog = menuDialogs.find(id => !document.getElementById(id).classList.contains('hidden'));
+    if (openMenuDialog) {
+      closeOverlay(openMenuDialog);
+      return;
+    }
+  }
   if (e.code === 'Escape' && !document.getElementById('chapter-intro').classList.contains('hidden')) {
     closeChapter();
     return;
@@ -2730,7 +2871,16 @@ window.addEventListener('keydown', e => {
     closeQuickSheet();
     return;
   }
-  if (!st?.run) return;
+  if (!st?.run) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Escape' && !e.repeat && menuScreen !== 'lobby') returnToLobby();
+    else if (e.key.startsWith('Arrow')) {
+      const scope = document.querySelector('.menu-overlay:not(.hidden), #chapter-intro:not(.hidden), #quick-sheet:not(.hidden)')
+        ?? document.getElementById('scr-' + menuScreen);
+      if (scope && moveMenuFocus(e.key, scope)) e.preventDefault();
+    }
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) {
     if (playable() && (e.ctrlKey || e.metaKey) && (zoomKeys.has(e.key) || zoomCodes.has(e.code))) {
       e.preventDefault();
@@ -2816,9 +2966,9 @@ Object.assign(window, {
   goScreen,
   startTrial,
   leaveCombat,
-  inspectItem,
   buyMaterials,
-  openChapter,
+  openContinue,
+  returnToLobby,
   closeChapter,
   beginChapter,
   advanceChapter,
@@ -2830,7 +2980,6 @@ Object.assign(window, {
   pickBuff,
   pickQuick,
   resumeGame,
-  selectStage,
   setArmoryTab,
   swapWeapon,
   toast,
@@ -2840,16 +2989,51 @@ Object.assign(window, {
   upgradeInspected,
 });
 
-document.getElementById('inventory-back').addEventListener('click', () => {
-  document.querySelector('#armory-grid [aria-pressed=true]')?.focus();
+document.getElementById('lobby-settings-button').addEventListener('click', () => openOverlay('lobby-settings'));
+document.getElementById('hero-details-button').addEventListener('click', () => openOverlay('hero-details'));
+for (const close of document.querySelectorAll('[data-close-menu]')) {
+  close.addEventListener('click', () => closeOverlay(close.dataset.closeMenu));
+}
+document.getElementById('chapter-list').addEventListener('click', event => {
+  const button = event.target.closest('[data-region]');
+  if (!button) return;
+  const first = Number(button.dataset.region) * STAGES_PER_ACT + 1;
+  mapStage = Math.min(first + STAGES_PER_ACT - 1, Math.max(first, nextCampaignStage()));
+  renderCampaign();
 });
-document.getElementById('show-locked').addEventListener('change', renderArmory);
+document.getElementById('stage-nodes').addEventListener('click', event => {
+  const button = event.target.closest('[data-stage]');
+  if (!button) return;
+  mapStage = Number(button.dataset.stage);
+  renderCampaign();
+});
+document.getElementById('stage-play').addEventListener('click', () => selectStage(mapStage));
+document.getElementById('armory-grid').addEventListener('click', event => {
+  const button = event.target.closest('[data-item]');
+  if (button) inspectItem(button.dataset.item);
+});
+document.getElementById('journal-tabs').addEventListener('click', event => {
+  const button = event.target.closest('[data-journal-tab]');
+  if (!button || journalTab === button.dataset.journalTab) return;
+  journalTab = button.dataset.journalTab;
+  selectedJournal = null;
+  document.getElementById('journal-list').scrollTop = 0;
+  renderJournal();
+});
+document.getElementById('journal-list').addEventListener('click', event => {
+  const button = event.target.closest('[data-journal-entry]');
+  if (!button) return;
+  selectedJournal = button.dataset.journalEntry;
+  renderJournal();
+});
+document.getElementById('journal-play').addEventListener('click', () => startTrial(selectedJournal));
 goScreen('lobby');
 refreshOrientation();
 loadHeroPoses(HEROES);
 loadGameArt(SPRITES, DATA_URLS)?.then(() => {
   renderLobby();
   hydrateStaticSprites();
-  if (!document.getElementById('scr-armory').classList.contains('hidden')) renderArmory();
-  if (!document.getElementById('scr-rank').classList.contains('hidden')) renderJournal();
+  if (menuScreen === 'stages') renderCampaign();
+  if (menuScreen === 'armory') renderArmory();
+  if (menuScreen === 'rank') renderJournal();
 });
