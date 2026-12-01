@@ -1,10 +1,10 @@
 const HEROES = [
-  { id: 'kael', spr: 'h_kael', name: 'KAEL', role: 'VANGUARD', hp: 160, spd: 4.2, atk: 1.15, glow: '#38BDF8' },
-  { id: 'vex', spr: 'h_vex', name: 'VEX', role: 'PHANTOM', hp: 115, spd: 5.2, atk: 1.05, glow: '#A855F7' },
-  { id: 'lyra', spr: 'h_lyra', name: 'LYRA', role: 'ARCANIST', hp: 130, spd: 4.5, atk: 1.0, glow: '#FACC15' },
-  { id: 'nera', spr: 'h_nera', name: 'NERA', role: 'WAVEKEEPER', hp: 143, spd: 4.6, atk: 1.03, glow: '#5ef2cb' },
-  { id: 'iona', spr: 'h_iona', name: 'IONA', role: 'PATHFINDER', hp: 122, spd: 5, atk: 1.07, glow: '#ffbd73' },
-  { id: 'soren', spr: 'h_soren', name: 'SOREN', role: 'GATEKEEPER', hp: 176, spd: 3.9, atk: 1.03, glow: '#a9bbff' }
+  { id: 'kael', spr: 'h_kael', name: 'KAEL', role: 'VANGUARD', hp: 160, spd: 3.55, atk: 1.15, glow: '#38BDF8' },
+  { id: 'vex', spr: 'h_vex', name: 'VEX', role: 'PHANTOM', hp: 115, spd: 4.25, atk: 1.05, glow: '#A855F7' },
+  { id: 'lyra', spr: 'h_lyra', name: 'LYRA', role: 'ARCANIST', hp: 130, spd: 3.8, atk: 1.0, glow: '#FACC15' },
+  { id: 'nera', spr: 'h_nera', name: 'NERA', role: 'WAVEKEEPER', hp: 143, spd: 3.9, atk: 1.03, glow: '#5ef2cb' },
+  { id: 'iona', spr: 'h_iona', name: 'IONA', role: 'PATHFINDER', hp: 122, spd: 4.15, atk: 1.07, glow: '#ffbd73' },
+  { id: 'soren', spr: 'h_soren', name: 'SOREN', role: 'GATEKEEPER', hp: 176, spd: 3.35, atk: 1.03, glow: '#a9bbff' }
 ];
 const WEAPONS = [
   { id: 'training', spr: 'w_training', name: 'Kiếm Tập Sự', starter: 'kael', lv: 1, dmg: 34, range: 78, cd: 20, type: 'melee', color: '#d9c499', rarity: 'border-amber-400/60' },

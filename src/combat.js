@@ -6,12 +6,12 @@ export const COMBO = [
 ];
 
 export const FOES = {
-  slime: { spr: 'm_slime', hp: 68, size: 30, speed: 1.78, reach: 49, damage: 14, windup: 22, recovery: 32, xp: 12 },
+  slime: { spr: 'm_slime', hp: 68, size: 30, speed: 2.35, reach: 49, damage: 14, windup: 22, recovery: 32, xp: 12, approachTicks: 9 },
   pressure: { name: 'Gác Van Đồng', spr: 'm_pressure', tint: 'sepia(.5)', hp: 246, size: 49, speed: 1.42, reach: 170, damage: 20, windup: 50, recovery: 64, xp: 40 },
-  guard: { spr: 'm_skel', hp: 105, size: 34, speed: 1.47, reach: 74, damage: 20, windup: 31, recovery: 49, xp: 20 },
+  guard: { spr: 'm_skel', hp: 105, size: 34, speed: 2.5, reach: 74, damage: 20, windup: 31, recovery: 49, xp: 20, approachTicks: 12 },
   caster: { attackStyle: 'shot', spr: 'm_caster', hp: 62, size: 30, speed: 1.2, reach: 275, damage: 16, windup: 34, recovery: 50, xp: 18 },
   boss: { name: 'Hộ Vệ Trạm Phong Ấn', attackStyle: 'charge', spr: 'm_boss', hp: 465, size: 64, speed: 1.55, reach: 220, damage: 28, windup: 44, recovery: 65, xp: 45 },
-  hound: { spr: 'm_hound', hp: 49, size: 25, speed: 2.7, reach: 125, damage: 16, windup: 25, recovery: 42, xp: 15, attackStyle: 'charge', tint: 'hue-rotate(295deg)' },
+  hound: { spr: 'm_hound', hp: 49, size: 25, speed: 4.9, reach: 125, damage: 16, windup: 25, recovery: 42, xp: 15, attackStyle: 'charge', tint: 'hue-rotate(295deg)' },
   sniper: { spr: 'm_sniper', hp: 74, size: 31, speed: 1.12, reach: 345, damage: 23, windup: 43, recovery: 59, xp: 23, attackStyle: 'shot', tint: 'hue-rotate(35deg)' },
   spore: { spr: 'm_spore', hp: 81, size: 33, speed: 1.12, reach: 205, damage: 16, windup: 36, recovery: 63, xp: 21, attackStyle: 'pool', tint: 'hue-rotate(55deg)' },
   mender: { spr: 'm_mender', hp: 82, size: 29, speed: 1.27, reach: 230, damage: 8, windup: 44, recovery: 90, xp: 25, attackStyle: 'heal', tint: 'hue-rotate(110deg) saturate(2.4)' },
@@ -65,6 +65,7 @@ export function enemyAttackSpec(enemy) {
   const punishment = tuning.punishment ?? 0;
   return {
     ...tuning, style, phase, punishment,
+    approachTicks: style === 'sweep' ? (enemy.approachTicks ?? 0) : 0,
     reach: style === 'charge' && enemy.kind === 'hound' ? 142 :
       enemy.kind === 'pressure' ? Math.min(tuning.reach, style === 'charge' ? 167 : 103) : tuning.reach,
     duration: Math.max(26, enemy.windup - Math.max(0, phase - 1) * 4),

@@ -1726,6 +1726,8 @@ function detectsPatrol(enemy, p) {
   const end = traceWorld(enemy, Math.atan2(p.y - enemy.y, p.x - enemy.x), distance, st.arena.props, 4);
   return Math.hypot(end.x - p.x, end.y - p.y) < 15;
 }
+const ENEMY_AIM_LEAD = { shot: 10, volley: 8, pool: 9, bomb: 8, echo: 7, charge: 8 };
+
 function stepEnemy(e, p) {
   e.flash = Math.max(0, e.flash - 1);
   if (st.water.some(zone => !zone.dry && Math.hypot(e.x - zone.x, e.y - zone.y) <= zone.radius)) e.wetUntil = st.tick + 76;
@@ -1772,7 +1774,16 @@ function stepEnemy(e, p) {
   }
   if (e.attack) {
     const attack = e.attack;
-    if (--attack.time > 0) return;
+    if (--attack.time > 0) {
+      // At the end of the approach the origin and direction stay fixed for the dodge window.
+      if (attack.duration - attack.time <= attack.approachTicks) {
+        const angle = Math.atan2(p.y - e.y, p.x - e.x);
+        const speed = Math.min((e.slow > 0 ? .45 : 1) * e.speed * .92, Math.max(0, distance - 24));
+        attack.angle = e.facing = angle;
+        moveInWorld(e, Math.cos(angle) * speed, Math.sin(angle) * speed, st.arena.props);
+      }
+      return;
+    }
     e.attack = null;
     e.cd = attack.recovery;
     e.exposed = attack.style === 'charge' ? 0 : attack.punishment;
@@ -1797,9 +1808,13 @@ function stepEnemy(e, p) {
   const soloSupport = rawSpec.support && !allies.length;
   const spec = soloSupport ? { style: 'sweep', reach: 50, duration: 33, recovery: 45, punishment: 0 } : rawSpec;
   const target = spec.support ? supportTarget(e, allies) : null;
-  if (!e.cd && !e.guardBreak && combatSlot(e, spec, allies) && (spec.support ? target : distance <= spec.reach)) {
-    const lead = e.kind === 'sniper' ? 14 : spec.style === 'pool' ? 9 : 0;
-    const aim = { x: p.x + (p.moveX || 0) * lead, y: p.y + (p.moveY || 0) * lead };
+  const engageRange = e.kind === 'hound' ? 104 : spec.reach;
+  if (!e.cd && !e.guardBreak && combatSlot(e, spec, allies) && (spec.support ? target : distance <= engageRange)) {
+    const vx = p.moveX || 0, vy = p.moveY || 0;
+    const lead = e.kind === 'sniper' ? 14 : ENEMY_AIM_LEAD[spec.style] ?? 0;
+    const pace = Math.hypot(vx, vy);
+    const prediction = pace > p.spd ? lead * p.spd / pace : lead;
+    const aim = { x: p.x + vx * prediction, y: p.y + vy * prediction };
     const angle = Math.atan2(aim.y - e.y, aim.x - e.x);
     const targeted = ['pool', 'bomb', 'echo'].includes(spec.style);
     let end = targeted ? aim : { x: e.x, y: e.y };
@@ -1816,12 +1831,12 @@ function stepEnemy(e, p) {
   }
   if (e.exposed > 0 || e.cd > e.recovery / 2 || e.guardBreak > 42) return;
   const ranged = !soloSupport && (rawSpec.support || ['shot', 'pool', 'bomb'].includes(e.attackStyle));
-  const flank = e.kind === 'hound' || ranged;
+  const flank = (e.kind === 'hound' && distance < engageRange) || ranged;
   const comfort = rawSpec.support ? 126 : e.kind === 'sniper' ? 172 : 118;
   const approach = ranged ? (distance < comfort ? -1 : distance > e.reach * .79 ? 1 : 0)
     : Number(distance > (e.kind === 'guard' ? 62 : 31));
   const speed = e.speed * (e.slow > 0 ? .45 : 1);
-  const side = flank && distance < 345 ? e.side * (e.kind === 'hound' ? .81 : .52) : 0;
+  const side = flank && distance < 345 ? e.side * (e.kind === 'hound' ? .5 : .52) : 0;
   let dx = Math.cos(face) * approach - Math.sin(face) * side;
   let dy = Math.sin(face) * approach + Math.cos(face) * side;
   for (const ally of allies) {
