@@ -16,7 +16,7 @@ export function readAudioSettings(profile) {
 let levels = DEFAULTS;
 let ctx, master, musicBus, fxBus, noise;
 let scene, active, timer;
-let visible = true, ducked = false, resuming = false;
+let visible = true, ducked = false;
 let playingVoices = 0;
 const lastEffect = new Map();
 
@@ -26,7 +26,10 @@ function slide(param, target, now, seconds = .12) {
 }
 
 function createAudio(Audio) {
+  stopMusic();
   ctx = new Audio();
+  playingVoices = 0;
+  lastEffect.clear();
   master = ctx.createGain();
   musicBus = ctx.createGain();
   fxBus = ctx.createGain();
@@ -46,24 +49,22 @@ function createAudio(Audio) {
   ctx.onstatechange = reconcile;
 }
 
-export function unlockAudio() {
-  if (!visible || (!levels.music && !levels.effects) || resuming) return;
+export async function unlockAudio() {
+  if (!visible || (!levels.music && !levels.effects)) return false;
   try {
     const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-    if (!ctx && !Audio) return;
-    if (!ctx) createAudio(Audio);
-    if (ctx.state === 'running') {
-      if (!timer) reconcile();
-      return;
+    if (!ctx || ctx.state === 'closed') {
+      if (!Audio) return false;
+      createAudio(Audio);
     }
-    if (ctx.state === 'closed') return;
-    resuming = true;
-    ctx.resume().catch(() => {}).finally(() => {
-      resuming = false;
-      reconcile();
-    });
+    const context = ctx;
+    // A resume without user activation may stay pending. A later gesture must
+    // be able to call resume again while the browser grants activation.
+    if (context.state !== 'running') await context.resume();
+    reconcile();
+    return visible && context === ctx && context.state === 'running';
   } catch {
-    resuming = false;
+    return false;
   }
 }
 
@@ -79,9 +80,11 @@ export function duckMusic(below) {
   if (ctx) slide(musicBus.gain, levels.music / 100 * (below ? .45 : 1), ctx.currentTime);
 }
 export function setAudioVisible(show) {
+  const returning = show && !visible;
   visible = show;
   if (ctx) slide(master.gain, show ? .75 : 0, ctx.currentTime, .03);
   reconcile();
+  if (returning && ctx && ctx.state !== 'running' && ctx.state !== 'closed') unlockAudio();
 }
 export function setMusic(cue) {
   const key = [cue.screen, cue.chapter, cue.trial, cue.boss, cue.phase].join('/');
@@ -93,6 +96,7 @@ export function setMusic(cue) {
 
 function voice(output, at, wave, from, to, duration, level, attack = .012, sustain = 0) {
   if (playingVoices >= 52) return;
+  const context = ctx;
   const envelope = ctx.createGain();
   let source, filter;
   if (wave === 'noise') {
@@ -119,7 +123,7 @@ function voice(output, at, wave, from, to, duration, level, attack = .012, susta
   envelope.gain.exponentialRampToValueAtTime(FLOOR, at + duration);
   playingVoices++;
   source.onended = () => {
-    playingVoices--;
+    if (context === ctx) playingVoices--;
     source.disconnect();
     filter?.disconnect();
     envelope.disconnect();

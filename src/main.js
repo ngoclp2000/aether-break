@@ -2796,6 +2796,8 @@ document.getElementById('combat-actions').addEventListener('pointerdown', event 
   if (playable() && !aimPress) st.touchInput = event.pointerType === 'touch';
 });
 const volumeInputs = {};
+const audioTestStatus = document.getElementById('test-audio-status');
+let audioTestRequest = 0;
 for (const category of ['music', 'effects']) {
   volumeInputs[category] = ['lobby', 'combat'].map(prefix => document.getElementById(`${prefix}-volume-${category}`));
   for (const slider of volumeInputs[category]) {
@@ -2804,26 +2806,52 @@ for (const category of ['music', 'effects']) {
       audioSettings[category] = Number(slider.value);
       for (const linked of volumeInputs[category]) linked.value = slider.value;
       configureAudio(audioSettings);
-      unlockAudio();
+      audioTestRequest++;
+      audioTestStatus.textContent = '';
     };
     slider.addEventListener('input', presentVolume);
-    slider.addEventListener('change', () => {
+    slider.addEventListener('change', async () => {
       presentVolume();
       saveProfile();
-      if (category === 'effects') playSound('ui', 'click');
+      if (await unlockAudio() && category === 'effects') playSound('ui', 'click');
     });
   }
 }
 configureAudio(audioSettings);
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) {
-  window.addEventListener(type, event => {
+  window.addEventListener(type, async event => {
     if (!event.isTrusted) return;
-    unlockAudio();
-    if (type === 'click' && event.target.closest?.('button:not(:disabled), summary') && !event.target.closest('#combat-actions')) {
+    if (type === 'pointerdown' && event.pointerType !== 'mouse') return;
+    if (type === 'pointerup' && event.pointerType === 'mouse') return;
+    if (type === 'keydown' && (event.repeat || event.key === 'Escape' || event.ctrlKey || event.metaKey || event.altKey)) return;
+    const button = type === 'click' && event.target.closest?.('button:not(:disabled), summary');
+    if (button?.id === 'test-audio') return;
+    const ready = await unlockAudio();
+    if (ready && button && !button.closest('#combat-actions')) {
       playSound('ui', 'click');
     }
   }, true);
 }
+
+document.getElementById('test-audio').addEventListener('click', async () => {
+  const request = ++audioTestRequest;
+  if (!audioSettings.music && !audioSettings.effects) {
+    audioTestStatus.textContent = 'Tăng âm lượng nhạc nền hoặc hiệu ứng để thử.';
+    return;
+  }
+  audioTestStatus.textContent = 'Đang thử âm thanh…';
+  let timeout;
+  const ready = await Promise.race([
+    unlockAudio(),
+    new Promise(resolve => { timeout = setTimeout(resolve, 1500, false); }),
+  ]);
+  clearTimeout(timeout);
+  if (request !== audioTestRequest) return;
+  if (ready) playSound('ui', 'accept');
+  audioTestStatus.textContent = ready
+    ? audioSettings.effects ? 'Đã phát âm thử.' : 'Đang phát nhạc nền.'
+    : 'Trình duyệt chưa cho phát âm thanh.';
+});
 
 document.getElementById('touch-aim').addEventListener('change', event => {
   touchAssist = event.target.checked;
