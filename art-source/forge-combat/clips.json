@@ -1,0 +1,168 @@
+{
+  "schema": "generate2dsprite.animation_clips.v2",
+  "art_source": "host_image",
+  "pixel_art": true,
+  "sampling": "nearest",
+  "anchor_px": [
+    32,
+    60
+  ],
+  "frames": [
+    {
+      "name": "slime-idle",
+      "file": "frames/slime-idle.png"
+    },
+    {
+      "name": "slime-wind",
+      "file": "frames/slime-wind.png"
+    },
+    {
+      "name": "slime-hit",
+      "file": "frames/slime-hit.png"
+    },
+    {
+      "name": "pressure-idle",
+      "file": "frames/pressure-idle.png"
+    },
+    {
+      "name": "pressure-guard",
+      "file": "frames/pressure-guard.png"
+    },
+    {
+      "name": "pressure-wind",
+      "file": "frames/pressure-wind.png"
+    },
+    {
+      "name": "pressure-hit",
+      "file": "frames/pressure-hit.png"
+    },
+    {
+      "name": "slime-splash-0",
+      "file": "frames/slime-splash-0.png"
+    },
+    {
+      "name": "slime-splash-1",
+      "file": "frames/slime-splash-1.png"
+    },
+    {
+      "name": "slime-splash-2",
+      "file": "frames/slime-splash-2.png"
+    },
+    {
+      "name": "pressure-spark-0",
+      "file": "frames/pressure-spark-0.png"
+    },
+    {
+      "name": "pressure-spark-1",
+      "file": "frames/pressure-spark-1.png"
+    },
+    {
+      "name": "pressure-spark-2",
+      "file": "frames/pressure-spark-2.png"
+    }
+  ],
+  "clips": {
+    "slime-tell": {
+      "frames": [
+        "slime-idle",
+        "slime-wind"
+      ],
+      "ticks": [
+        8,
+        18
+      ],
+      "loop_policy": "oneshot",
+      "role": "enemy"
+    },
+    "slime-release": {
+      "frames": [
+        "slime-hit",
+        "slime-wind"
+      ],
+      "ticks": [
+        6,
+        6
+      ],
+      "loop_policy": "oneshot",
+      "role": "enemy"
+    },
+    "slime-impact": {
+      "frames": [
+        "slime-splash-0",
+        "slime-splash-1",
+        "slime-splash-2"
+      ],
+      "ticks": [
+        4,
+        5,
+        6
+      ],
+      "loop_policy": "oneshot",
+      "role": "fx",
+      "events": [
+        {
+          "at": 0,
+          "name": "impact"
+        }
+      ]
+    },
+    "pressure-guard": {
+      "frames": [
+        "pressure-guard"
+      ],
+      "ticks": [
+        12
+      ],
+      "loop_policy": "oneshot",
+      "role": "enemy"
+    },
+    "pressure-tell": {
+      "frames": [
+        "pressure-idle",
+        "pressure-guard",
+        "pressure-wind"
+      ],
+      "ticks": [
+        10,
+        10,
+        30
+      ],
+      "loop_policy": "oneshot",
+      "role": "enemy"
+    },
+    "pressure-release": {
+      "frames": [
+        "pressure-hit",
+        "pressure-wind",
+        "pressure-idle"
+      ],
+      "ticks": [
+        7,
+        6,
+        5
+      ],
+      "loop_policy": "oneshot",
+      "role": "enemy"
+    },
+    "pressure-impact": {
+      "frames": [
+        "pressure-spark-0",
+        "pressure-spark-1",
+        "pressure-spark-2"
+      ],
+      "ticks": [
+        4,
+        5,
+        7
+      ],
+      "loop_policy": "oneshot",
+      "role": "fx",
+      "events": [
+        {
+          "at": 0,
+          "name": "impact"
+        }
+      ]
+    }
+  }
+}

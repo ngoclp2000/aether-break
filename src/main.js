@@ -2,6 +2,7 @@ import './styles.css';
 import { SPRITES, DATA_URLS } from './sprites.js';
 import { loadGameArt, loadHeroPoses, LOADED_ACTORS } from './art-library.js';
 import { drawActor, heroPose, STRIDE } from './actor-art.js';
+import { addForgeImpact, drawForgeImpact, forgeEnemyPose, noteEnemyRelease } from './forge-combat.js';
 import { openOverlay, closeOverlay, closeActiveOverlay } from './overlays.js';
 import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
@@ -582,7 +583,7 @@ function startBattle(startStage = 1, trialId) {
     camps: arena.camps.map(camp => ({ ...camp, clear: false })),
     fauna: arena.fauna.map(animal => ({ ...animal })), tick: 0, bossReady: false, shake: 0, combo: 0, comboT: 0,
     p: { ...arena.region.start, hp: maxHp, maxHp, spd: h.spd, atkMult: h.atk, hero: h, slot: 1, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, s1Cd: 0, s2Cd: 0, ult: 0, inv: 0, fx: trial ? 0 : 1, fy: -1 },
-    enemies: [], proj: [], slashes: [], texts: [], fields: [], impacts: [], bursts: [], sigPulses: [],
+    enemies: [], proj: [], slashes: [], texts: [], fields: [], impacts: [], bursts: [], sigPulses: [], forgeImpacts: [],
     xp: 0, level: 1, goal: 32, kills: 0, draft: false, frozen: 0,
     stance: h.id === 'kael' ? stance : null,
     blessings: new Set(), draftOptions: [], pauseMenu: false,
@@ -740,7 +741,7 @@ function retryPressureBoss() {
   Object.assign(st, {
     run: true, paused: false, level: checkpoint.level, xp: checkpoint.xp, goal: checkpoint.goal,
     blessings: new Set(checkpoint.blessings), kills: 0, pressureDefeated: false, shake: 0, combo: 0, comboT: 0, frozen: 0,
-    proj: [], slashes: [], texts: [], fields: [], impacts: [], bursts: [], sigPulses: [], lastHit: null,
+    proj: [], slashes: [], texts: [], fields: [], impacts: [], bursts: [], sigPulses: [], forgeImpacts: [], lastHit: null,
   });
   lastFrame = null;
   accumulated = 0;
@@ -1633,6 +1634,8 @@ const ENEMY_WARD_DURATION = 170;
 
 function resolveEnemyAttack(e, p, attack) {
   const { style, angle, end, reach, rage } = attack;
+  noteEnemyRelease(e, st.tick);
+  if (style !== 'charge') addForgeImpact(st.forgeImpacts, e, st.tick, attack);
   playSound('enemy', style, { source: e, listener: p, pitch: e.boss ? .8 : 1, scale: e.boss ? 1.25 : .82 });
   const zones = attackZones(e, attack);
   if (zones.length) {
@@ -1711,6 +1714,8 @@ function stepCharge(enemy, p) {
   if (--movement.time === 0) {
     enemy.travel = null;
     enemy.exposed = enemy.boss ? 43 : 34;
+    noteEnemyRelease(enemy, st.tick);
+    addForgeImpact(st.forgeImpacts, enemy, st.tick);
   }
 }
 
@@ -1989,6 +1994,7 @@ function advanceChapter() {
     st.proj = [];
     st.fields = [];
     st.impacts = [];
+    st.forgeImpacts = [];
     st.sigPulses = [];
     lastFrame = null;
     accumulated = 0;
@@ -2080,6 +2086,7 @@ function stepBattle() {
   st.enemies = st.enemies.filter(e => e.hp > 0);
   updateObjectives();
   st.slashes = st.slashes.filter(s => --s.life > 0);
+  st.forgeImpacts = st.forgeImpacts.filter(effect => st.tick - effect.start < effect.clip.ticks);
   st.texts = st.texts.filter(t => { t.y -= .65; return --t.life > 0; });
   if (st.trial) {
     const result = trialOutcome(st.trial, st.tick, st.enemies, p.hp);
@@ -2171,6 +2178,9 @@ function drawCombat() {
   const portals = availablePortals();
   drawDistrictEffects(ctx, camera, st.arena.scene, q, tick, sceneNotes.has(st.chapter), q.chosenRoute ?? st.pumpRoute);
   drawDiscoveryTrail(ctx, camera, st.discovery, tick, layers);
+  for (const effect of st.forgeImpacts) {
+    if (inView(effect, camera)) drawForgeImpact(ctx, effect, st.tick, motion.matches);
+  }
   if (!st.trial) {
     for (const portal of portals) if (inView(portal, camera)) drawPortal(ctx, portal, motion.matches ? 0 : st.tick);
     if (q.expedition?.goal === 'extraction' && inView(st.arena.region.boss, camera)) {
@@ -2234,11 +2244,12 @@ function drawCombat() {
       const e = enemy;
       const filter = e.flash > 0 ? 'brightness(1.65)'
         : e.slow > 0 ? 'sepia(.45) hue-rotate(145deg)' : LOADED_ACTORS.has(e.spr) ? '' : e.tint ?? '';
-      const lean = e.attack && tick ? Math.cos(e.attack.angle) * -.1 : 0;
+      const pose = forgeEnemyPose(e, st.tick, guardRaised(e), motion.matches);
+      const lean = !pose && e.attack && tick ? Math.cos(e.attack.angle) * -.1 : 0;
       ctx.save();
       if (e.attack?.style === 'burrow' && e.attack.time < e.attack.duration - 9) ctx.globalAlpha = .34;
-      drawActor(ctx, SPRITES[e.spr], e, Math.round(e.size * 1.33), {
-        facing: e.facing, tick: tick ? tick + Math.round(e.homeY % 13) : 0,
+      drawActor(ctx, pose ?? SPRITES[e.spr], e, Math.round(e.size * 1.33), {
+        facing: e.facing, tick: !pose && tick ? tick + Math.round(e.homeY % 13) : 0,
         motion: e.visualMoving, lean, filter,
       });
       ctx.restore();

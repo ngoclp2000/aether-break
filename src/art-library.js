@@ -1,6 +1,7 @@
 export const SCENERY = {};
 export const LOADED_ACTORS = new Set();
 export const HERO_POSES = {};
+export const FORGE_FRAMES = {};
 
 const root = (import.meta.env?.BASE_URL ?? './') + 'art/';
 
@@ -43,6 +44,7 @@ export function loadGameArt(sprites, thumbnails) {
       else SCENERY[key] = frame;
     }),
     ...['props', 'utility', 'district'].map(group => loadAtlas(group, scenery)),
+    loadAtlas('forge-combat', (key, frame) => { FORGE_FRAMES[key] = frame; }),
   ]);
 }
 

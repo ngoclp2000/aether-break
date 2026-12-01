@@ -77,6 +77,20 @@ Hai nhóm công trình mới là `utility` và `district`. Danh mục và ghi ch
 
 [Agent Sprite Forge](https://github.com/0x0funky/agent-sprite-forge) có thể chuẩn bị hướng nhìn, dáng và clip động tác từ một sprite gốc. Để đóng file PNG atlas trong suốt của Forge, đặt `keys` theo tên khung Aether Break cần, điền `grid` hoặc `boxes` theo vị trí khung xuất ra, rồi chạy `pack-art.py` với `--transparent`. Chọn `frame` bằng kích thước ô nguồn và `padding: 0` để giữ nguyên điểm đặt chân và bảng màu. Thời lượng và mốc sự kiện trong `animation.json` của Forge cần ánh xạ vào hệ thống animation của game nếu dùng cho đòn đánh hoặc chiêu mới.
 
+### Bộ sprite combat từ Agent Sprite Forge
+
+Slime và Gác Van Đồng dùng các dáng tĩnh tạo bằng ImageGen dựa trên sprite gốc của game. Agent Sprite Forge tách nền bằng `generate2dsprite.py`, căn điểm chạm đất bằng `scale_frames.py`, áp bảng màu chung theo nhóm bằng `palette_tool.py` và xuất clip bằng `build_animation_clips.py`. Bộ này có 13 khung, gồm 5 dáng mới, 6 khung hiệu ứng và 2 dáng gốc. Game lấy nhịp chuẩn bị từ trạng thái ra đòn, hiện khung tung đòn lúc đòn được giải quyết và hiện tia đồng khi kết thúc cú lao.
+
+Nguồn đã căn khung nằm trong `art-source/forge-combat/`. Để đóng lại atlas từ nguồn này, dùng Agent Sprite Forge tại commit `25203d03900b46b444bdd72a75768c33d1895ad6`, Python 3.10 trở lên, NumPy, Pillow và SciPy. Thay `FORGE` bằng đường dẫn checkout và `OUTPUT` bằng thư mục xuất mới.
+
+```bash
+python "$FORGE/skills/generate2dsprite/scripts/build_animation_clips.py" \
+  --manifest art-source/forge-combat/clips.json --output-dir "$OUTPUT" --strict
+python scripts/import-forge-combat.py "$FORGE" "$OUTPUT"
+```
+
+Script nhập gọi tiếp `assemble_frames.py` của Forge, kiểm tra WebP giữ nguyên pixel và ghi lại revision cùng mã băm khung trong `public/art/forge-combat-source.json`.
+
 ## Mã nguồn
 
 - `src/campaign.js` chứa sáu hồi, hội thoại và kết thúc. `src/stages.js` chứa 48 ải, mục tiêu, đội hình và nhiệm vụ trang bị.
