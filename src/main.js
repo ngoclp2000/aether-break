@@ -17,6 +17,7 @@ import { FIRST_SKILL_STAGE, CELLS_STAGE, PRESSURE_STAGE } from './early-expediti
 import { defeatFeedback } from './combat-feedback.js';
 import { configureAudio, duckMusic, playSound, readAudioSettings, setAudioVisible, setMusic, unlockAudio } from './game-audio.js';
 import { TRIALS, readTrialMedals, trialOpen, trialOutcome, trialTime } from './trials.js';
+import { isPhone, landscapeView } from './orientation.js';
 import { makeQuest } from './quests.js';
 import { guideLines, fieldHint } from './quest-dialogue.js';
 import { EXPEDITIONS, COURIER_RESCUE, COURIER_RETURN, missionOutcome, stageDevices, waterZones } from './expedition.js';
@@ -514,6 +515,9 @@ const minimap = document.getElementById('minimap').getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let st = null, raf = null, atkHold = false;
+const portrait = matchMedia('(orientation: portrait)');
+const coarse = matchMedia('(pointer: coarse)');
+let portraitBlocked = false, phoneLandscape = false, orientationFocus;
 const keys = {}, joy = { active: false, vx: 0, vy: 0, sx: 0, sy: 0 };
 
 function startBattle(startStage = 1, trialId) {
@@ -1085,7 +1089,7 @@ function updateEscort() {
 
 function curW() { return st.trial?.loanWeapon ?? itemFor(loadout['w' + st.p.slot]); }
 function skillInSlot(slot) { return st.trial ? (slot === 1 ? st.trial.loanSkill : null) : itemFor(loadout['s' + slot]); }
-function playable() { return st?.run && !st.paused; }
+function playable() { return st?.run && !st.paused && !portraitBlocked; }
 function swapWeapon() {
   if (!playable() || st.trial || st.p.action || !loadout.w2) return;
   st.p.slot = 3 - st.p.slot;
@@ -2059,17 +2063,23 @@ function loop(now) {
     accumulated -= tickMs;
     if (playable()) stepBattle();
   }
-  if (playable()) syncBattleMusic();
-  drawCombat();
-  updateCombatHUD();
+  if (!portraitBlocked) {
+    if (playable()) syncBattleMusic();
+    drawCombat();
+    updateCombatHUD();
+  }
   if (st.run) raf = requestAnimationFrame(loop);
 }
 
 function drawCombat() {
+  const { map } = st.arena;
+  const view = phoneLandscape ? landscapeView(canvas.clientWidth, canvas.clientHeight, map, VIEW) : VIEW;
+  if (canvas.width !== view.width) canvas.width = view.width;
+  if (canvas.height !== view.height) canvas.height = view.height;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  const camera = cameraFor(st.p, st.arena.map);
-  ctx.drawImage(st.arena.map, camera.x, camera.y, VIEW.width, VIEW.height, 0, 0, VIEW.width, VIEW.height);
+  const camera = cameraFor(st.p, map, view);
+  ctx.drawImage(map, camera.x, camera.y, view.width, view.height, 0, 0, view.width, view.height);
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
   if (!motion.matches && st.shake > 0.4) ctx.translate((Math.random()-.5)*st.shake, (Math.random()-.5)*st.shake);
@@ -2566,6 +2576,7 @@ for (const type of ['dblclick', 'contextmenu', 'dragstart', 'auxclick', 'selects
 }
 
 window.addEventListener('keydown', e => {
+  if (portraitBlocked) return;
   if (e.code === 'Escape' && !document.getElementById('chapter-intro').classList.contains('hidden')) {
     closeChapter();
     return;
@@ -2605,12 +2616,50 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys[e.code] = false);
 window.addEventListener('blur', releaseInputs);
+function refreshOrientation() {
+  const phone = isPhone({
+    userAgent: navigator.userAgent,
+    mobile: navigator.userAgentData?.mobile,
+    coarse: coarse.matches,
+    shortEdge: Math.min(globalThis.screen?.width ?? Infinity, globalThis.screen?.height ?? Infinity),
+  });
+  const blocked = phone && portrait.matches;
+  phoneLandscape = phone && !blocked;
+  document.documentElement?.classList.toggle('phone-landscape', phoneLandscape);
+  if (blocked === portraitBlocked) return;
+  portraitBlocked = blocked;
+  const cover = document.getElementById('rotate-screen');
+  const frame = document.getElementById('phone-frame');
+  cover.hidden = !blocked;
+  frame.inert = blocked;
+  const skip = document.querySelector('.skip-link');
+  if (skip) skip.hidden = blocked;
+  if (blocked) {
+    orientationFocus = document.activeElement;
+    releaseInputs();
+    cover.focus({ preventScroll: true });
+  } else {
+    if (orientationFocus?.isConnected && orientationFocus !== document.body) {
+      orientationFocus.focus({ preventScroll: true });
+    } else if (st?.run) canvas.focus({ preventScroll: true });
+    orientationFocus = null;
+  }
+  setAudioVisible(!blocked && !document.hidden);
+}
+for (const query of [portrait, coarse]) {
+  if (query.addEventListener) query.addEventListener('change', refreshOrientation);
+  else query.addListener?.(refreshOrientation);
+}
+window.addEventListener('resize', refreshOrientation);
 document.addEventListener('visibilitychange', () => {
-  setAudioVisible(!document.hidden);
+  setAudioVisible(!document.hidden && !portraitBlocked);
   if (document.hidden) releaseInputs();
 });
 window.addEventListener('pagehide', () => setAudioVisible(false));
-window.addEventListener('pageshow', () => setAudioVisible(!document.hidden));
+window.addEventListener('pageshow', () => {
+  refreshOrientation();
+  setAudioVisible(!document.hidden && !portraitBlocked);
+});
 
 // Handlers shared by the template and its dynamically rendered controls.
 Object.assign(window, {
@@ -2651,3 +2700,4 @@ document.getElementById('inventory-back').addEventListener('click', () => {
 });
 document.getElementById('show-locked').addEventListener('change', renderArmory);
 goScreen('lobby');
+refreshOrientation();

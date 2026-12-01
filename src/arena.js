@@ -288,16 +288,17 @@ export function createArena(chapter, landmarks = []) {
   return { map, decoration, props, fauna, camps, region };
 }
 
-export function cameraFor(actor, bounds = WORLD) {
+export function cameraFor(actor, bounds = WORLD, view = VIEW) {
   return {
-    x: Math.round(clamp(actor.x - VIEW.width / 2, 0, bounds.width - VIEW.width)),
-    y: Math.round(clamp(actor.y - VIEW.height / 2, 0, bounds.height - VIEW.height)),
+    ...view,
+    x: Math.round(clamp(actor.x - view.width / 2, 0, bounds.width - view.width)),
+    y: Math.round(clamp(actor.y - view.height / 2, 0, bounds.height - view.height)),
   };
 }
 
 export function inView(point, camera, margin = 145) {
-  return point.x >= camera.x - margin && point.x <= camera.x + VIEW.width + margin &&
-    point.y >= camera.y - margin && point.y <= camera.y + VIEW.height + margin;
+  return point.x >= camera.x - margin && point.x <= camera.x + (camera.width ?? VIEW.width) + margin &&
+    point.y >= camera.y - margin && point.y <= camera.y + (camera.height ?? VIEW.height) + margin;
 }
 
 export function canStand(x, y, props, radius = 10) {
@@ -399,7 +400,7 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
     ctx.stroke();
   }
   ctx.strokeStyle = '#677c8a';
-  ctx.strokeRect(x(camera.x), y(camera.y), VIEW.width / WORLD.width * 80, VIEW.height / WORLD.height * 88);
+  ctx.strokeRect(x(camera.x), y(camera.y), (camera.width ?? VIEW.width) / WORLD.width * 80, (camera.height ?? VIEW.height) / WORLD.height * 88);
   for (const camp of camps) rect(x(camp.x) - 2, y(camp.y) - 2, 4, 4, camp.clear ? '#678a81' : '#f99a71');
   if (!quest.expedition || ['duel', 'boss', 'extraction'].includes(quest.expedition.goal)) {
     const exit = quest.expedition?.goal === 'extraction' && quest.phase === 'return';
