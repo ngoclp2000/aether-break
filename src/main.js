@@ -808,12 +808,11 @@ function startBattle(startStage = 1, trialId, guide = false) {
   const courier = startStage === COURIER_RETURN && rescues.has(COURIER_RESCUE)
     ? { x: quest.guide.x, y: quest.guide.y - 118, label: 'Nhờ Vân chỉ lối bờ đông', used: false }
     : null;
-  const arena = trial ? createTrialArena(trial) : createArena(startStage - 1, [...landmarks, ...devices, ...(courier ? [courier] : [])], discovery);
-  for (const rack of devices.filter(device => device.kind === 'rack')) arena.props.push(rack.barrier);
   for (const gate of devices.filter(device => device.kind === 'gate')) {
     gate.barrier = { x: gate.x - 76, y: gate.y - 12, width: 152, height: 24, landmark: true };
-    arena.props.push(gate.barrier);
   }
+  const arena = trial ? createTrialArena(trial)
+    : createArena(startStage - 1, [...landmarks, ...devices, ...(courier ? [courier] : [])], discovery, water);
   layoutDiscovery(discovery, quest.guide, arena.props);
   st = {
     run: true, paused: false, tour: guide && !trial && startStage === FIRST_SKILL_STAGE ? { walked: 0, casted: false } : null, chapter: startStage, trial, arena, quest, discovery, devices, water, courier, mechanic: field.mechanic, pumpRoute, questDialog: false, touchInput: false,

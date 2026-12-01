@@ -7,17 +7,6 @@ const MATERIALS = [
   ['#232f38','#394953','#2f3e47','#19262e','#627b73','plate'],
 ];
 
-const styles = [
-  ['crystal','rubble','crates','barrels','drain','lantern'],
-  ['shelf','crates','shelf','lantern','barrels','rubble'],
-  ['pipes','fungus','fungus','rubble','drain','lantern'],
-  ['tree','crates','lantern','tree','barrels','rubble'],
-  ['willow','barrels','crates','tree','willow','lantern'],
-  ['winch','pipes','barrels','drain','rubble','lantern'],
-];
-
-export const sceneryFor = act => styles[act];
-
 function random(seed) {
   let state = seed;
   return size => {

@@ -1,6 +1,6 @@
 import { segmentDistance } from './combat.js';
 import { DISTRICT_SCENES } from './district-scenes.js';
-import { bankX, WORLD } from './regions.js';
+import { nearestJunction, onRiver, WORLD } from './regions.js';
 
 export const DISTRICT_ART = {
   dutyDesk: ['crates', 132], sluiceWheel: ['winch', 147], pipeBank: ['pipes', 152],
@@ -50,22 +50,7 @@ const PLANS = {
 };
 
 const near = (point, anchors, gap) => anchors.some(anchor => Math.hypot(point.x - anchor.x, point.y - anchor.y) < gap);
-const offBank = ({ x, y }, region, margin) => region.terrain !== 'banks' || y < 66 || y > 2470 ||
-  x < bankX(y) - margin || x > bankX(y) + 390 + margin;
-
-function nearestStreet(entrance, segments) {
-  let best, distance = Infinity;
-  for (const [from, to] of segments) {
-    const dx = to.x - from.x, dy = to.y - from.y;
-    const t = Math.max(0, Math.min(1, ((entrance.x - from.x) * dx + (entrance.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
-    const point = { x: from.x + dx * t, y: from.y + dy * t };
-    const gap = Math.hypot(entrance.x - point.x, entrance.y - point.y);
-    if (gap < distance) { best = point; distance = gap; }
-  }
-  return best;
-}
-
-export function districtFor(chapter, region, anchors, segments) {
+export function districtFor(chapter, region, anchors, streets, blockedRoutes) {
   const spec = DISTRICT_SCENES[chapter];
   if (!spec) return null;
   const { guide } = region;
@@ -78,30 +63,57 @@ export function districtFor(chapter, region, anchors, segments) {
   for (const [along, aside] of [[140,146],[85,174],[235,131],[130,-151],[50,-176],[-135,124],[280,-135],[320,188],[-110,-173]]) {
     candidates.push({ x: guide.x + dx * along - dy * aside * spec.side, y: guide.y + dy * along + dx * aside * spec.side });
   }
-  for (const radius of [200, 285, 375, 495]) {
-    for (let n = 0; n < 8; n++) {
-      const angle = ((n + chapter * 3) % 8) * Math.PI / 4;
-      candidates.push({ x: guide.x + Math.cos(angle) * radius, y: guide.y + Math.sin(angle) * radius });
+  const byGuide = ([from, to]) => Math.min(Math.hypot(from.x - guide.x, from.y - guide.y), Math.hypot(to.x - guide.x, to.y - guide.y));
+  for (const [from, to] of [...streets].sort((a, b) => byGuide(a) - byGuide(b))) {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 260) continue;
+    for (const along of [135, .57 * length, length - 125]) {
+      for (const side of [spec.side, -spec.side]) {
+        candidates.push({ x: from.x + (dx * along - dy * side * 186) / length,
+          y: from.y + (dy * along + dx * side * 186) / length });
+      }
     }
   }
-  const safe = point => point.x > 155 && point.x < WORLD.width - 155 &&
-    point.y > 180 && point.y < WORLD.height - 120 &&
-    offBank(point, region, 115) && !near(point, anchors, 111) &&
-    !segments.some(([from, to]) => segmentDistance(point, from, to) < 59);
+  for (const radius of [275, 380, 500, 620]) {
+    for (const [dx, dy] of [[.7,-.7],[-.7,-.7],[-1,0],[1,0],[.7,.7],[-.7,.7],[0,-1],[0,1]]) {
+      candidates.push({ x: guide.x + dx * radius * spec.side, y: guide.y + dy * radius });
+    }
+  }
+  const [width, height] = plan.size;
+  const safe = point => {
+    const left = point.x - width / 2 - 15, right = point.x + width / 2 + 15;
+    const top = point.y - height / 2 - 35, bottom = point.y + height / 2 + 20;
+    if (left < 56 || right > WORLD.width - 56 || top < 80 || bottom > WORLD.height - 50) return false;
+    if (anchors.some(anchor => anchor.x > left - 35 && anchor.x < right + 35 &&
+        anchor.y > top - 32 && anchor.y < bottom + 32)) return false;
+    for (let y = top; y <= bottom + 24; y += 24) {
+      for (let x = left; x <= right + 24; x += 24) {
+        const edge = { x: Math.min(x, right), y: Math.min(y, bottom) };
+        if (region.bridges && onRiver(edge, 16) ||
+            blockedRoutes.some(([from, to]) => segmentDistance(edge, from, to) < 31)) return false;
+      }
+    }
+    return true;
+  };
   const spot = candidates.find(safe);
   if (!spot) return null;
   const x = Math.round(spot.x), y = Math.round(spot.y);
   const note = { x, y: y + 42, title: spec.title, line: spec.line };
   const structures = [[0,-8,spec.art,1], ...plan.props].map(([adx, ay, kind, scale], index) => ({
     x: x + adx * spec.side, y: y + ay, kind, scale, radius: index === 0 ? 24 : 16, district: true,
-  })).filter((prop, index) => index === 0 || offBank(prop, region, 36) && !near(prop, anchors, 88) &&
-    !segments.some(([from, to]) => segmentDistance(prop, from, to) < 41));
+  })).filter((prop, index) => index === 0 || (!region.bridges || !onRiver(prop, 36)) && !near(prop, anchors, 68) &&
+    !blockedRoutes.some(([from, to]) => segmentDistance(prop, from, to) < 41));
   const walls = plan.walls.map(([wx, wy, width, height]) => [
     spec.side === 1 ? x + wx : x - wx - width, y + wy, width, height,
   ]);
   const palette = PALETTES[region.act];
   const entrance = { x, y: y + plan.size[1] / 2 - 3 };
-  const street = nearestStreet(entrance, segments);
-  const lane = street ? [street, { x: street.x, y: entrance.y + 24 }, { x, y: entrance.y + 24 }, entrance] : [];
+  const porch = { x, y: entrance.y + 27 };
+  const sameBank = streets.filter(([from, to]) => (from.x < 1280) === (x < 1280) && (to.x < 1280) === (x < 1280));
+  const street = nearestJunction(porch, region.bridges ? sameBank : streets);
+  if (!street) return { x, y, note, plan, structures, walls, palette, lane: [], chapter, act: region.act, side: spec.side };
+  const corner = { x: street.x, y: porch.y };
+  const lane = Math.abs(street.x - x) > width / 2 + 24 ? [street, corner, porch, entrance] : [street, porch, entrance];
   return { x, y, note, plan, structures, walls, palette, lane, chapter, act: region.act, side: spec.side };
 }

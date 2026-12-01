@@ -1,10 +1,10 @@
 import { SCENERY } from './art-library.js';
-import { drawGround, pavingPattern, sceneryFor } from './world-materials.js';
+import { drawGround, pavingPattern } from './world-materials.js';
 import { segmentDistance } from './combat.js';
 import { STAGES } from './stages.js';
-import { WORLD, regionFor, bankX } from './regions.js';
+import { WORLD, RIVER, regionFor, bankX, onRiver, routeSegments } from './regions.js';
 import { DISTRICT_ART, districtFor } from './district-design.js';
-import { populateNeighborhoods } from './district-neighborhoods.js';
+import { paintNeighborhoods, planNeighborhoods } from './district-neighborhoods.js';
 import { paintEncounterGround, paintRoom, paintRoomWall, paintSealWorks, paintServiceRoute, paintStreetDetails, paintStreetStation } from './district-art.js';
 
 export const VIEW = { width: 400, height: 760 };
@@ -123,114 +123,76 @@ export function drawGroundDetails(ctx, camera, decorations = []) {
   }
 }
 
-const WATER_TOP = 96;
-const WATER_BOTTOM = 2420;
-
 function riverWalls(bridges) {
-  const limits = [WATER_TOP, ...bridges.flatMap(y => [y, y + 74]), WATER_BOTTOM];
+  const limits = [RIVER.top, ...bridges.flatMap(y => [y, y + RIVER.bridgeWidth]), RIVER.bottom];
   const walls = [];
   for (let i = 0; i < limits.length; i += 2) {
-    for (let y = limits[i]; y < limits[i + 1]; y += 24) {
-      walls.push({ x: bankX(y) + 12, y, width: 364, height: Math.min(24, limits[i + 1] - y), landmark: true });
+    for (let y = limits[i]; y < limits[i + 1]; y += 12) {
+      const height = Math.min(12, limits[i + 1] - y);
+      const from = bankX(y), to = bankX(y + height);
+      walls.push({ x: Math.min(from, to) + 8, y, width: RIVER.width - 16 + Math.abs(from - to), height, landmark: true });
     }
   }
   return walls;
 }
 
-function drawTerrain(rect, terrain, bridges) {
-  if (terrain === 'reservoir') {
-    rect(900, 925, 550, 340, '#4a6369');
-    rect(914, 939, 522, 310, '#1e5663');
-    for (let i = 0; i < 14; i++) {
-      rect(938 + i * 24, 961 + (i * 37) % 255, 42, 3, '#63a3aa');
-    }
-    rect(1150, 925, 62, 340, '#485863');
-    rect(1151, 925, 4, 340, '#8c9b9e');
-    rect(1207, 925, 4, 340, '#8c9b9e');
-  } else if (terrain === 'stacks') {
-    for (const [x, y] of [[770,1640],[1380,1550],[1800,980],[1140,850]]) {
-      rect(x - 125, y - 115, 250, 230, '#3e3143');
-      for (let i = 0; i < 6; i++) {
-        rect(x - 112, y - 92 + i * 31, 224, 9, '#6a4e54');
-        rect(x - 106, y - 91 + i * 31, 180, 3, '#ad7662');
-      }
-    }
-  } else if (terrain === 'canal') {
-    for (const [x, y, width] of [[80,995,970],[790,1015,1660],[1260,1660,1130]]) {
-      rect(x, y, width, 138, '#415951');
-      rect(x + 7, y + 8, width - 14, 120, '#204a4e');
-      for (let dx = 19; dx < width - 28; dx += 75) rect(x + dx, y + 28 + dx % 73, 36, 2, '#58a398');
-      rect(x + width * .54, y - 4, 96, 146, '#7e7861');
-      for (let dy = 5; dy < 140; dy += 14) rect(x + width * .54, y + dy, 96, 2, '#5a574d');
-    }
-  } else if (terrain === 'squares') {
-    for (const [x, y] of [[650,1710],[1440,1150],[1890,1950],[1080,680]]) {
-      rect(x - 160, y - 140, 320, 280, '#654d50');
-      for (let i = -138; i < 143; i += 22) {
-        rect(x + i, y - 130, 2, 260, '#967165');
-        rect(x - 152, y + i * .8, 304, 2, '#967165');
-      }
-      rect(x - 66, y - 59, 132, 118, '#564a54');
-      rect(x - 3, y - 43, 6, 86, '#bc8b78');
-      rect(x - 43, y - 3, 86, 6, '#bc8b78');
-    }
-  } else if (terrain === 'banks') {
-    for (let y = WATER_TOP; y < WATER_BOTTOM; y += 24) {
-      const bank = bankX(y);
-      rect(bank, y, 390, 24, '#346672');
-      rect(bank + 28, y, 334, 24, '#2e5a66');
-      rect(bank + 94, y, 196, 24, '#29515e');
-      rect(bank, y, 13, 24, '#698c83');
-      rect(bank + 374, y, 16, 24, '#698c83');
-      rect(bank + 14, y + 11, 28 + y % 25, 2, '#77aaa281');
-      rect(bank + 342 - y % 19, y + 17, 24 + y % 19, 2, '#77aaa281');
+function paintRiver(rect, bridges) {
+  for (let y = RIVER.top; y < RIVER.bottom; y += 12) {
+    const h = Math.min(12, RIVER.bottom - y);
+    const bank = bankX(y);
+    rect(bank - 5, y, RIVER.width + 10, h, '#253845');
+    rect(bank, y, RIVER.width, h, '#346672');
+    rect(bank + 28, y, RIVER.width - 56, h, '#2e5a66');
+    rect(bank + 94, y, RIVER.width - 188, h, '#29515e');
+    rect(bank, y, 10, h, '#698c83');
+    rect(bank + RIVER.width - 10, y, 10, h, '#698c83');
+    if (y % 24 === 0) {
+      rect(bank + 14, y + 3, 28 + y % 25, 2, '#77aaa281');
+      rect(bank + 342 - y % 19, y + 8, 24 + y % 19, 2, '#77aaa281');
       rect(bank + 56 + y * 13 % 213, y + 4 + y % 6, 27 + y % 42, 2, '#81b5af51');
-      if (y % 72 === 24) {
-        rect(bank + 122 + y % 109, y + 15, 40 + y % 31, 2, '#78aba361');
-        rect(bank + 61 + y % 50, y + 18, 12, 2, '#6da5a454');
-      }
     }
-    for (const y of bridges) {
-      rect(940, y, 705, 74, '#745b47');
-      for (let x = 945; x < 1640; x += 14) {
-        rect(x, y + 5, 3, 64, '#493d38');
-        rect(x + 4, y + 8, 1, 53, '#ad88614a');
-        if (x % 42 === 21) {
-          rect(x + 7, y + 13, 2, 3, '#3b3935');
-          rect(x + 7, y + 57, 2, 3, '#3b3935');
-        }
-      }
-      rect(942, y, 699, 4, '#d0a873');
-      rect(942, y + 70, 699, 4, '#d0a873');
+  }
+  for (const y of bridges) {
+    const height = RIVER.bridgeWidth;
+    const bank = bankX(y + height / 2);
+    const left = bank - 53;
+    const width = RIVER.width + 106;
+    rect(left - 9, y - 4, width + 18, height + 8, '#28353b');
+    rect(left, y, width, height, '#745b47');
+    for (let x = left + 5; x < left + width - 5; x += 14) {
+      rect(x, y + 4, 3, height - 8, '#493d38');
+      rect(x + 4, y + 8, 1, height - 21, '#ad88614a');
+      rect(x + 7, y + 9, 2, 3, '#3b3935');
+      rect(x + 7, y + height - 12, 2, 3, '#3b3935');
     }
-  } else {
-    for (const [x, y] of [[650,1520],[1760,1720],[1500,1050]]) {
-      rect(x - 142, y - 119, 284, 238, '#49585b');
-      rect(x - 131, y - 105, 262, 208, '#293a41');
-      for (const dy of [-73,-36,1,38,75]) {
-        rect(x - 119, y + dy, 238, 14, '#638279');
-        rect(x - 114, y + dy + 3, 228, 3, '#7eb591');
-      }
-      rect(x - 10, y - 100, 20, 200, '#566763');
+    for (const edge of [y, y + height - 4]) rect(left, edge, width, 4, '#d0a873');
+    for (const end of [left, left + width - 9]) {
+      rect(end, y - 5, 9, height + 10, '#768883');
+      rect(end + 2, y + 1, 2, height - 2, '#b1aaa0');
     }
   }
 }
 
-const DISTRICTS = {
-  cells: ['#2f2939', '#6a4e63', 'grid'],
-  furnace: ['#35262b', '#b96f50', 'stack'],
-  barracks: ['#29363f', '#608393', 'flanks'],
-  lanes: ['#333044', '#86658a', 'flanks'],
-  shaft: ['#243849', '#6b93b1', 'ring'],
-  courtyard: ['#353644', '#a48172', 'ring'],
-  copyroom: ['#382d3c', '#a47b62', 'grid'],
-  vault: ['#252b46', '#645ca0', 'ring'],
-  clockwork: ['#383136', '#bd915f', 'stack'],
-  pipes: ['#253b36', '#73a18b', 'flanks'],
-  garden: ['#26392c', '#98ad75', 'isles'],
-  roofs: ['#413442', '#aa777e', 'isles'],
-  locks: ['#223a44', '#57b09b', 'stack'],
-};
+function paintDockLandings(rect, landmarks, bridges) {
+  for (const { x, y, kind } of landmarks) {
+    if (kind !== 'dock' || bridges.some(top => Math.abs(y - top - RIVER.bridgeWidth / 2) < 73)) continue;
+    const bank = bankX(y);
+    const east = x > bank;
+    const shore = east ? bank + RIVER.width + 22 : bank - 22;
+    const yard = x + (east ? -119 : 119);
+    const left = Math.min(yard, shore), width = Math.abs(shore - yard);
+    rect(left - 2, y - 24, width + 4, 48, '#283838');
+    rect(left, y - 20, width, 40, '#78654e');
+    for (let dx = 7; dx < width; dx += 12) {
+      rect(left + dx, y - 17, 1, 34, '#50443b');
+      rect(left + dx + 2, y - 12, 1, 22, '#b89a6b75');
+    }
+    for (const dy of [-20, 16]) {
+      rect(left, y + dy, width, 3, '#af8a65');
+      rect(shore - 3, y + dy - 4, 6, 10, '#3e3b3a');
+    }
+  }
+}
 
 function wallSections(left, top, width, height, nearMainRoad) {
   const horizontal = width > height;
@@ -255,81 +217,86 @@ function wallSections(left, top, width, height, nearMainRoad) {
   return sections;
 }
 
-function buildDistrict(rect, region, occupied, seed, nearMainRoad) {
-  const theme = DISTRICTS[region.terrain];
-  if (!theme) return [];
-  const [shade, edge, pattern] = theme;
-  const layouts = {
-    grid: [[-320,-230,195,33],[70,-230,230,33],[-300,115,195,33],[110,115,170,33],[-125,-90,33,160]],
-    stack: [[-250,-280,55,178],[-57,-240,55,155],[128,-282,58,191],[-225,5,330,32],[-98,168,230,42]],
-    flanks: [[-320,-222,35,310],[-188,-50,35,240],[144,-221,35,270],[285,-62,35,250],[0,30,106,44]],
-    ring: [[-280,-216,190,35],[65,-216,190,35],[-280,-180,35,275],[220,-180,35,275],[-227,150,428,36]],
-    isles: [[-326,-200,156,82],[130,-253,140,120],[-94,-60,168,102],[-305,137,170,86],[118,105,183,94]],
-  };
-  const walls = [];
-  const anchors = [[630,930],[1780,1190],[1060,1860]];
-  for (const [x, y] of anchors) {
-    const cx = x + ((seed * 61) % 241 - 120), cy = y + ((seed * 89) % 211 - 105);
-    rect(cx - 340, cy - 300, 680, 560, shade + '80');
-    for (let dx = -320; dx < 300; dx += 64) {
-      rect(cx + dx, cy - 300, 32, 3, edge + '78');
-      rect(cx + dx + 18, cy + 259, 32, 3, edge + '78');
-    }
-    const sections = layouts[pattern].flatMap(([dx, dy, width, height]) => {
-      const left = cx + dx, top = cy + dy;
-      const obstructs = occupied.some(point => point.x > left - 105 && point.x < left + width + 105 &&
-        point.y > top - 105 && point.y < top + height + 105);
-      return obstructs ? [] : wallSections(left, top, width, height, nearMainRoad);
-    });
-    for (const [left, top, width, height] of sections) {
-      rect(left + 6, top + 8, width, height, '#11192580');
-      rect(left, top, width, height, edge);
-      rect(left + 3, top + 3, width - 6, height - 6, shade);
-      rect(left + 2, top + height - 7, width - 4, 7, '#151e27');
-      rect(left + 2, top + 2, width - 4, 3, edge);
-      if (width > height) {
-        for (let i = 12; i < width - 12; i += 23) {
-          rect(left + i, top + 4, 3, height - 11, edge + '65');
-          rect(left + i + 3, top + 9 + i % 6, 8, 3, edge);
-        }
-      } else {
-        for (let i = 12; i < height - 12; i += 23) {
-          rect(left + 4, top + i, width - 8, 2, edge + '65');
-          rect(left + 8, top + i + 2, 4, 7, edge);
-        }
-      }
-      walls.push({ x: left, y: top, width, height, landmark: true });
-    }
-  }
-  return walls;
-}
-
-export function createArena(chapter, landmarks = [], discovery = null) {
+export function createArena(chapter, landmarks = [], discovery = null, water = []) {
   const region = regionFor(chapter);
   const theme = THEMES[region.act];
-  const district = DISTRICTS[region.terrain];
-  const { camps, start, boss, paths, onward, backward } = region;
+  const { camps, start, boss, paths, onward, backward, guide, bridges } = region;
   const map = document.createElement('canvas');
   map.width = WORLD.width;
   map.height = WORLD.height;
   const ctx = map.getContext('2d');
   const rect = pixels(ctx);
   const random = randomFor(420 + chapter * 11);
-  drawGround(ctx, WORLD.width, WORLD.height, region.act, chapter * 127 + 40);
-  const occupied = [...camps, start, boss, onward, backward, region.guide, ...region.objectives, region.rescue, ...landmarks];
   const mainPaths = paths.slice(0, region.mainPaths);
-  const roadSegments = paths.map(path => path.slice(1).map((end, i) => [path[i], end]));
-  const mainSegments = roadSegments.slice(0, region.mainPaths).flat();
-  const nearSegments = (point, margin, segments) => segments.some(([from, to]) => segmentDistance(point, from, to) < margin);
+  const mainSegments = routeSegments(mainPaths);
+  const roadSegments = routeSegments(paths);
+  const occupied = [start, guide, ...region.objectives, region.rescue, ...camps, boss, onward, backward, ...landmarks];
+  const approach = discovery ? [guide, ...discovery.steps] : [];
   const service = discovery ? [discovery.steps.at(-1), discovery.gate, discovery.exit] : [];
-  const serviceSegments = service.slice(1).map((point, i) => [service[i], point]);
-  const scene = districtFor(chapter, region, [...occupied, ...service], [...mainSegments, ...serviceSegments]);
-  const reserved = [...occupied, ...(scene ? [scene, scene.note] : []), ...service];
-  const roomSegments = scene?.lane.slice(1).map((point, i) => [scene.lane[i], point]) ?? [];
-  const nearStreet = (point, margin) => nearSegments(point, margin, mainSegments);
-  const protectLane = (point, margin) => nearStreet(point, margin) || nearSegments(point, margin, serviceSegments) || nearSegments(point, margin, roomSegments);
-  if (!district && region.terrain !== 'banks') drawTerrain(rect, region.terrain, region.bridges);
-  const walls = buildDistrict(rect, region, reserved, chapter, protectLane);
+  const trailSegments = routeSegments([approach, service]);
+  const roomAnchors = [...occupied, ...service, ...water];
+  const scene = districtFor(chapter, region, roomAnchors, mainSegments, [...roadSegments, ...trailSegments]);
+  const allSegments = [...roadSegments, ...trailSegments, ...routeSegments([scene?.lane ?? []])];
+  const nearSegments = (point, margin, segments) => segments.some(([from, to]) => segmentDistance(point, from, to) < margin);
+  const protectLane = (point, margin) => nearSegments(point, margin, allSegments);
+  const wallPalette = scene?.palette ?? [theme.path, '#526367', '#182931', theme.accent];
+  const walls = [];
+  const missionSites = [...region.objectives, region.contract].filter(Boolean);
+  for (const shell of scene?.walls ?? []) {
+    for (const section of wallSections(...shell, protectLane)) {
+      const [x, y, width, height] = section;
+      if (roomAnchors.some(point => point.x > x - 45 && point.x < x + width + 45 &&
+          point.y > y - 45 && point.y < y + height + 45)) continue;
+      walls.push({ x, y, width, height, landmark: true });
+    }
+  }
+  if (discovery) {
+    for (const wall of discovery.gate.walls) {
+      for (const [x, y, width, height] of wallSections(wall.x, wall.y, wall.width, wall.height,
+        (point, margin) => nearSegments(point, margin, roadSegments))) {
+        walls.push({ x, y, width, height, landmark: true });
+      }
+    }
+  }
+  for (const point of landmarks) {
+    if (!point.kind || !missionSites.some(anchor => anchor.x === point.x && anchor.y === point.y)) continue;
+    walls.push({ x: point.x, y: point.y - 42, radius: 26, landmark: true });
+  }
+  const barriers = landmarks.flatMap(point => point.barrier ? [point.barrier] : []);
+  const river = bridges ? riverWalls(bridges) : [];
+  const collision = [...walls, ...barriers, ...river];
+  if (discovery && discovery.progress < discovery.steps.length) collision.push(discovery.gate.panel);
+  const props = (scene?.structures ?? []).filter(prop => canStand(prop.x, prop.y, collision, prop.radius) &&
+    !protectLane(prop, prop.radius + 31));
+  const reserved = [...occupied, ...service, ...(scene ? [scene, scene.note] : [])];
+  function place(x, y, kind, options = {}) {
+    const point = { x, y };
+    const radius = { lantern: 12, ironBarricade: 24, cargoCart: 23, tree: 18, willow: 19 }[kind] ?? 18;
+    if (x < 70 || x > WORLD.width - 70 || y < 115 || y > WORLD.height - 65 ||
+        (bridges && onRiver(point, 41)) || !canStand(x, y, collision, radius + 7) ||
+        protectLane(point, radius + 39) ||
+        water.some(pool => Math.hypot(pool.x - x, pool.y - y) < pool.radius + radius + 14) ||
+        reserved.some(anchor => Math.hypot(anchor.x - x, anchor.y - y) < (anchor === boss ? 114 : camps.includes(anchor) ? 91 : 76)) ||
+        props.some(prop => Math.hypot(prop.x - x, prop.y - y) < 58)) return false;
+    props.push({ x, y, kind, radius, district: true, ...options });
+    return true;
+  }
+  const wallSpans = [];
+  function addWall(x, y, width, height) {
+    for (const [left, top, w, h] of wallSections(x, y, width, height, protectLane)) {
+      if (reserved.some(point => point.x > left - 64 && point.x < left + w + 64 &&
+          point.y > top - 64 && point.y < top + h + 64) ||
+          props.some(point => point.x > left - point.radius && point.x < left + w + point.radius &&
+          point.y > top - point.radius && point.y < top + h + point.radius)) continue;
+      const wall = { x: left, y: top, width: w, height: h, landmark: true };
+      collision.push(wall);
+      wallSpans.push(wall);
+    }
+  }
+  const neighborhood = planNeighborhoods(region, landmarks, reserved, place, addWall);
+
+  drawGround(ctx, WORLD.width, WORLD.height, region.act, chapter * 127 + 40);
+  paintNeighborhoods(ctx, neighborhood);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const paving = pavingPattern(ctx, region.act, theme.path);
@@ -341,102 +308,49 @@ export function createArena(chapter, landmarks = [], discovery = null) {
     }
   };
   traceRoads(paths.slice(region.mainPaths));
-  ctx.strokeStyle = theme.path + '60';
-  ctx.lineWidth = 27;
+  ctx.strokeStyle = '#17262d98';
+  ctx.lineWidth = 34;
+  ctx.stroke();
+  ctx.strokeStyle = theme.path + 'bc';
+  ctx.lineWidth = 28;
   ctx.stroke();
   traceRoads(mainPaths);
-  ctx.strokeStyle = '#15232f75';
-  ctx.lineWidth = roadWidth + 5;
+  ctx.strokeStyle = '#17252cd5';
+  ctx.lineWidth = roadWidth + 12;
+  ctx.stroke();
+  ctx.strokeStyle = neighborhood.palette[1] + 'a5';
+  ctx.lineWidth = roadWidth + 4;
   ctx.stroke();
   ctx.strokeStyle = paving;
   ctx.lineWidth = roadWidth;
   ctx.stroke();
-  if (region.terrain === 'banks') drawTerrain(rect, region.terrain, region.bridges);
-
-  const { guide } = region;
+  ctx.strokeStyle = neighborhood.palette[1] + '31';
+  ctx.stroke();
   paintStreetDetails(ctx, region, scene);
+  if (bridges) {
+    paintRiver(rect, bridges);
+    paintDockLandings(rect, landmarks, bridges);
+  }
+
   paintStreetStation(ctx, guide, scene);
   paintRoom(ctx, scene);
   paintSealWorks(ctx, region, discovery, scene);
-  const wallPalette = scene?.palette ?? [theme.path, '#526367', '#182931', theme.accent];
-  for (const shell of scene?.walls ?? []) {
-    for (const section of wallSections(...shell, protectLane)) {
-      const [x, y, width, height] = section;
-      if (occupied.some(point => point.x > x - 48 && point.x < x + width + 48 &&
-          point.y > y - 48 && point.y < y + height + 48)) continue;
-      paintRoomWall(ctx, section, wallPalette);
-      walls.push({ x, y, width, height, landmark: true });
-    }
+  if (discovery) paintServiceRoute(ctx, discovery, wallPalette);
+  for (const { x, y, width, height } of [...walls, ...wallSpans]) {
+    if (width) paintRoomWall(ctx, [x, y, width, height], wallPalette);
   }
-  if (discovery) {
-    paintServiceRoute(ctx, discovery, wallPalette);
-    for (const wall of discovery.gate.walls) {
-      for (const section of wallSections(wall.x, wall.y, wall.width, wall.height, nearStreet)) {
-        const [x, y, width, height] = section;
-        paintRoomWall(ctx, section, wallPalette);
-        walls.push({ x, y, width, height, landmark: true });
-      }
-    }
-    if (discovery.progress < discovery.steps.length) walls.push(discovery.gate.panel);
-  }
-  const props = (scene?.structures ?? []).filter(prop => canStand(prop.x, prop.y, walls, prop.radius));
-  const propKinds = sceneryFor(region.act);
-  const allSegments = [...roadSegments.flat(), ...serviceSegments, ...roomSegments];
-  function place(x, y, kind, options = {}) {
-    const point = { x, y };
-    if (region.terrain === 'banks' && y > WATER_TOP - 40 && y < WATER_BOTTOM &&
-        x > bankX(y) - 32 && x < bankX(y) + 422) return;
-    if (reserved.some(anchor => Math.hypot(anchor.x - x, anchor.y - y) < 100) ||
-        props.some(prop => Math.hypot(prop.x - x, prop.y - y) < 52) ||
-        !canStand(x, y, walls, 25) || nearSegments(point, 49, allSegments)) return;
-    const radius = { shelf: 23, winch: 23, barrels: 18, crates: 19, drain: 11, tree: 18, willow: 19,
-      pipeBend: 23, valveArray: 24, ironBarricade: 26, cargoCart: 27, rooftop: 23, jetty: 21 }[kind] ?? 14;
-    props.push({ x, y, kind, radius, flip: random() < .5, scale: .87 + random() * .25, ...options });
-    return true;
-  }
-  // Give bends a recognisable silhouette from both directions.
-  for (const path of mainPaths) {
-    for (const [i, bend] of path.slice(1, -1).entries()) {
-      const before = path[i], after = path[i + 2];
-      if (Math.hypot(bend.x - before.x, bend.y - before.y) < 150 || Math.hypot(bend.x - after.x, bend.y - after.y) < 150) continue;
-      const dx = Math.sign(bend.x - before.x) || -Math.sign(after.x - bend.x);
-      const dy = Math.sign(bend.y - before.y) || -Math.sign(after.y - bend.y);
-      place(bend.x + dx * 85, bend.y + dy * 85, 'lantern');
-      place(bend.x + dx * 129 - dy * 24, bend.y + dy * 129 + dx * 24, propKinds[0]);
-    }
-  }
-  // Follow buildings and paths in clusters, with quieter strips between the sites.
-  for (const anchor of [guide, ...region.objectives, ...camps, region.rescue, boss]) {
-    for (let i = 0; i < 12; i++) {
-      const angle = random() * Math.PI * 2;
-      const distance = 128 + random() * 204;
-      const kind = propKinds[Math.floor(random() * propKinds.length)];
-      place(Math.round(anchor.x + Math.cos(angle) * distance), Math.round(anchor.y + Math.sin(angle) * distance), kind);
-    }
-  }
-  const { yards, decals } = populateNeighborhoods(ctx, region, chapter, reserved,
-    (point, margin) => nearSegments(point, margin, allSegments), place, random);
-  const habitats = props.filter(prop => ['lantern','fungus','willow','tree','reedBank','cistern','filterBeds'].includes(prop.kind));
-  props.push(...walls);
-  if (region.terrain === 'banks') props.push(...riverWalls(region.bridges));
-  for (const point of landmarks) {
-    if (!point.kind) continue;
-    props.push({ x: point.x, y: point.y - 61, radius: 28, landmark: true });
-  }
-  for (const camp of [...camps, boss]) {
-    paintEncounterGround(ctx, camp, scene, camp === boss);
-  }
+  for (const camp of [...camps, boss]) paintEncounterGround(ctx, camp, scene, camp === boss);
   for (const x of [12, WORLD.width - 24]) rect(x, 12, 12, WORLD.height - 24, '#88949753');
   for (const y of [12, WORLD.height - 24]) rect(12, y, WORLD.width - 24, 12, '#88949753');
 
-  const fauna = Array.from({ length: 42 }, (_, i) => {
-    const habitat = i < 3 ? guide : habitats[Math.floor(random() * habitats.length)] ?? start;
+  const habitats = [guide, ...props.filter(prop => ['lantern', 'fungus', 'willow', 'tree', 'reedBank', 'cistern', 'filterBeds', 'planter'].includes(prop.kind))];
+  const fauna = habitats.flatMap((habitat, i) => Array.from({ length: i ? 1 : 3 }, () => {
     const x = habitat.x + Math.round(40 * (random() - .5));
     const y = habitat.y + 29 + Math.round(45 * (random() - .5));
     return { x, y, homeX: x, homeY: y, phase: random() * Math.PI * 2,
-      kind: habitat.kind === 'lantern' || region.act < 2 || region.act === 5 ? 'moth' : theme.animal };
-  });
-  return { map, props, fauna, camps, region, scene, yards, decals, accent: theme.accent };
+      kind: !i || habitat.kind === 'lantern' ? 'moth' : theme.animal };
+  }));
+  return { map, props: [...props, ...collision], fauna, camps, region, scene, decals: neighborhood.decals, accent: theme.accent };
 }
 
 export function cameraFor(actor, bounds = WORLD, view = VIEW) {
@@ -553,13 +467,33 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
   ctx.strokeRect(.5, .5, 83, 91);
   const x = value => 2 + value / WORLD.width * 80;
   const y = value => 2 + value / WORLD.height * 88;
-  ctx.strokeStyle = '#405764';
-  for (const path of region.paths) {
+  if (region.bridges) {
+    ctx.strokeStyle = '#234753';
+    ctx.lineWidth = RIVER.width / WORLD.width * 80;
+    ctx.beginPath();
+    for (let yy = RIVER.top; yy <= RIVER.bottom; yy += 42) {
+      const xx = x(bankX(yy) + RIVER.width / 2);
+      if (yy === RIVER.top) ctx.moveTo(xx, y(yy));
+      else ctx.lineTo(xx, y(yy));
+    }
+    ctx.stroke();
+    for (const bridge of region.bridges) {
+      const span = bankX(bridge + RIVER.bridgeWidth / 2);
+      rect(x(span - 36), y(bridge) + .5, (RIVER.width + 72) * 80 / WORLD.width, 1, '#806d58');
+    }
+  }
+  ctx.lineCap = 'round';
+  const orderedPaths = [...region.paths.slice(region.mainPaths), ...region.paths.slice(0, region.mainPaths)];
+  const branchCount = region.paths.length - region.mainPaths;
+  for (const [index, path] of orderedPaths.entries()) {
+    ctx.strokeStyle = index < branchCount ? '#405864' : '#91aeb2';
+    ctx.lineWidth = index < branchCount ? 1 : 1.4;
     ctx.beginPath();
     path.forEach((point, i) => i ? ctx.lineTo(x(point.x), y(point.y)) : ctx.moveTo(x(point.x), y(point.y)));
     ctx.stroke();
   }
   ctx.strokeStyle = '#677c8a';
+  ctx.lineWidth = 1;
   ctx.strokeRect(x(camera.x), y(camera.y), (camera.width ?? VIEW.width) / WORLD.width * 80, (camera.height ?? VIEW.height) / WORLD.height * 88);
   for (const camp of camps) rect(x(camp.x) - 2, y(camp.y) - 2, 4, 4, camp.clear ? '#678a81' : '#f99a71');
   if (!quest.expedition || ['duel', 'boss', 'extraction'].includes(quest.expedition.goal)) {
