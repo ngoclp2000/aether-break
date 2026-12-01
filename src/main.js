@@ -3192,7 +3192,37 @@ function restorePhoneScale(retry = false) {
   viewportMeta.content = content;
   if (Math.abs(window.visualViewport.scale - 1) < .001) scaleRestoreAttempted = false;
 }
-window.visualViewport?.addEventListener('resize', () => restorePhoneScale());
+const viewportRoot = document.documentElement;
+let viewportFrame = 0;
+function syncPhoneViewport() {
+  if (!phoneMode) return;
+  const viewport = window.visualViewport;
+  if (!viewport || Math.abs(viewport.scale - 1) >= .001 || !(viewport.width > 0 && viewport.height > 0)) return;
+
+  // The layout viewport can lag behind the visible area during a mobile rotation.
+  const bounds = {
+    '--phone-x': viewport.offsetLeft,
+    '--phone-y': viewport.offsetTop,
+    '--phone-width': viewport.width,
+    '--phone-height': viewport.height,
+  };
+  for (const [property, value] of Object.entries(bounds)) {
+    const pixels = Math.round(value * 100) / 100 + 'px';
+    if (viewportRoot.style.getPropertyValue(property) !== pixels) viewportRoot.style.setProperty(property, pixels);
+  }
+}
+function schedulePhoneViewport() {
+  if (!phoneMode || viewportFrame) return;
+  viewportFrame = requestAnimationFrame(() => {
+    viewportFrame = 0;
+    syncPhoneViewport();
+  });
+}
+window.visualViewport?.addEventListener('resize', () => {
+  restorePhoneScale();
+  schedulePhoneViewport();
+});
+window.visualViewport?.addEventListener('scroll', schedulePhoneViewport);
 
 function refreshOrientation() {
   phoneMode = isPhone({
@@ -3206,17 +3236,19 @@ function refreshOrientation() {
   document.documentElement.classList.toggle('phone-viewport', phoneMode);
   document.documentElement?.classList.toggle('phone-landscape', phoneLandscape);
   restorePhoneScale(blocked !== portraitBlocked);
+  syncPhoneViewport();
+  schedulePhoneViewport();
   if (blocked === portraitBlocked) return;
   portraitBlocked = blocked;
   const cover = document.getElementById('rotate-screen');
   const frame = document.getElementById('phone-frame');
+  if (blocked) orientationFocus = document.activeElement;
   cover.hidden = !blocked;
   frame.inert = blocked;
   const skip = document.querySelector('.skip-link');
   if (skip) skip.hidden = blocked;
   if (blocked) {
     stopNarration();
-    orientationFocus = document.activeElement;
     releaseInputs();
     cover.focus({ preventScroll: true });
   } else {
@@ -3232,6 +3264,8 @@ for (const query of [portrait, coarse]) {
   else query.addListener?.(refreshOrientation);
 }
 window.addEventListener('resize', refreshOrientation);
+if (screen.orientation?.addEventListener) screen.orientation.addEventListener('change', refreshOrientation);
+else window.addEventListener('orientationchange', refreshOrientation);
 document.addEventListener('visibilitychange', () => {
   setAudioVisible(!document.hidden && !portraitBlocked);
   if (document.hidden) {

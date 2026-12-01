@@ -398,12 +398,29 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
 #rotate-title { font: 700 clamp(1.65rem, 7vw, 2.15rem)/1.15 var(--title); }
 #rotate-hint { margin: .65rem auto 0; color: var(--muted); font-size: .95rem; line-height: 1.55; }
 
-.phone-landscape #phone-frame,
-.phone-landscape #phone-frame.is-combat {
-  width: 100%;
-  height: 100dvh;
+html.phone-viewport,
+html.phone-viewport body {
+  overscroll-behavior: none;
+  overflow: hidden;
+  overflow: clip;
+}
+html.phone-viewport body { position: fixed; inset: 0; }
+html.phone-viewport #phone-frame,
+html.phone-viewport #phone-frame.is-combat,
+html.phone-viewport #rotate-screen {
+  position: fixed;
+  inset: var(--phone-y, 0px) auto auto var(--phone-x, 0px);
+  width: var(--phone-width, 100%);
+  height: var(--phone-height, 100%);
+  height: var(--phone-height, 100dvh);
+}
+html.phone-viewport #phone-frame.is-combat {
   border: 0;
   border-radius: 0;
+}
+.phone-viewport .skip-link {
+  top: calc(var(--phone-y, 0px) + 12px);
+  left: calc(var(--phone-x, 0px) + 12px);
 }
 .phone-landscape #game-canvas { object-fit: fill; }
 .phone-landscape #quest-interact {
