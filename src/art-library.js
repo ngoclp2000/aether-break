@@ -33,6 +33,7 @@ export function loadGameArt(sprites, thumbnails) {
     thumbnails[key] = frame.toDataURL();
     LOADED_ACTORS.add(key);
   };
+  const scenery = (key, frame) => { SCENERY[key] = frame; };
   return Promise.allSettled([
     loadAtlas('heroes', actor),
     loadAtlas('foes', actor),
@@ -41,7 +42,7 @@ export function loadGameArt(sprites, thumbnails) {
       if (key.startsWith('m_')) actor(key, frame);
       else SCENERY[key] = frame;
     }),
-    loadAtlas('props', (key, frame) => { SCENERY[key] = frame; }),
+    ...['props', 'utility', 'district'].map(group => loadAtlas(group, scenery)),
   ]);
 }
 

@@ -20,8 +20,10 @@ import { defeatFeedback } from './combat-feedback.js';
 import { configureAudio, duckMusic, playSound, readAudioSettings, setAudioVisible, setMusic, unlockAudio } from './game-audio.js';
 import { TRIALS, readTrialMedals, trialOpen, trialOutcome, trialTime } from './trials.js';
 import { isPhone, landscapeView } from './orientation.js';
-import { DISCOVERIES, discoveryInteractions, makeDiscovery, readDiscoveries } from './discoveries.js';
+import { DISCOVERIES, discoveryInteraction, makeDiscovery, readDiscoveries } from './discoveries.js';
 import { drawDiscoveryTrail, layoutDiscovery } from './discovery-art.js';
+import { DISTRICT_SCENES, readSceneNotes } from './district-scenes.js';
+import { drawDistrictEffects } from './district-art.js';
 import { makeQuest } from './quests.js';
 import { guideLines, fieldHint } from './quest-dialogue.js';
 import { EXPEDITIONS, COURIER_RESCUE, COURIER_RETURN, missionOutcome, stageDevices, waterZones } from './expedition.js';
@@ -40,6 +42,7 @@ let profile = {};
 try { profile = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch {}
 const trialMedals = readTrialMedals(profile.trialMedals);
 const discoveries = readDiscoveries(profile.discoveries);
+const sceneNotes = readSceneNotes(profile.sceneNotes);
 const rescues = new Set((Array.isArray(profile.rescues) ? profile.rescues : [])
   .filter(stage => Number.isInteger(stage) && stage >= 1 && stage <= STAGES.length));
 const forgePlans = new Set(Object.keys(FORGE_PLANS).filter(id => profile.forge?.[id] === true || profile.forge?.[id] === false));
@@ -115,7 +118,7 @@ for (const item of [...WEAPONS, ...SKILLS]) {
 function saveProfile() {
   try {
     localStorage.setItem(profileKey, JSON.stringify({
-      gold, materials, heroXp, stance, kits, touchAssist, audio: audioSettings, trialMedals, discoveries,
+      gold, materials, heroXp, stance, kits, touchAssist, audio: audioSettings, trialMedals, discoveries, sceneNotes: [...sceneNotes],
       forge: Object.fromEntries([...forgePlans].map(id => [id, activeForge.has(id)])), hero: HEROES[heroIdx].id, records, rescues: [...rescues], signatures: [...signatures], unlocked: [...unlocked], levels: Object.fromEntries([...WEAPONS, ...SKILLS].map(item => [item.id, item.lv])),
     }));
   } catch {}
@@ -363,6 +366,14 @@ function renderJournal() {
     const trace = DISCOVERIES[chapter];
     log.push(`<p class="world-note"><strong>${trace.name}</strong> · Ải ${chapter}<br>${trace.steps.at(-1)[4]}</p>`);
   }
+  if (sceneNotes.size) {
+    const saved = [...sceneNotes].sort((a, b) => a - b);
+    const notes = saved.map(chapter => {
+      const { title, line } = DISTRICT_SCENES[chapter - 1];
+      return `<article><h3>${title}</h3><p class="field-site">${STAGES[chapter - 1].name}</p><p>${line}</p></article>`;
+    }).join('');
+    log.push(`<details class="field-journal"><summary>Ghi chép hiện trường · ${saved.length}/${STAGES.length}</summary>${notes}</details>`);
+  }
   document.getElementById('journal-rescues').textContent = `Đã hộ tống ${rescues.size}/${STAGES.length} người về trạm.`;
   document.getElementById('route-log').innerHTML = log.join('');
 }
@@ -559,7 +570,7 @@ function startBattle(startStage = 1, trialId) {
   const courier = startStage === COURIER_RETURN && rescues.has(COURIER_RESCUE)
     ? { x: quest.guide.x, y: quest.guide.y - 118, label: 'Nhờ Vân chỉ lối bờ đông', used: false }
     : null;
-  const arena = trial ? createTrialArena(trial) : createArena(startStage - 1, [...landmarks, ...devices, ...(courier ? [courier] : [])]);
+  const arena = trial ? createTrialArena(trial) : createArena(startStage - 1, [...landmarks, ...devices, ...(courier ? [courier] : [])], discovery);
   for (const rack of devices.filter(device => device.kind === 'rack')) arena.props.push(rack.barrier);
   for (const gate of devices.filter(device => device.kind === 'gate')) {
     gate.barrier = { x: gate.x - 76, y: gate.y - 12, width: 152, height: 24, landmark: true };
@@ -845,7 +856,10 @@ function nearbyInteraction() {
   }
   if (!quest.rescue.done && !quest.rescue.following &&
       (quest.expedition?.goal !== 'rescue' || quest.phase === 'return')) candidates.push({ kind: 'rescue', point: quest.rescue, label: 'Giúp ' + quest.rescue.name });
-  candidates.push(...discoveryInteractions(st.discovery));
+  const trace = discoveryInteraction(st.discovery);
+  if (trace) candidates.push(trace);
+  const note = st.arena.scene?.note;
+  if (note) candidates.push({ kind: 'scene', point: note, label: note.title });
   for (const point of deviceInteractions()) candidates.push({ kind: 'device', point, label: point.label });
   if (st.mechanic) candidates.push({ kind: 'mechanic', point: st.mechanic, label: 'Hỏi Định về thang hàng' });
   if (st.courier && !st.courier.used) candidates.push({ kind: 'courier', point: st.courier, label: st.courier.label });
@@ -930,6 +944,7 @@ function inspectTrace(point) {
   if (finished) {
     gold += 45;
     materials += 2;
+    st.arena.props = st.arena.props.filter(prop => prop !== trail.gate.panel);
   }
   saveProfile();
   playSound('ui', finished ? 'loot' : 'accept');
@@ -938,12 +953,13 @@ function inspectTrace(point) {
   });
 }
 
-function traversePassage(destination) {
-  if (st.quest.rescue.following) return toast('Đưa người đang hộ tống về trạm trước khi qua lối tắt.');
-  if (!canStand(destination.x, destination.y, st.arena.props, 10)) return toast('Lối ra đang bị chắn.');
-  Object.assign(st.p, { x: destination.x, y: destination.y, inv: Math.max(st.p.inv, 30) });
-  playSound('ui', 'portal', { scale: .7 });
-  releaseInputs();
+function inspectScene(point) {
+  const first = !sceneNotes.has(st.chapter);
+  if (first) {
+    sceneNotes.add(st.chapter);
+    saveProfile();
+  }
+  showQuestDialog(point.title, point.line, { context: first ? 'Đã ghi vào Nhật ký' : 'Ghi chép hiện trường' });
 }
 
 function interactQuest() {
@@ -953,7 +969,7 @@ function interactQuest() {
   const q = st.quest;
   if (hit.kind === 'portal') return travelPortal(hit.point);
   if (hit.kind === 'device') return useDevice(hit.point);
-  if (hit.kind === 'passage') return traversePassage(hit.destination);
+  if (hit.kind === 'scene') return inspectScene(hit.point);
   if (hit.kind === 'courier') return sendCourier();
   if (hit.kind === 'mechanic') return showQuestDialog(st.mechanic.name, st.mechanic.line, {
     sprite: 'n_engineer', context: 'Thang hàng', topics: [
@@ -2135,7 +2151,15 @@ function drawCombat() {
   const tick = motion.matches ? 0 : st.tick;
   for (const prop of st.arena.props) {
     if (!prop.landmark && inView(prop, camera, 120)) {
-      layers.push([prop.y, () => drawScenery(ctx, prop, st.arena.accent)]);
+      layers.push([prop.y, () => {
+        const coversPlayer = prop.district && st.p.y < prop.y && st.p.y > prop.y - 112 && Math.abs(st.p.x - prop.x) < 46;
+        if (coversPlayer) {
+          ctx.save();
+          ctx.globalAlpha = .55;
+        }
+        drawScenery(ctx, prop, st.arena.accent);
+        if (coversPlayer) ctx.restore();
+      }]);
     }
   }
   const actor = (point, name, sprite, marker, tint) => {
@@ -2145,6 +2169,7 @@ function drawCombat() {
   drawFauna(ctx, st.fauna, camera, motion.matches ? 0 : st.tick);
   const q = st.quest;
   const portals = availablePortals();
+  drawDistrictEffects(ctx, camera, st.arena.scene, q, tick, sceneNotes.has(st.chapter), q.chosenRoute ?? st.pumpRoute);
   drawDiscoveryTrail(ctx, camera, st.discovery, tick, layers);
   if (!st.trial) {
     for (const portal of portals) if (inView(portal, camera)) drawPortal(ctx, portal, motion.matches ? 0 : st.tick);

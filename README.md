@@ -54,9 +54,9 @@ Nhạc nền dùng các bản phối chiptune phát trực tiếp qua Web Audio,
 
 ## Hình ảnh và bản đồ
 
-Bộ hình Aether Break được làm riêng gồm sáu nhân vật chơi được, sáu kiểu NPC, 18 loại quái và boss, cùng 18 hình vật thể và động vật. Các sprite được đóng thành atlas WebP trong `public/art/`. Nền đá, gạch đường, đất và tấm sắt được sinh theo vật liệu và seed của từng ải. Vật thể dùng điểm đặt ở chân để che khuất đúng lớp khi nhân vật đi ngang. Trình sinh bản đồ chừa mặt đường và điểm nhiệm vụ khi rải vật cản.
+Bộ hình Aether Break được làm riêng. Các sprite được đóng thành atlas WebP trong `public/art/`. Ngoài nền và đạo cụ biến thể theo seed, cả 48 ải có một cụm cảnh soạn riêng với công trình, vật dụng và ghi chép gắn với nơi đó. Đứng gần để đọc bằng nút tương tác hoặc phím X. Mục **Ghi chép hiện trường** trong Nhật ký lưu những ghi chép đã tìm thấy. Nước, đèn, dấu niêm và bánh răng phản hồi khi hoàn thành mục tiêu.
 
-Đèn và vật thể ở các đoạn ngoặt dẫn từ tuyến đường chính đến phòng và khu vực kế tiếp. Ở các ải 1, 10, 18, 26, 34 và 42, hỏi NPC về **Lối phụ** để tìm manh mối đầu tiên. Đọc từng dấu tích và dẹp đội canh để nối lối tắt hai chiều về gần mục tiêu chính. Lối đã mở và nội dung tìm được lưu vào Nhật ký.
+Đường ống, cọc đèn và vệt dây dẫn từ đường chính đến các phòng, bến và trạm. Ở các ải 1, 10, 18, 26, 34 và 42, hỏi NPC về **Lối phụ** để tìm manh mối đầu tiên. Đọc từng dấu tích và dẹp đội canh sẽ nhả chốt cửa trên bản đồ. Có thể đi qua cửa theo hai chiều, kể cả khi dẫn NPC. Trạng thái cửa và phát hiện được lưu khi quay lại ải.
 
 [Kenney Tiny Dungeon](https://kenney.nl/assets/tiny-dungeon), [Tiny Swords của Pixel Frog](https://pixelfrog-assets.itch.io/tiny-swords) và [LPC Tile Atlas](https://opengameart.org/content/lpc-tile-atlas) là các kho tham khảo. Bộ hình trong game dùng atlas riêng.
 
@@ -70,7 +70,12 @@ Các nhóm còn lại là `foes`, `props`, `residents` và `extras`. Có thể t
 
 ```bash
 python3 scripts/pack-art.py kael-walk.png scripts/hero-walk-layout.json public/art/walk-kael.webp
+python3 scripts/pack-art.py utility-sheet.png scripts/district-layouts.json public/art/utility.webp --group utility
 ```
+
+Hai nhóm công trình mới là `utility` và `district`. Danh mục và ghi chép theo ải nằm trong `src/district-scenes.js`. Bố cục phòng, vị trí đạo cụ và lớp phản hồi nằm trong `src/district-design.js` và `src/district-art.js`.
+
+[Agent Sprite Forge](https://github.com/0x0funky/agent-sprite-forge) có thể chuẩn bị hướng nhìn, dáng và clip động tác từ một sprite gốc. Để đóng file PNG atlas trong suốt của Forge, đặt `keys` theo tên khung Aether Break cần, điền `grid` hoặc `boxes` theo vị trí khung xuất ra, rồi chạy `pack-art.py` với `--transparent`. Chọn `frame` bằng kích thước ô nguồn và `padding: 0` để giữ nguyên điểm đặt chân và bảng màu. Thời lượng và mốc sự kiện trong `animation.json` của Forge cần ánh xạ vào hệ thống animation của game nếu dùng cho đòn đánh hoặc chiêu mới.
 
 ## Mã nguồn
 

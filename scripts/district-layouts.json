@@ -1,0 +1,52 @@
+{
+  "utility": {
+    "grid": [
+      4,
+      3
+    ],
+    "frame": [
+      112,
+      112
+    ],
+    "padding": 3,
+    "keys": [
+      "dutyDesk",
+      "sluiceWheel",
+      "pipeBank",
+      "openFrame",
+      "pump",
+      "toolRack",
+      "riverBoat",
+      "hoist",
+      "gauges",
+      "scaffold",
+      "furnaceMouth",
+      "cistern"
+    ]
+  },
+  "district": {
+    "grid": [
+      4,
+      3
+    ],
+    "frame": [
+      112,
+      112
+    ],
+    "padding": 3,
+    "keys": [
+      "readingDesk",
+      "indexDrawers",
+      "sealPress",
+      "roofEdge",
+      "marketStall",
+      "evacKit",
+      "mooring",
+      "reedBank",
+      "filterBeds",
+      "holdingCage",
+      "crackedBell",
+      "cityPier"
+    ]
+  }
+}

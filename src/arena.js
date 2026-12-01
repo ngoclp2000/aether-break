@@ -3,6 +3,8 @@ import { drawGround, pavingPattern, sceneryFor } from './world-materials.js';
 import { segmentDistance } from './combat.js';
 import { STAGES } from './stages.js';
 import { WORLD, regionFor, bankX } from './regions.js';
+import { DISTRICT_ART, districtFor } from './district-design.js';
+import { paintEncounterGround, paintRoom, paintRoomWall, paintSealWorks, paintServiceRoute, paintStreetDetails, paintStreetStation } from './district-art.js';
 
 export const VIEW = { width: 400, height: 760 };
 
@@ -83,12 +85,13 @@ const PROP_SCALE = {
 };
 
 export function drawScenery(ctx, prop, accent) {
-  const image = SCENERY[prop.kind];
+  const [fallback, sizeHint] = DISTRICT_ART[prop.kind] ?? [];
+  const image = SCENERY[prop.kind] ?? SCENERY[fallback];
   if (!image) {
     drawProp(pixels(ctx), prop, accent);
     return;
   }
-  const size = (PROP_SCALE[prop.kind] ?? 76) * (prop.scale ?? 1);
+  const size = (sizeHint ?? PROP_SCALE[prop.kind] ?? 76) * (prop.scale ?? 1);
   const height = size * image.height / image.width;
   ctx.save();
   ctx.fillStyle = '#10171c80';
@@ -273,7 +276,7 @@ function buildDistrict(rect, region, occupied, seed, nearMainRoad) {
   return walls;
 }
 
-export function createArena(chapter, landmarks = []) {
+export function createArena(chapter, landmarks = [], discovery = null) {
   const region = regionFor(chapter);
   const theme = THEMES[region.act];
   const district = DISTRICTS[region.terrain];
@@ -285,13 +288,20 @@ export function createArena(chapter, landmarks = []) {
   const rect = pixels(ctx);
   const random = randomFor(420 + chapter * 11);
   drawGround(ctx, WORLD.width, WORLD.height, region.act, chapter * 127 + 40);
-  const occupied = [...camps, start, boss, onward, backward, ...landmarks];
+  const occupied = [...camps, start, boss, onward, backward, region.guide, ...region.objectives, region.rescue, ...landmarks];
   const mainPaths = paths.slice(0, region.mainPaths);
   const roadSegments = paths.map(path => path.slice(1).map((end, i) => [path[i], end]));
   const mainSegments = roadSegments.slice(0, region.mainPaths).flat();
   const nearSegments = (point, margin, segments) => segments.some(([from, to]) => segmentDistance(point, from, to) < margin);
+  const service = discovery ? [discovery.steps.at(-1), discovery.gate, discovery.exit] : [];
+  const serviceSegments = service.slice(1).map((point, i) => [service[i], point]);
+  const scene = districtFor(chapter, region, [...occupied, ...service], [...mainSegments, ...serviceSegments]);
+  const reserved = [...occupied, ...(scene ? [scene, scene.note] : []), ...service];
+  const roomSegments = scene?.lane.slice(1).map((point, i) => [scene.lane[i], point]) ?? [];
+  const nearStreet = (point, margin) => nearSegments(point, margin, mainSegments);
+  const protectLane = (point, margin) => nearStreet(point, margin) || nearSegments(point, margin, serviceSegments) || nearSegments(point, margin, roomSegments);
   if (!district && region.terrain !== 'banks') drawTerrain(rect, region.terrain, region.bridges);
-  const walls = buildDistrict(rect, region, occupied, chapter, (point, margin) => nearSegments(point, margin, mainSegments));
+  const walls = buildDistrict(rect, region, reserved, chapter, protectLane);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const paving = pavingPattern(ctx, region.act, theme.path);
@@ -316,23 +326,39 @@ export function createArena(chapter, landmarks = []) {
   if (region.terrain === 'banks') drawTerrain(rect, region.terrain, region.bridges);
 
   const { guide } = region;
-  rect(guide.x - 64, guide.y - 40, 132, 86, '#141f2777');
-  rect(guide.x - 62, guide.y - 38, 124, 81, theme.path);
-  rect(guide.x - 59, guide.y - 35, 118, 72, paving);
-  for (const sign of [-1, 1]) {
-    const x = guide.x + sign * 50;
-    rect(x - 9, guide.y - 40, 18, 5, '#a79773');
-    rect(x - 9, guide.y + 34, 18, 5, '#847d67');
-    rect(x - 5, guide.y + 35, 4, 2, theme.accent + 'aa');
+  paintStreetDetails(ctx, region, scene);
+  paintStreetStation(ctx, guide, scene);
+  paintRoom(ctx, scene);
+  paintSealWorks(ctx, region, discovery, scene);
+  const wallPalette = scene?.palette ?? [theme.path, '#526367', '#182931', theme.accent];
+  for (const shell of scene?.walls ?? []) {
+    for (const section of wallSections(...shell, protectLane)) {
+      const [x, y, width, height] = section;
+      if (occupied.some(point => point.x > x - 48 && point.x < x + width + 48 &&
+          point.y > y - 48 && point.y < y + height + 48)) continue;
+      paintRoomWall(ctx, section, wallPalette);
+      walls.push({ x, y, width, height, landmark: true });
+    }
   }
-  const props = [];
+  if (discovery) {
+    paintServiceRoute(ctx, discovery, wallPalette);
+    for (const wall of discovery.gate.walls) {
+      for (const section of wallSections(wall.x, wall.y, wall.width, wall.height, nearStreet)) {
+        const [x, y, width, height] = section;
+        paintRoomWall(ctx, section, wallPalette);
+        walls.push({ x, y, width, height, landmark: true });
+      }
+    }
+    if (discovery.progress < discovery.steps.length) walls.push(discovery.gate.panel);
+  }
+  const props = (scene?.structures ?? []).filter(prop => canStand(prop.x, prop.y, walls, prop.radius));
   const propKinds = sceneryFor(region.act);
-  const allSegments = roadSegments.flat();
+  const allSegments = [...roadSegments.flat(), ...serviceSegments, ...roomSegments];
   function place(x, y, kind) {
     const point = { x, y };
     if (region.terrain === 'banks' && y > WATER_TOP - 40 && y < WATER_BOTTOM &&
         x > bankX(y) - 32 && x < bankX(y) + 422) return;
-    if (occupied.some(anchor => Math.hypot(anchor.x - x, anchor.y - y) < 100) ||
+    if (reserved.some(anchor => Math.hypot(anchor.x - x, anchor.y - y) < 100) ||
         props.some(prop => Math.hypot(prop.x - x, prop.y - y) < 52) ||
         !canStand(x, y, walls, 25) || nearSegments(point, 49, allSegments)) return;
     const radius = { shelf: 23, winch: 23, barrels: 18, crates: 19, drain: 11, tree: 18, willow: 19 }[kind] ?? 14;
@@ -349,16 +375,22 @@ export function createArena(chapter, landmarks = []) {
       place(bend.x + dx * 129 - dy * 24, bend.y + dy * 129 + dx * 24, propKinds[0]);
     }
   }
-  for (let i = 0; i < 245; i++) {
-    const x = 68 + Math.floor(random() * (WORLD.width - 136));
-    const y = 130 + Math.floor(random() * (WORLD.height - 260));
-    place(x, y, propKinds[Math.floor(random() * propKinds.length)]);
-  }
-  for (const point of [guide, ...landmarks.filter(point => point.kind)]) {
-    for (const [dx, dy, kind] of [[-114, -26, propKinds[0]], [112, -34, 'lantern'], [144, -86, 'crates']]) {
-      place(point.x + dx, point.y + dy, kind);
+  // Follow buildings and paths in clusters, with quieter strips between the sites.
+  for (const anchor of [guide, ...region.objectives, ...camps, region.rescue, boss]) {
+    for (let i = 0; i < 12; i++) {
+      const angle = random() * Math.PI * 2;
+      const distance = 128 + random() * 204;
+      const kind = propKinds[Math.floor(random() * propKinds.length)];
+      place(Math.round(anchor.x + Math.cos(angle) * distance), Math.round(anchor.y + Math.sin(angle) * distance), kind);
     }
   }
+  for (const anchor of [[490,610],[1880,790],[560,1560],[1940,1640],[810,2250],[2030,2330]]) {
+    const x = anchor[0] + 135 * (random() - .5), y = anchor[1] + 182 * (random() - .5);
+    for (let i = 0; i < 11; i++) {
+      place(Math.round(x + (random() - .5) * 470), Math.round(y + (random() - .5) * 378), propKinds[Math.floor(random() * propKinds.length)]);
+    }
+  }
+  const habitats = props.filter(prop => ['lantern','fungus','willow','tree','reedBank','cistern','filterBeds'].includes(prop.kind));
   props.push(...walls);
   if (region.terrain === 'banks') props.push(...riverWalls(region.bridges));
   for (const point of landmarks) {
@@ -366,26 +398,19 @@ export function createArena(chapter, landmarks = []) {
     props.push({ x: point.x, y: point.y - 61, radius: 28, landmark: true });
   }
   for (const camp of [...camps, boss]) {
-    const r = camp === boss ? 82 : 47;
-    ctx.strokeStyle = theme.accent + '45';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(camp.x - r, camp.y - r, r * 2, r * 2);
-    for (const dx of [-r, r]) {
-      for (const dy of [-r, r]) {
-        rect(camp.x + dx - 3, camp.y + dy - 3, 6, 6, theme.accent + 'aa');
-      }
-    }
+    paintEncounterGround(ctx, camp, scene, camp === boss);
   }
   for (const x of [12, WORLD.width - 24]) rect(x, 12, 12, WORLD.height - 24, '#88949753');
   for (const y of [12, WORLD.height - 24]) rect(12, y, WORLD.width - 24, 12, '#88949753');
 
-  const fauna = Array.from({ length: 48 }, (_, i) => {
-    const x = i < 3 ? start.x + 78 - i * 65 : 84 + random() * (WORLD.width - 168);
-    const y = i < 3 ? start.y - 84 + i * 20 : 150 + random() * (WORLD.height - 300);
+  const fauna = Array.from({ length: 42 }, (_, i) => {
+    const habitat = i < 3 ? guide : habitats[Math.floor(random() * habitats.length)] ?? start;
+    const x = habitat.x + Math.round(40 * (random() - .5));
+    const y = habitat.y + 29 + Math.round(45 * (random() - .5));
     return { x, y, homeX: x, homeY: y, phase: random() * Math.PI * 2,
-      kind: i % 3 ? theme.animal : region.act < 2 || region.act === 5 ? 'moth' : 'butterfly' };
+      kind: habitat.kind === 'lantern' || region.act < 2 || region.act === 5 ? 'moth' : theme.animal };
   });
-  return { map, props, fauna, camps, region, accent: theme.accent };
+  return { map, props, fauna, camps, region, scene, accent: theme.accent };
 }
 
 export function cameraFor(actor, bounds = WORLD, view = VIEW) {
@@ -528,6 +553,7 @@ export function drawMap(ctx, camera, actor, camps, bossReady, quest, region, por
       ctx.setLineDash([2, 2]);
       ctx.beginPath();
       ctx.moveTo(x(revealed[0].x), y(revealed[0].y));
+      ctx.lineTo(x(trail.gate.x), y(trail.gate.y));
       ctx.lineTo(x(revealed[1].x), y(revealed[1].y));
       ctx.stroke();
       ctx.restore();
@@ -562,14 +588,14 @@ export function drawLandmark(ctx, point, active, guarded) {
   const { x, y, kind } = point;
   const accent = guarded ? '#fc8e7a' : active ? '#f6cc7e' : '#79c7ab';
   const asset = {
-    well: 'drain', forge: 'winch', press: 'winch', clock: 'winch', pipes: 'pipes', archive: 'shelf',
-    fungus: 'fungus', lamp: 'lantern', winch: 'winch', gate: 'gate', cells: 'gate',
+    well: 'sluiceWheel', forge: 'furnaceMouth', press: 'sealPress', clock: 'gauges', pipes: 'pipeBank', archive: 'indexDrawers',
+    fungus: 'filterBeds', lamp: 'lantern', winch: 'hoist', gate: 'gate', cells: 'holdingCage', dock: 'mooring',
   }[kind];
-  if (SCENERY[asset]) {
-    p(x - 38, y - 31, 76, 32, '#17262d');
-    p(x - 36, y - 29, 72, 21, '#39464a');
-    drawScenery(ctx, { x, y: y - 28, kind: asset, scale: 1.24 }, accent);
-    p(x - 15, y - 5, 30, 3, accent);
+  if (SCENERY[asset] || SCENERY[DISTRICT_ART[asset]?.[0]]) {
+    p(x - 40, y - 34, 80, 32, '#17262d');
+    p(x - 36, y - 31, 72, 21, '#39464a');
+    drawScenery(ctx, { x, y: y - 38, kind: asset, scale: DISTRICT_ART[asset] ? .71 : 1.24 }, accent);
+    p(x - 15, y - 5, 30, 3, accent + 'ae');
     p(x - 25, y - 12, 3, 9, accent);
     p(x + 22, y - 12, 3, 9, accent);
     return;

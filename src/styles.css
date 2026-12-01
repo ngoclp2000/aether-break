@@ -559,6 +559,12 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
 .forge-panel #forge-source { color: var(--muted); }
 .forge-panel button { margin-top: .35rem; }
 .world-note { margin-top: .6rem; font-size: .86rem; }
+.field-journal { margin-top: 1rem; border: 1px solid var(--line-soft); border-radius: .75rem; background: var(--panel); }
+.field-journal summary { padding: .8rem 1rem; color: var(--mint); font-weight: 700; cursor: pointer; }
+.field-journal article { margin: 0 1rem; padding: .85rem 0; border-top: 1px solid var(--line-soft); }
+.field-journal h3 { font-size: 1rem; font-weight: 750; }
+.field-journal p { margin-top: .3rem; font-size: .9rem; line-height: 1.5; }
+.field-journal .field-site { color: var(--muted); margin-top: .1rem; }
 .touch-setting {
   display: flex;
   justify-content: center;

@@ -46,27 +46,46 @@ export function drawDiscoveryTrail(ctx, camera, trail, tick, layers) {
     }
     ctx.restore();
   }
-  const points = trail.progress === 3 ? [...trail.steps, trail.exit] : trail.steps;
-  for (const point of points) {
+  const gate = trail.gate;
+  const open = trail.progress === trail.steps.length;
+  if (inView(gate, camera)) {
+    const { x, y, opening } = gate;
+    const half = opening / 2;
+    layers.push([y, () => {
+      ctx.fillStyle = '#17242e';
+      ctx.fillRect(x - half - 3, y - 23, opening + 6, 8);
+      ctx.fillStyle = '#697f7c';
+      ctx.fillRect(x - half - 2, y - 22, opening + 4, 3);
+      for (const dx of [-half - 4, half - 3]) {
+        ctx.fillStyle = '#263339';
+        ctx.fillRect(x + dx, y - 25, 8, 34);
+        ctx.fillStyle = open ? trail.accent : '#ca996c';
+        ctx.fillRect(x + dx + 3, y - 8, 3, 7);
+      }
+      if (!open) {
+        ctx.fillStyle = '#182c35';
+        ctx.fillRect(x - half + 4, y - 15, opening - 8, 24);
+        ctx.fillStyle = '#637a7d';
+        for (let dx = -half + 5; dx < half - 4; dx += 8) ctx.fillRect(x + dx, y - 16, 3, 24);
+        ctx.fillStyle = '#98765a';
+        ctx.fillRect(x - half + 4, y + 3, opening - 8, 4);
+      } else {
+        ctx.fillStyle = trail.accent + '5c';
+        ctx.fillRect(x - half + 5, y + 8, opening - 10, 2);
+        ctx.fillRect(x - half + 8, y - 3, opening - 16, 2);
+      }
+    }]);
+  }
+  for (const point of trail.steps) {
     if (!inView(point, camera)) continue;
-    const open = trail.progress === 3 && (point === trail.exit || point === trail.steps.at(-1));
-    const active = trail.steps[trail.progress] === point || open;
+    const active = trail.steps[trail.progress] === point;
     layers.push([point.y, () => {
       const { x, y, art: kind } = point;
       ctx.fillStyle = '#17282da0';
       ctx.fillRect(x - 32, y - 11, 64, 18);
       ctx.fillStyle = '#5b6d7060';
       ctx.fillRect(x - 29, y - 10, 58, 2);
-      if (point !== trail.exit) drawScenery(ctx, { x: x + (open ? -32 : 0), y: y - 11, kind, scale: .87 }, trail.accent);
-      if (open) {
-        ctx.save();
-        ctx.filter = 'saturate(.48)';
-        drawScenery(ctx, { x, y: y - 9, kind: 'portal', scale: .73 }, trail.accent);
-        ctx.restore();
-        ctx.fillStyle = trail.accent + '88';
-        ctx.fillRect(x - 18, y - 4, 36, 2);
-        ctx.fillRect(x - 13, y + 1, 26, 2);
-      }
+      drawScenery(ctx, { x, y: y - 11, kind, scale: .87 }, trail.accent);
       if (active) {
         ctx.save();
         ctx.translate(x, y + 8);
