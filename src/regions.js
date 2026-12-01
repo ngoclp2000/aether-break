@@ -64,13 +64,14 @@ export function regionFor(index) {
   if (cells) {
     paths.splice(1, 1, ...objectives.flatMap(point => [connect(guide, point, bridges, 1), connect(point, rescue, bridges, 2)]));
   }
+  const mainPaths = paths.length;
   for (const [i, camp] of camps.entries()) {
     paths.push(connect(camp, storyRoute[1 + i % (storyRoute.length - 1)], bridges, (index + i) % 3));
   }
   paths.push(connect(rescue, boss, bridges, index % 3));
   if (contract && index + 1 !== FIRST_SKILL_STAGE) paths.push(connect(guide, contract, bridges, index % 3));
   return {
-    start, boss, guide, rescue, objectives, contract, camps, paths, terrain, bridges, act: stage.act,
+    start, boss, guide, rescue, objectives, contract, camps, paths, mainPaths, terrain, bridges, act: stage.act,
     onward: { x: boss.x + (boss.x < 1280 ? -85 : 85), y: boss.y - 38 },
     backward: { x: start.x - dx, y: start.y + 43 },
   };

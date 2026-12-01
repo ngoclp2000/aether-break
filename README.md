@@ -52,6 +52,20 @@ Nhạc nền dùng các bản phối chiptune phát trực tiếp qua Web Audio,
 
 Đánh quái nhận XP trận để chọn buff. Vượt ải để nhận vàng và mảnh Aether. Mỗi nhân vật bắt đầu với một vũ khí riêng và có bộ trang bị riêng. Vũ khí, kỹ năng kiếm qua nhiệm vụ dùng chung giữa các nhân vật. Khi lên cấp trong ải có thể chọn hiệu ứng như cường hóa đòn sau lướt, tạo lá chắn hoặc giảm hồi kỹ năng khi đòn chốt trúng đích. Các hiệu ứng đặt lại khi sang ải khác. Có 19 nhiệm vụ trang bị với phần thưởng cố định. Tuyệt kỹ mỗi nhân vật mở khi báo nhiệm vụ ải 8 của tuyến đó. Nhận nhiệm vụ từ NPC, hạ đội canh để thu vật rồi quay lại báo cáo. Vũ khí và kỹ năng kiếm được theo nhiệm vụ, lưu dùng chung cho các tuyến nhân vật. Trong kho, dùng vàng và mảnh để tăng cấp món đang xem. Mỗi vũ khí có tầm, nhịp và hiệu ứng riêng, như đạn xuyên, chém quét rộng hoặc hồi máu khi kết liễu. Bộ kỹ năng có bẫy, sét chuyền, đóng băng làm chậm, khiên hấp thụ, dịch chuyển và chiêu diện rộng. XP hành trình cộng máu tối đa. Tiến độ, lựa chọn, kho đồ và bộ đang dùng lưu trên trình duyệt.
 
+## Hình ảnh và bản đồ
+
+Bộ hình Aether Break được làm riêng gồm sáu nhân vật chơi được, sáu kiểu NPC, 18 loại quái và boss, cùng 18 hình vật thể và động vật. Các sprite được đóng thành atlas WebP trong `public/art/`. Nền đá, gạch đường, đất và tấm sắt được sinh theo vật liệu và seed của từng ải. Vật thể dùng điểm đặt ở chân để che khuất đúng lớp khi nhân vật đi ngang. Trình sinh bản đồ chừa mặt đường và điểm nhiệm vụ khi rải vật cản.
+
+[Kenney Tiny Dungeon](https://kenney.nl/assets/tiny-dungeon), [Tiny Swords của Pixel Frog](https://pixelfrog-assets.itch.io/tiny-swords) và [LPC Tile Atlas](https://opengameart.org/content/lpc-tile-atlas) là các kho tham khảo. Bộ hình trong game dùng atlas riêng.
+
+Để thay atlas, chuẩn bị sheet pixel art lưới đều với nền magenta `#FF00FF`, sửa danh sách trong `scripts/art-layouts.json`, rồi tách nền và đóng atlas bằng Pillow.
+
+```bash
+python3 scripts/pack-art.py heroes.png scripts/art-layouts.json public/art/heroes.webp --group heroes
+```
+
+Các nhóm còn lại là `foes`, `props`, `residents` và `extras`. Có thể thêm tọa độ `boxes` cho từng sprite nếu sheet cần cắt lệch lưới. Art chuyển động trong trận dùng độ nhún, hướng quay và dáng gồng được vẽ từ trạng thái combat.
+
 ## Mã nguồn
 
 - `src/campaign.js` chứa sáu hồi, hội thoại và kết thúc. `src/stages.js` chứa 48 ải, mục tiêu, đội hình và nhiệm vụ trang bị.

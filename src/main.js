@@ -1,11 +1,13 @@
 import './styles.css';
 import { SPRITES, DATA_URLS } from './sprites.js';
+import { loadGameArt, LOADED_ACTORS } from './art-library.js';
+import { drawActor } from './actor-art.js';
 import { openOverlay, closeOverlay, closeActiveOverlay } from './overlays.js';
 import { HEROES, WEAPONS, SKILLS } from './game-data.js';
 
 import {
   VIEW, createArena, createTrialArena, cameraFor, inView,
-  moveInWorld, canStand, traceWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal, drawExpedition,
+  moveInWorld, canStand, traceWorld, updateFauna, drawFauna, drawMap, drawLandmark, drawPortal, drawExpedition, drawScenery,
 } from './arena.js';
 import { drawAttackCue, drawDelayedCue, drawGuardCue, drawWardCue } from './combat-cues.js';
 import { COMBO, FOES, inArc, segmentDistance, enemyAttackSpec, bossPhase, attackZones, zoneContains } from './combat.js';
@@ -915,7 +917,7 @@ function interactQuest() {
   if (hit.kind === 'device') return useDevice(hit.point);
   if (hit.kind === 'courier') return sendCourier();
   if (hit.kind === 'mechanic') return showQuestDialog(st.mechanic.name, st.mechanic.line, {
-    sprite: 'h_soren', context: 'Thang hàng', topics: [
+    sprite: 'n_engineer', context: 'Thang hàng', topics: [
       ['Thang đi đâu?', 'Thang đưa bạn tới sát kho tời. Dùng thang bên kho để quay về đây.'],
       ['Có gì trong kho?', 'Lính khiên che cho Trụ Khiên trong lối hẹp. Nếu thấy sợi sáng nối hai con, đánh vào con ở đầu bên kia.'],
     ],
@@ -2006,8 +2008,11 @@ function stepBattle() {
     return --particle.life > 0;
   });
   for (const enemy of st.enemies) {
-    if (enemy.hp > 0) stepEnemy(enemy, p);
-    else {
+    if (enemy.hp > 0) {
+      const { x, y } = enemy;
+      stepEnemy(enemy, p);
+      enemy.visualMoving = Math.abs(enemy.x - x) + Math.abs(enemy.y - y) > .2;
+    } else {
       st.kills++;
       st.xp += enemy.xp;
       if (enemy.kind === 'pressure') st.pressureDefeated = true;
@@ -2083,9 +2088,16 @@ function drawCombat() {
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
   if (!motion.matches && st.shake > 0.4) ctx.translate((Math.random()-.5)*st.shake, (Math.random()-.5)*st.shake);
+  const layers = [];
+  const tick = motion.matches ? 0 : st.tick;
   for (const prop of st.arena.props) {
-    if (!prop.landmark && inView(prop, camera)) ctx.drawImage(st.arena.decoration, prop.x - 41, prop.y - 83);
+    if (!prop.landmark && inView(prop, camera, 120)) {
+      layers.push([prop.y, () => drawScenery(ctx, prop, st.arena.accent)]);
+    }
   }
+  const actor = (point, name, sprite, marker, tint) => {
+    if (inView(point, camera)) layers.push([point.y, () => drawQuestActor(point, name, sprite, marker, tint, tick)]);
+  };
   drawExpedition(ctx, camera, st.devices, st.water, motion.matches ? 0 : st.tick, st.bossReady);
   drawFauna(ctx, st.fauna, camera, motion.matches ? 0 : st.tick);
   const q = st.quest;
@@ -2095,8 +2107,8 @@ function drawCombat() {
     if (q.expedition?.goal === 'extraction' && inView(st.arena.region.boss, camera)) {
       drawLandmark(ctx, { ...st.arena.region.boss, kind: 'gate' }, q.phase === 'return', false);
     }
-    if (st.mechanic) drawQuestActor(st.mechanic, st.mechanic.name, 'h_soren', '!', camera, 26);
-    if (st.courier && !st.courier.used) drawQuestActor(st.courier, 'Vân', 'h_iona', '!', camera, 0);
+    if (st.mechanic) actor(st.mechanic, st.mechanic.name, 'n_engineer', '!', 26);
+    if (st.courier && !st.courier.used) actor(st.courier, 'Vân', 'n_messenger', '!', 0);
     for (const point of q.objectives) {
       if (inView(point, camera)) drawLandmark(ctx, point, q.phase === 'active' && !point.done, guardsAt(point));
     }
@@ -2111,8 +2123,8 @@ function drawCombat() {
       ctx.arc(point.x, point.y, 106, 0, Math.PI * 2);
       ctx.stroke();
     }
-    drawQuestActor(q.guide, q.npc, q.sprite, q.phase === 'reported' ? '' : '!', camera, q.tint);
-    if (!q.rescue.done) drawQuestActor(q.rescue, q.rescue.name, q.rescue.sprite, q.rescue.following ? '' : guardsAt(q.rescue) ? '!' : '+', camera, q.rescue.tint);
+    actor(q.guide, q.npc, q.sprite, q.phase === 'reported' ? '' : '!', q.tint);
+    if (!q.rescue.done) actor(q.rescue, q.rescue.name, q.rescue.sprite, q.rescue.following ? '' : guardsAt(q.rescue) ? '!' : '+', q.rescue.tint);
   }
   for (const enemy of st.enemies) {
     if (enemy.patrol && !enemy.awake && inView(enemy, camera, 170)) {
@@ -2147,43 +2159,58 @@ function drawCombat() {
     ctx.stroke(); ctx.restore();
   });
 
-  // Render Pixel Monsters
-  st.enemies.forEach(e => {
-    if (!inView(e, camera)) return;
-    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(e.x-e.size/2, e.y+e.size/2-4, e.size, 6);
-    ctx.save();
-    if (e.attack?.style === 'burrow' && e.attack.time < e.attack.duration - 9) ctx.globalAlpha = .3;
-    if (e.flash > 0) ctx.filter = 'brightness(2.2)';
-    else if (e.slow > 0) ctx.filter = 'sepia(.6) hue-rotate(145deg)';
-    else if (e.tint) ctx.filter = e.tint;
-    else if (e.kind === 'caster') ctx.filter = 'hue-rotate(100deg) saturate(1.5)';
-    ctx.drawImage(SPRITES[e.spr], Math.round(e.x-e.size/2), Math.round(e.y-e.size/2), e.size, e.size);
-    ctx.restore();
+  const visibleEnemies = st.enemies.filter(enemy => inView(enemy, camera));
+  for (const enemy of visibleEnemies) {
+    layers.push([enemy.y, () => {
+      const e = enemy;
+      const filter = e.flash > 0 ? 'brightness(1.65)'
+        : e.slow > 0 ? 'sepia(.45) hue-rotate(145deg)' : LOADED_ACTORS.has(e.spr) ? '' : e.tint ?? '';
+      const lean = e.attack && tick ? Math.cos(e.attack.angle) * -.1 : 0;
+      ctx.save();
+      if (e.attack?.style === 'burrow' && e.attack.time < e.attack.duration - 9) ctx.globalAlpha = .34;
+      drawActor(ctx, SPRITES[e.spr], e, Math.round(e.size * 1.33), {
+        facing: e.facing, tick: tick ? tick + Math.round(e.homeY % 13) : 0,
+        motion: e.visualMoving, lean, filter,
+      });
+      ctx.restore();
+    }]);
+  }
+  const player = st.p;
+  if (player.inv % 4 < 2 || player.dashT > 0) layers.push([player.y, () => drawPlayerArt(player, tick)]);
+  layers.sort((left, right) => left[0] - right[0]);
+  for (const [, draw] of layers) draw();
+
+  for (const e of visibleEnemies) {
+    const bar = e.y - e.size - 4;
     if (e.wetUntil > st.tick || e.frozenUntil > st.tick) {
       ctx.strokeStyle = e.frozenUntil > st.tick ? '#bcf3ff' : '#639bb8';
       ctx.lineWidth = 2;
-      ctx.strokeRect(e.x - e.size / 2, e.y - e.size / 2, e.size, e.size);
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + e.size * .24, e.size * .45, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
     if (wardActive(e)) drawWardCue(ctx, e, Math.min(1, (e.wardUntil - st.tick) / ENEMY_WARD_DURATION));
+    if (guardRaised(e) || e.guardBreak > 0) drawGuardCue(ctx, e);
+    if (!e.boss) {
+      ctx.fillStyle = '#141c25';
+      ctx.fillRect(e.x - 13, bar, 26, 4);
+      ctx.fillStyle = '#df7374';
+      ctx.fillRect(e.x - 12, bar + 1, 24 * Math.max(0, e.hp / e.maxHp), 2);
+    }
     if (e.exposed > 0) {
       ctx.fillStyle = '#ffc991';
-      ctx.fillRect(e.x - 9, e.y - e.size / 2 - 11, 18 * Math.min(1, e.exposed / 45), 3);
+      ctx.fillRect(e.x - 9, bar + 6, 18 * Math.min(1, e.exposed / 45), 2);
     }
-    if (guardRaised(e) || e.guardBreak > 0) drawGuardCue(ctx, e);
     if (e.label && e.attack) {
       ctx.textAlign = 'center';
       ctx.font = 'bold 10px sans-serif';
       const width = ctx.measureText(e.label).width;
       ctx.fillStyle = '#121a26e8';
-      ctx.fillRect(e.x - width / 2 - 3, e.y - e.size / 2 - 25, width + 6, 12);
+      ctx.fillRect(e.x - width / 2 - 3, bar - 15, width + 6, 12);
       ctx.fillStyle = '#fff1d8';
-      ctx.fillText(e.label, e.x, e.y - e.size / 2 - 15);
+      ctx.fillText(e.label, e.x, bar - 5);
     }
-    if (!e.boss) {
-      ctx.fillStyle = '#181425'; ctx.fillRect(e.x-14, e.y-e.size/2-7, 28, 4);
-      ctx.fillStyle = '#e43b44'; ctx.fillRect(e.x-14, e.y-e.size/2-7, 28*(e.hp/e.maxHp), 4);
-    }
-  });
+  }
 
   // Render the locked attack direction or the next direction while aiming.
   const p = st.p;
@@ -2227,16 +2254,6 @@ function drawCombat() {
     ctx.lineWidth = p.guard >= 10 ? 4 : 2;
     ctx.strokeRect(p.x - 20, p.y - 21, 40, 42);
   }
-  if (p.inv % 4 < 2 || p.dashT > 0) {
-    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(p.x-14, p.y+12, 28, 6);
-    ctx.drawImage(SPRITES[p.hero.spr], p.x-18, p.y-18, 36, 36);
-    ctx.save();
-    ctx.translate(Math.round(p.x), Math.round(p.y));
-    ctx.rotate(p.action?.angle ?? Math.atan2(p.fy, p.fx));
-    ctx.drawImage(SPRITES[curW().spr], 9, -11, 22, 22);
-    ctx.restore();
-  }
-
   for (const particle of st.bursts) {
     ctx.globalAlpha = Math.min(1, particle.life / 12);
     ctx.fillStyle = particle.color;
@@ -2270,26 +2287,34 @@ function drawAimMark(target) {
   ctx.restore();
 }
 
-function drawQuestActor(point, name, sprite, marker, camera, tint) {
-  if (!inView(point, camera)) return;
-  const { x, y } = point;
-  ctx.fillStyle = '#101722aa';
-  ctx.fillRect(x - 16, y + 12, 32, 7);
+function drawPlayerArt(p, tick) {
+  const angle = p.action?.angle ?? Math.atan2(p.fy, p.fx);
+  const movement = Math.hypot(p.moveX || 0, p.moveY || 0) > .2;
+  const lean = p.dashT > 0 && tick ? Math.cos(angle) * .18 : 0;
+  drawActor(ctx, SPRITES[p.hero.spr], p, 49, { facing: angle, tick, motion: movement, lean });
   ctx.save();
-  ctx.filter = `hue-rotate(${tint}deg)`;
-  ctx.drawImage(SPRITES[sprite], x - 18, y - 18, 36, 36);
+  ctx.translate(Math.round(p.x), Math.round(p.y - 4));
+  ctx.rotate(angle);
+  ctx.drawImage(SPRITES[curW().spr], 10, -9, 19, 19);
   ctx.restore();
+}
+
+function drawQuestActor(point, name, sprite, marker, tint, tick) {
+  const { x, y } = point;
+  drawActor(ctx, SPRITES[sprite], point, 44, {
+    tick, motion: point.following, filter: tint && !LOADED_ACTORS.has(sprite) ? `hue-rotate(${tint}deg)` : '',
+  });
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px sans-serif';
   ctx.fillStyle = '#101722e8';
   const width = ctx.measureText(name).width + 10;
-  ctx.fillRect(x - width / 2, y - 34, width, 15);
+  ctx.fillRect(x - width / 2, y - 49, width, 15);
   ctx.fillStyle = '#fff1c3';
-  ctx.fillText(name, x, y - 23);
+  ctx.fillText(name, x, y - 38);
   if (marker) {
     ctx.font = 'bold 14px sans-serif';
     ctx.fillStyle = '#ffd779';
-    ctx.fillText(marker, x, y - 39);
+    ctx.fillText(marker, x, y - 54);
   }
 }
 
@@ -2701,3 +2726,9 @@ document.getElementById('inventory-back').addEventListener('click', () => {
 document.getElementById('show-locked').addEventListener('change', renderArmory);
 goScreen('lobby');
 refreshOrientation();
+loadGameArt(SPRITES, DATA_URLS)?.then(() => {
+  renderLobby();
+  hydrateStaticSprites();
+  if (!document.getElementById('scr-armory').classList.contains('hidden')) renderArmory();
+  if (!document.getElementById('scr-rank').classList.contains('hidden')) renderJournal();
+});

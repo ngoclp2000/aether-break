@@ -674,3 +674,35 @@ html:has(#scr-combat:not(.hidden)) { overscroll-behavior: none; }
   .phone-landscape #joy-base { width: 96px; height: 96px; }
   .phone-landscape .game-header { min-height: 49px; padding-block: calc(.35rem + var(--safe-top)) .35rem; }
 }
+
+/* Keep the new full-body sprites grounded against the lobby artwork. */
+.hero-art img { width: min(100%, 232px); image-rendering: pixelated; }
+.roster-button img { width: 37px; height: 37px; }
+.dialogue-speaker img { object-fit: contain; }
+
+@media (max-height: 455px) {
+  .phone-landscape #scr-lobby {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: .45rem .7rem;
+    padding: .55rem .65rem;
+  }
+  .phone-landscape .hero-stage { grid-row: 1 / 4; min-height: 200px; align-self: stretch; }
+  .phone-landscape .hero-copy { gap: .38rem; padding: .65rem .8rem; }
+  .phone-landscape .hero-copy h1 { font-size: clamp(1.85rem, 5.7vw, 3.4rem); }
+  .phone-landscape #hero-perk { max-width: 25ch; font-size: .75rem; }
+  .phone-landscape .hero-art { right: 2%; bottom: 10%; width: 47%; }
+  .phone-landscape .hero-stage::before {
+    background: linear-gradient(90deg, #0b161deF 0%, #0b161dbc 49%, #0b161d1c 90%),
+      linear-gradient(0deg, #101a2180, transparent 45%);
+  }
+  .phone-landscape .section-label { margin-bottom: .25rem; }
+  .phone-landscape .roster-button { min-height: 44px; font-size: .59rem; gap: 2px; }
+  .phone-landscape .roster-button img { width: 28px; height: 28px; }
+  .phone-landscape .lobby-footer { gap: .45rem; grid-template-columns: minmax(0, 1fr); }
+  .phone-landscape .loadout-slot { min-height: 53px; grid-template-rows: auto 22px auto; }
+  .phone-landscape .loadout-slot img { width: 22px; height: 22px; }
+  .phone-landscape .play-pane { min-height: 54px; padding: .25rem .45rem; }
+  .phone-landscape .lobby-audio { margin: 0; }
+}

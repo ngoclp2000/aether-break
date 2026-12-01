@@ -231,4 +231,14 @@ Object.entries(MATRICES).forEach(([key, mat]) => {
   DATA_URLS[key] = c.toDataURL();
 });
 
+const placeholderArt = {
+  m_caster: 'm_skel', m_pressure: 'm_boss', m_warden: 'm_boss', m_marshal: 'm_boss',
+  n_keeper: 'h_kael', n_archivist: 'h_lyra', n_engineer: 'h_soren',
+  n_messenger: 'h_iona', n_ferryman: 'h_nera', n_mechanic: 'h_vex',
+};
+for (const [id, fallback] of Object.entries(placeholderArt)) {
+  SPRITES[id] = SPRITES[fallback];
+  DATA_URLS[id] = DATA_URLS[fallback];
+}
+
 export { SPRITES, DATA_URLS };

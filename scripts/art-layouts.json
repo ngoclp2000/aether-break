@@ -1,0 +1,115 @@
+{
+  "heroes": {
+    "grid": [
+      3,
+      2
+    ],
+    "frame": [
+      64,
+      64
+    ],
+    "padding": 3,
+    "keys": [
+      "h_kael",
+      "h_vex",
+      "h_lyra",
+      "h_nera",
+      "h_iona",
+      "h_soren"
+    ]
+  },
+  "foes": {
+    "grid": [
+      4,
+      4
+    ],
+    "frame": [
+      64,
+      64
+    ],
+    "padding": 3,
+    "keys": [
+      "m_slime",
+      "m_skel",
+      "m_caster",
+      "m_hound",
+      "m_sniper",
+      "m_spore",
+      "m_mender",
+      "m_hook",
+      "m_burrow",
+      "m_sapper",
+      "m_aegis",
+      "m_boss",
+      "m_colossus",
+      "m_bell",
+      "m_tide",
+      "m_marshal"
+    ]
+  },
+  "props": {
+    "grid": [
+      4,
+      3
+    ],
+    "frame": [
+      72,
+      80
+    ],
+    "padding": 3,
+    "keys": [
+      "crystal",
+      "shelf",
+      "pipes",
+      "winch",
+      "fungus",
+      "tree",
+      "willow",
+      "lantern",
+      "crates",
+      "barrels",
+      "drain",
+      "rubble"
+    ]
+  },
+  "extras": {
+    "grid": [
+      4,
+      2
+    ],
+    "frame": [
+      64,
+      64
+    ],
+    "padding": 3,
+    "keys": [
+      "m_pressure",
+      "m_warden",
+      "gate",
+      "portal",
+      "rabbit",
+      "frog",
+      "moth",
+      "butterfly"
+    ]
+  },
+  "residents": {
+    "grid": [
+      3,
+      2
+    ],
+    "frame": [
+      64,
+      64
+    ],
+    "padding": 3,
+    "keys": [
+      "n_keeper",
+      "n_archivist",
+      "n_engineer",
+      "n_messenger",
+      "n_ferryman",
+      "n_mechanic"
+    ]
+  }
+}

@@ -24,7 +24,7 @@ const patrols = [
   [['guard', 'burrow', 'mender'], ['guard', 'sniper', 'sapper'], ['guard', 'aegis', 'hook']],
 ];
 
-const portraits = ['h_lyra', 'h_vex', 'h_kael', 'h_iona', 'h_nera', 'h_soren'];
+const residents = ['n_keeper', 'n_archivist', 'n_engineer', 'n_messenger', 'n_ferryman', 'n_mechanic'];
 const fieldLines = {
   simple: 'Lối về an toàn ở chỗ người giữ trạm. Tôi sẽ đi cùng bạn.',
   sequence: 'Tôi biết đường qua các chốt, đưa tôi về chỗ người giữ trạm trước.',
@@ -71,12 +71,12 @@ export function makeQuest(chapter) {
   }[mode];
   const mechanic = chapter === PUMP_STATION;
   return {
-    npc, sprite: portraits[(stage.act + stage.leg * 5) % portraits.length], tint: (stage.index * 39) % 360, mode: [CELLS_STAGE, PIPE_JUNCTION].includes(chapter) ? 'simple' : mode,
+    npc, sprite: residents[stage.act], tint: (stage.index * 39) % 360, mode: [CELLS_STAGE, PIPE_JUNCTION].includes(chapter) ? 'simple' : mode,
     chapter, expedition, title: stage.mission, phase: 'offer', guide: region.guide, objectives, contract,
     brief: expedition?.briefing ?? (chapter === 1 ? `Van buồng phía tây bị khóa. ${steps}. ${instruction}` : `${steps}. ${instruction}`),
     report: stage.leg === 0 && mode !== 'simple' ? reports[stage.act] : `Việc ở ${stage.name} đã xong. Khi khu vực an toàn, cổng dịch chuyển sẽ thông.`,
     rescue: { ...region.rescue, name: mechanic ? 'Định' : escort,
-      sprite: mechanic ? 'h_soren' : portraits[(stage.index + 3) % portraits.length],
+      sprite: mechanic ? 'n_engineer' : residents[(stage.act + stage.leg + 2) % residents.length],
       tint: mechanic ? 26 : (stage.index * 29 + 64) % 360,
       line: mechanic ? 'Tôi có bản vẽ trong túi. Đưa tôi về trạm, tôi sẽ sửa thang hàng cho cả nhóm.' : fieldLines[mode], done: false, reported: false, squad: 'rescue', formation: teams[2] },
   };
