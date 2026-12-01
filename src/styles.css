@@ -439,3 +439,74 @@ html.handheld-viewport #phone-frame.is-combat {
 
 .dialogue-speaker img { object-fit: contain; }
 #quest-discovery { color: #c5e0b4; }
+
+/* Let tablet controls grow with the game frame, including in split-screen. */
+.handheld-viewport #scr-combat {
+  container: combat / size;
+  --control-key: clamp(56px, 6.6cqw, 78px);
+  --control-attack: clamp(80px, 9.2cqw, 108px);
+  --control-gap: clamp(10px, 1.4cqw, 18px);
+  --control-side: clamp(24px, 4.8cqw, 64px);
+  --control-bottom: clamp(28px, 7cqh, 76px);
+  --stick-base: clamp(126px, 14cqw, 174px);
+}
+@container combat (min-width: 500px) and (min-height: 500px) {
+  #combat-actions {
+    display: grid;
+    width: max-content;
+    height: auto;
+    grid-template: "swap ultimate skill2" var(--control-key)
+                   "skill1 dash attack" var(--control-attack)
+                   / repeat(2, var(--control-key)) var(--control-attack);
+    gap: var(--control-gap);
+    place-items: center;
+    right: max(var(--control-side), calc(var(--safe-right) + 16px));
+    bottom: calc(var(--control-bottom) + var(--safe-bottom));
+  }
+  #combat-actions :is(#btn-swap, #c-ult-btn, #btn-s1, #btn-s2, #btn-dash, #btn-atk) {
+    position: relative;
+    inset: auto;
+    width: var(--control-key);
+    height: var(--control-key);
+    font-size: clamp(.78rem, 1.5cqw, 1rem);
+  }
+  #combat-actions #btn-swap { grid-area: swap; }
+  #combat-actions #c-ult-btn { grid-area: ultimate; }
+  #combat-actions #btn-s2 { grid-area: skill2; }
+  #combat-actions #btn-s1 { grid-area: skill1; }
+  #combat-actions #btn-dash { grid-area: dash; }
+  #combat-actions #btn-atk { grid-area: attack; width: var(--control-attack); height: var(--control-attack); }
+  #combat-actions img { width: 56%; height: 56%; }
+  #combat-actions #btn-swap span { font-size: .75rem; }
+  #combat-actions :is(#cd-s1, #cd-s2, #cd-dash) { font-size: 1rem; }
+
+  #joy-zone {
+    inline-size: calc(var(--stick-base) + 22px);
+    block-size: calc(var(--stick-base) + 22px);
+    inset-inline-start: max(var(--control-side), calc(var(--safe-left) + 16px));
+    bottom: calc(var(--control-bottom) + var(--safe-bottom));
+  }
+  #joy-base { width: var(--stick-base); height: var(--stick-base); }
+  #joy-knob { width: 41%; height: 41%; }
+
+  #combat-hud, #c-boss-hud, #combat-tracker {
+    left: max(var(--control-side), calc(var(--safe-left) + 16px));
+    right: max(var(--control-side), calc(var(--safe-right) + 16px));
+  }
+  #combat-hud { top: calc(1rem + var(--safe-top)); }
+  .hud-pause { width: 56px; height: 56px; }
+  #c-boss-hud, #combat-tracker { top: calc(5rem + var(--safe-top)); }
+  #c-boss-hud:not(.hidden) + #combat-tracker { top: calc(7.45rem + var(--safe-top)); }
+  html.handheld-landscape #quest-interact, #quest-interact {
+    bottom: calc(var(--safe-bottom) + var(--control-bottom) + var(--control-key) + var(--control-gap) + var(--control-attack) + 14px);
+    min-height: 54px;
+    max-width: min(22rem, calc(100% - 2 * var(--control-side)));
+    font-size: .95rem;
+  }
+}
+@container combat (min-width: 900px) and (min-height: 500px) {
+  html.handheld-landscape #quest-interact {
+    bottom: calc(var(--safe-bottom) + var(--control-bottom) + 12px);
+    max-width: calc(100% - 2 * (var(--control-side) + 2 * (var(--control-key) + var(--control-gap)) + var(--control-attack)) - 24px);
+  }
+}

@@ -2882,6 +2882,7 @@ jz.addEventListener('pointerdown', event => {
   joy.active = true;
   joy.sx = bounds.left + bounds.width / 2;
   joy.sy = bounds.top + bounds.height / 2;
+  joy.radius = Math.max(36, (bounds.width - jk.offsetWidth) / 2);
   moveJ(event);
 });
 jz.addEventListener('pointermove', event => {
@@ -2899,11 +2900,11 @@ function resetJoystick() {
 }
 function moveJ(event) {
   const dx = event.clientX - joy.sx, dy = event.clientY - joy.sy;
-  const scale = Math.max(36, Math.hypot(dx, dy));
+  const scale = Math.max(joy.radius, Math.hypot(dx, dy));
   joy.vx = dx / scale;
   joy.vy = dy / scale;
   if (st.touchInput && Math.hypot(joy.vx, joy.vy) > .2) st.p.touchFacing = Math.atan2(dy, dx);
-  jk.style.transform = `translate(${joy.vx * 36}px,${joy.vy * 36}px)`;
+  jk.style.transform = `translate(${joy.vx * joy.radius}px,${joy.vy * joy.radius}px)`;
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   jz.addEventListener(type, event => {
